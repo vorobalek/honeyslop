@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Honeyslop.Admin.Configuration;
 using Honeyslop.Admin.Core.Exceptions;
 using Honeyslop.Admin.Mcp.Tools;
@@ -13,6 +15,12 @@ public static class WebHostBuilderExtensions
 {
     public const string Path = "/mcp";
     private const string Policy = "mcp";
+
+    // Preserve the pre-2.4.1 tool response format for optional DTO fields.
+    internal static JsonSerializerOptions ToolJsonOptions { get; } = new(McpJsonUtilities.DefaultOptions)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
 
     extension(IWebHostBuilder builder)
     {
@@ -58,13 +66,13 @@ public static class WebHostBuilderExtensions
                         Version = "1.0"
                     })
                     .WithHttpTransport(options => options.Stateless = true)
-                    .WithTools<Entries>()
-                    .WithTools<Requests>()
-                    .WithTools<Clients>()
-                    .WithTools<Tools.Reports>()
-                    .WithTools<BlockedContacts>()
-                    .WithTools<Generators>()
-                    .WithTools<Settings>()
+                    .WithTools<Entries>(serializerOptions: ToolJsonOptions)
+                    .WithTools<Requests>(serializerOptions: ToolJsonOptions)
+                    .WithTools<Clients>(serializerOptions: ToolJsonOptions)
+                    .WithTools<Tools.Reports>(serializerOptions: ToolJsonOptions)
+                    .WithTools<BlockedContacts>(serializerOptions: ToolJsonOptions)
+                    .WithTools<Generators>(serializerOptions: ToolJsonOptions)
+                    .WithTools<Settings>(serializerOptions: ToolJsonOptions)
                     .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
                     {
                         try
