@@ -6,7 +6,7 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class ClientWhoisRepositoryTests
+public sealed class ClientWhoisRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task SaveAsync_InsertsThenReplacesTheStoredAnswer()
@@ -14,19 +14,19 @@ public sealed class ClientWhoisRepositoryTests
         var clientIp = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
         var now = DateTimeOffset.UtcNow;
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IClientWhoisRepository>()
                 .SaveAsync(clientIp, """{"Prefix": "first"}""", now.AddDays(-1), CancellationToken.None);
         }
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IClientWhoisRepository>()
                 .SaveAsync(clientIp, """{"Prefix": "second"}""", now, CancellationToken.None);
         }
 
-        await using var readScope = PostgresDatabase.CreateScope();
+        await using var readScope = Database.CreateScope();
         var stored = await readScope.ServiceProvider.GetRequiredService<IClientWhoisRepository>()
             .GetOrDefaultAsync(clientIp, CancellationToken.None);
 

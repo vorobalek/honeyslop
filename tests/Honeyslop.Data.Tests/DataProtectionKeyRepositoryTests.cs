@@ -7,8 +7,7 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-[DoNotParallelize]
-public sealed class DataProtectionKeyRepositoryTests
+public sealed class DataProtectionKeyRepositoryTests : DatabaseTests
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromDays(90);
 
@@ -74,20 +73,20 @@ public sealed class DataProtectionKeyRepositoryTests
         };
     }
 
-    private static DateTimeOffset AfterEveryStoredKey()
+    private DateTimeOffset AfterEveryStoredKey()
     {
         return (GetAll().Max(x => x.ExpirationDate) ?? DateTimeOffset.UtcNow).AddDays(1);
     }
 
-    private static bool TryAdd(DataProtectionKey key)
+    private bool TryAdd(DataProtectionKey key)
     {
-        using var scope = PostgresDatabase.CreateScope();
+        using var scope = Database.CreateScope();
         return scope.ServiceProvider.GetRequiredService<IDataProtectionKeyRepository>().TryAdd(key);
     }
 
-    private static IReadOnlyList<DataProtectionKey> GetAll()
+    private IReadOnlyList<DataProtectionKey> GetAll()
     {
-        using var scope = PostgresDatabase.CreateScope();
+        using var scope = Database.CreateScope();
         return scope.ServiceProvider.GetRequiredService<IDataProtectionKeyRepository>().GetAll();
     }
 }

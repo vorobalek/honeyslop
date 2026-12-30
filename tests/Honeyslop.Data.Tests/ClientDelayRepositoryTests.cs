@@ -7,7 +7,7 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class ClientDelayRepositoryTests
+public sealed class ClientDelayRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task SetAsync_AddsChangesAndClearsTheDelayOfAClient()
@@ -20,7 +20,7 @@ public sealed class ClientDelayRepositoryTests
         await SetAsync(ip, 30_000, "agent", now.AddMinutes(1));
         var changed = await GetAsync(ip);
         string[] all;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             all = [.. (await Repository(scope).GetAllAsync(CancellationToken.None)).Select(x => x.ClientIp)];
         }
@@ -34,14 +34,13 @@ public sealed class ClientDelayRepositoryTests
     }
 
     [TestMethod]
-    [DoNotParallelize]
     public async Task ClearAsync_RemovesEveryManualDelay()
     {
         var ip = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
         await SetAsync(ip, 7900, "operator", DateTimeOffset.UtcNow);
 
         int cleared;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             cleared = await Repository(scope).ClearAsync(CancellationToken.None);
         }
@@ -50,15 +49,15 @@ public sealed class ClientDelayRepositoryTests
         Assert.IsNull(await GetAsync(ip));
     }
 
-    private static async Task SetAsync(string ip, int? milliseconds, string changedBy, DateTimeOffset now)
+    private async Task SetAsync(string ip, int? milliseconds, string changedBy, DateTimeOffset now)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         await Repository(scope).SetAsync(ip, milliseconds, changedBy, now, CancellationToken.None);
     }
 
-    private static async Task<ClientDelay?> GetAsync(string ip)
+    private async Task<ClientDelay?> GetAsync(string ip)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         return await Repository(scope).GetOrDefaultAsync(ip, CancellationToken.None);
     }
 

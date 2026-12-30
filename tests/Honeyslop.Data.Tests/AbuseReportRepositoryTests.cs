@@ -8,8 +8,7 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-[DoNotParallelize]
-public sealed class AbuseReportRepositoryTests
+public sealed class AbuseReportRepositoryTests : DatabaseTests
 {
     private const int MaxAttempts = 3;
 
@@ -30,10 +29,9 @@ public sealed class AbuseReportRepositoryTests
     public async Task TryClaimNextAsync_AliveClaimIsKept_StaleClaimIsTakenOver()
     {
         var now = DateTimeOffset.UtcNow;
-        await DrainAsync(now);
         var clientIp = UniqueIp();
         await AddAsync(Report(clientIp, now));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = scope.Reports();
 
         var first = await repository.TryClaimNextAsync("reporter-a", now, now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
@@ -62,9 +60,8 @@ public sealed class AbuseReportRepositoryTests
     public async Task RetryAsync_WaitsUntilTheRetryTime()
     {
         var now = DateTimeOffset.UtcNow;
-        await DrainAsync(now);
         await AddAsync(Report(UniqueIp(), now));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = scope.Reports();
 
         var claimed = await repository.TryClaimNextAsync("reporter", now, now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
@@ -81,10 +78,9 @@ public sealed class AbuseReportRepositoryTests
     public async Task FailExhaustedAsync_GivesUpOnReportsWhoseReporterKeptDying()
     {
         var now = DateTimeOffset.UtcNow;
-        await DrainAsync(now);
         var clientIp = UniqueIp();
         await AddAsync(Report(clientIp, now));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = scope.Reports();
 
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
@@ -108,8 +104,7 @@ public sealed class AbuseReportRepositoryTests
     public async Task CountByStateAsync_TellsQueuedSendingRetryingSentAndFailedApart()
     {
         var now = DateTimeOffset.UtcNow;
-        await DrainAsync(now);
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = scope.Reports();
         var before = await repository.CountByStateAsync(CancellationToken.None);
 
@@ -141,24 +136,15 @@ public sealed class AbuseReportRepositoryTests
         await AddAsync(report);
         await AddAsync(Report(UniqueIp(), now));
 
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var found = await scope.Reports().GetByMessageIdsAsync([messageId, "unknown@example.test"], CancellationToken.None);
 
         Assert.AreEqual(report.Id, found.Single().Id);
     }
 
-    private static async Task DrainAsync(DateTimeOffset now)
+    private async Task<bool> AddAsync(AbuseReport report)
     {
-        var future = now.AddYears(100);
-        await using var scope = PostgresDatabase.CreateScope();
-        var repository = scope.Reports();
-        while (await repository.TryClaimNextAsync("drain", future, future, int.MaxValue, CancellationToken.None) is { } report)
-            await repository.FailAsync(report.Id, "drain", "drained by a test", future, CancellationToken.None);
-    }
-
-    private static async Task<bool> AddAsync(AbuseReport report)
-    {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         return await scope.Reports().TryAddAsync(report, CancellationToken.None);
     }
 

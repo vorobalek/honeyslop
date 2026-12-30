@@ -9,14 +9,14 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class EntryRepositoryTests
+public sealed class EntryRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task TryAddAsync_SameKeyTwice_OnlyFirstWins()
     {
         var keyHash = RandomNumberGenerator.GetBytes(32);
-        await using var firstScope = PostgresDatabase.CreateScope();
-        await using var secondScope = PostgresDatabase.CreateScope();
+        await using var firstScope = Database.CreateScope();
+        await using var secondScope = Database.CreateScope();
 
         var first = await firstScope.Repository().TryAddAsync(PendingEntry(keyHash), CancellationToken.None);
         var second = await secondScope.Repository().TryAddAsync(PendingEntry(keyHash), CancellationToken.None);
@@ -26,7 +26,6 @@ public sealed class EntryRepositoryTests
     }
 
     [TestMethod]
-    [DoNotParallelize]
     public async Task TryClaimNextAsync_ConcurrentWorkers_EachEntryIsClaimedOnce()
     {
         var queued = new List<long>();
@@ -36,7 +35,7 @@ public sealed class EntryRepositoryTests
 
         var claimed = await Task.WhenAll(Enumerable.Range(0, 40).Select(async index =>
         {
-            await using var scope = PostgresDatabase.CreateScope();
+            await using var scope = Database.CreateScope();
             return await scope.Repository().TryClaimNextAsync($"worker-{index}", now, now.AddMinutes(-1), now.AddMinutes(-15), now.AddMinutes(-1), 3, CancellationToken.None);
         }));
 
@@ -51,22 +50,14 @@ public sealed class EntryRepositoryTests
     }
 
     [TestMethod]
-    [DoNotParallelize]
     public async Task TryClaimNextAsync_PrefersFreshlyRequestedEntriesThenTheOldest()
     {
         var future = DateTimeOffset.UtcNow.AddYears(100);
-        await using (var drain = PostgresDatabase.CreateScope())
-        {
-            while (await drain.Repository().TryClaimNextAsync("drain", future, future, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 3, CancellationToken.None) is not null)
-            {
-            }
-        }
-
         var oldest = await AddAsync(QueuedEntry(future));
         var older = await AddAsync(QueuedEntry(future.AddMinutes(1)));
         var retried = await AddAsync(QueuedEntry(future.AddMinutes(2)));
         var fresh = await AddAsync(QueuedEntry(future.AddMinutes(30)));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         await scope.Repository().TouchRequestedAsync(retried.Id, future.AddMinutes(29), CancellationToken.None);
 
         var claimed = new List<long?>();
@@ -80,7 +71,6 @@ public sealed class EntryRepositoryTests
     }
 
     [TestMethod]
-    [DoNotParallelize]
     public async Task TryClaimNextAsync_TakesOverStaleClaimsAndDueRetriesOnly()
     {
         var future = DateTimeOffset.UtcNow.AddYears(60);
@@ -91,7 +81,7 @@ public sealed class EntryRepositoryTests
         var recentFailure = await AddAsync(FailedEntry(future.AddSeconds(4), 1, future));
 
         var claimed = new List<long>();
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             while (await scope.Repository().TryClaimNextAsync("worker", future, future.AddMinutes(-1), future.AddMinutes(-15), future.AddMinutes(-1), 3, CancellationToken.None) is { } id)
                 claimed.Add(id);
@@ -111,7 +101,7 @@ public sealed class EntryRepositoryTests
         var pending = await AddAsync(QueuedEntry());
         var ready = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
         var failed = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Failed));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
 
         var finished = await scope.Repository().GetFinishedAsync([pending.Id, ready.Id, failed.Id], CancellationToken.None);
 
@@ -125,7 +115,7 @@ public sealed class EntryRepositoryTests
     public async Task CompleteAsync_StoresTheResponse()
     {
         var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.Repository().CompleteAsync(
                 new Entry
@@ -176,7 +166,7 @@ public sealed class EntryRepositoryTests
     public async Task CompleteAsync_ByAnotherInstance_ChangesNothing()
     {
         var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
 
         var stored = await scope.Repository().CompleteAsync(new Entry
         {
@@ -200,7 +190,7 @@ public sealed class EntryRepositoryTests
     {
         var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), claimedAt: DateTimeOffset.UtcNow.AddHours(-1)));
         var now = DateTimeOffset.UtcNow;
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
 
         var foreign = await scope.Repository().HeartbeatAsync(entry.Id, "someone-else", now, CancellationToken.None);
         var own = await scope.Repository().HeartbeatAsync(entry.Id, "test", now, CancellationToken.None);
@@ -215,7 +205,7 @@ public sealed class EntryRepositoryTests
     {
         var foreign = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
         var own = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
 
         await scope.Repository().MarkDispatchedAsync(foreign.Id, "someone-else", "llm-0", CancellationToken.None);
         await scope.Repository().MarkDispatchedAsync(own.Id, "test", "llm-1", CancellationToken.None);
@@ -230,7 +220,7 @@ public sealed class EntryRepositoryTests
     public async Task RequeueAsync_ByTheOwner_PutsTheEntryBackWithoutAnAttempt()
     {
         var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         await scope.Repository().MarkDispatchedAsync(entry.Id, "test", "llm-0", CancellationToken.None);
 
         await scope.Repository().RequeueAsync(entry.Id, "test", "server gone", DateTimeOffset.UtcNow, CancellationToken.None);
@@ -248,7 +238,7 @@ public sealed class EntryRepositoryTests
     public async Task FailAsync_CountsTheAttemptAndClosesTheClaim()
     {
         var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.Repository().FailAsync(entry.Id, "test", "boom", DateTimeOffset.UtcNow, CancellationToken.None);
             await scope.Repository().FailAsync(entry.Id, "test", "again", DateTimeOffset.UtcNow, CancellationToken.None);
@@ -262,19 +252,20 @@ public sealed class EntryRepositoryTests
     }
 
     [TestMethod]
-    public async Task AddHitsAsync_Accumulates()
+    public async Task AddHitsAsync_AccumulatesAndKeepsTheLatestTime()
     {
         var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
         var lastHitAt = DateTimeOffset.UtcNow;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.Repository().AddHitsAsync(entry.Id, 3, lastHitAt.AddMinutes(-1), CancellationToken.None);
             await scope.Repository().AddHitsAsync(entry.Id, 2, lastHitAt, CancellationToken.None);
+            await scope.Repository().AddHitsAsync(entry.Id, 1, lastHitAt.AddMinutes(-2), CancellationToken.None);
         }
 
         var hit = await GetAsync(entry.Id);
 
-        Assert.AreEqual(5, hit.Hits);
+        Assert.AreEqual(6, hit.Hits);
         Assert.AreEqual(lastHitAt.ToUnixTimeMilliseconds(), hit.LastHitAt!.Value.ToUnixTimeMilliseconds());
     }
 
@@ -288,7 +279,7 @@ public sealed class EntryRepositoryTests
 
         int expired;
         int counted;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             counted = await scope.Repository().CountAsync(host.ToUpperInvariant(), "WP-ADMIN", null, CancellationToken.None);
             expired = await scope.Repository().ExpireMatchingAsync(host.ToUpperInvariant(), "WP-ADMIN", null, DateTimeOffset.UtcNow, CancellationToken.None);
@@ -308,7 +299,7 @@ public sealed class EntryRepositoryTests
         var literal = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), host: host, target: "/100%_done"));
         var wildcardMatch = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), host: host, target: "/100xxdone"));
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.Repository().ExpireMatchingAsync(host, "100%_", null, DateTimeOffset.UtcNow, CancellationToken.None);
         }
@@ -324,19 +315,19 @@ public sealed class EntryRepositoryTests
         var keyHash = RandomNumberGenerator.GetBytes(32);
         var old = await AddAsync(PendingEntry(keyHash, EntryStatus.Ready, host));
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             Assert.AreEqual(1, await scope.Repository().ExpireAsync([old.Id], DateTimeOffset.UtcNow, CancellationToken.None));
         }
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             Assert.IsNull(await scope.Repository().GetByKeyHashOrDefaultAsync(keyHash, CancellationToken.None));
         }
 
         var current = await AddAsync(PendingEntry(keyHash, host: host));
 
-        await using var readScope = PostgresDatabase.CreateScope();
+        await using var readScope = Database.CreateScope();
         Assert.AreEqual(current.Id, (await GetByKeyAsync(keyHash)).Id);
         Assert.AreEqual(EntryStatus.Expired, (await GetAsync(old.Id)).Status);
         CollectionAssert.AreEqual(
@@ -359,8 +350,11 @@ public sealed class EntryRepositoryTests
         var now = DateTimeOffset.UtcNow;
         var old = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready, createdAt: now.AddDays(-40)));
         var oldButHit = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready, createdAt: now.AddDays(-40)));
+        var requestedAgain = PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready, createdAt: now.AddDays(-40));
+        requestedAgain.RequestedAt = now;
+        await AddAsync(requestedAgain);
         var oldPending = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), createdAt: now.AddDays(-40)));
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.Repository().AddHitsAsync(oldButHit.Id, 1, now, CancellationToken.None);
             await scope.Repository().ExpireUnusedSinceAsync(now.AddDays(-30), now, CancellationToken.None);
@@ -368,6 +362,7 @@ public sealed class EntryRepositoryTests
 
         Assert.AreEqual(EntryStatus.Expired, (await GetAsync(old.Id)).Status);
         Assert.AreEqual(EntryStatus.Ready, (await GetAsync(oldButHit.Id)).Status);
+        Assert.AreEqual(EntryStatus.Ready, (await GetAsync(requestedAgain.Id)).Status);
         Assert.AreEqual(EntryStatus.Pending, (await GetAsync(oldPending.Id)).Status);
     }
 
@@ -378,7 +373,7 @@ public sealed class EntryRepositoryTests
         var entry = PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready, createdAt: now.AddDays(-40));
         (entry.ForStatic, entry.Method, entry.Host, entry.Target, entry.GeneratedAt) = (true, null, null, null, now.AddDays(-40));
         await AddAsync(entry);
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.Repository().ExpireUnusedSinceAsync(now.AddDays(-30), now, CancellationToken.None);
             await scope.Repository().ExpireGeneratedBeforeAsync(now.AddDays(-30), now, CancellationToken.None);
@@ -407,7 +402,7 @@ public sealed class EntryRepositoryTests
         entry.ClientIp = clientIp;
         await AddAsync(entry);
 
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         Assert.IsTrue(await scope.Repository().AnyFromClientAsync(clientIp, CancellationToken.None));
         Assert.IsFalse(await scope.Repository().AnyFromClientAsync(clientIp + "-unknown", CancellationToken.None));
     }
@@ -420,7 +415,7 @@ public sealed class EntryRepositoryTests
         var recent = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
         var forgotten = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
         var kept = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.Repository().ExpireAsync([referenced.Id, forgotten.Id, kept.Id], now.AddDays(-2), CancellationToken.None);
             await scope.Repository().ExpireAsync([recent.Id], now, CancellationToken.None);
@@ -459,7 +454,7 @@ public sealed class EntryRepositoryTests
                  })
         {
             var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
-            await using var scope = PostgresDatabase.CreateScope();
+            await using var scope = Database.CreateScope();
             await scope.Repository().CompleteAsync(
                 new Entry
                 {
@@ -479,7 +474,7 @@ public sealed class EntryRepositoryTests
                 await scope.Repository().ExpireAsync([entry.Id], DateTimeOffset.UtcNow, CancellationToken.None);
         }
 
-        await using var readScope = PostgresDatabase.CreateScope();
+        await using var readScope = Database.CreateScope();
         var statistics = (await readScope.Repository().GetGeneratorActivityAsync(DateTimeOffset.UtcNow.AddHours(-1), CancellationToken.None))
             .Single(x => x.Generator == generator);
         var totals = await readScope.Repository().GetTotalsAsync(CancellationToken.None);
@@ -496,7 +491,7 @@ public sealed class EntryRepositoryTests
     {
         var host = Unique.Host();
         var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), host: host, target: "/phpinfo.php"));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
 
         var page = await scope.Repository().GetPageAsync(host, null, null, EntryOrder.Hits, SortDirection.Desc, 0, 10, CancellationToken.None);
         var totals = await scope.Repository().GetTotalsAsync(CancellationToken.None);
@@ -515,7 +510,7 @@ public sealed class EntryRepositoryTests
         pending.RequestHeaders = new string('h', Entry.RequestHeadersMaxLength + 10);
         pending.RequestBody = new string('b', Entry.RequestBodyMaxLength + 10);
         var entry = await AddAsync(pending);
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.Repository().CompleteAsync(
                 new Entry
@@ -555,7 +550,7 @@ public sealed class EntryRepositoryTests
         replacement.Guidance = "Answer as a Hikvision camera";
         replacement.ChangedBy = "operator";
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             Assert.IsTrue(await scope.Repository().TryReplaceAsync([replacement], DateTimeOffset.UtcNow, CancellationToken.None));
         }
@@ -575,7 +570,7 @@ public sealed class EntryRepositoryTests
         var keyHash = RandomNumberGenerator.GetBytes(32);
         var current = await AddAsync(PendingEntry(keyHash, EntryStatus.Ready));
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             Assert.IsFalse(await scope.Repository().TryReplaceAsync([PendingEntry(keyHash), PendingEntry(keyHash)], DateTimeOffset.UtcNow, CancellationToken.None));
         }
@@ -590,7 +585,7 @@ public sealed class EntryRepositoryTests
         var expired = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Expired));
 
         long[] changed;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             changed = await scope.Repository().SetResponseDelayAsync([ready.Id, expired.Id], 1200, DateTimeOffset.UtcNow, CancellationToken.None);
         }
@@ -611,7 +606,7 @@ public sealed class EntryRepositoryTests
         var expired = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Expired));
 
         long[] changed;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             changed = await scope.Repository().SetNoiseAsync([ready.Id, pending.Id, expired.Id], NoiseTier.Tier2, DateTimeOffset.UtcNow, CancellationToken.None);
         }
@@ -633,7 +628,7 @@ public sealed class EntryRepositoryTests
         var replacedKey = RandomNumberGenerator.GetBytes(32);
         var replaced = await AddAsync(PendingEntry(replacedKey, EntryStatus.Expired));
         var current = await AddAsync(PendingEntry(replacedKey, EntryStatus.Ready));
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
 
         var changeable = await scope.Repository().GetChangeableAsync([ready.Id, alone.Id, replaced.Id, current.Id], CancellationToken.None);
 
@@ -683,27 +678,27 @@ public sealed class EntryRepositoryTests
         return entry;
     }
 
-    private static async Task<Entry> AddAsync(Entry entry)
+    private async Task<Entry> AddAsync(Entry entry)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         Assert.IsTrue(await scope.Repository().TryAddAsync(entry, CancellationToken.None));
         return await scope.Repository().GetByIdOrDefaultAsync(entry.Id, CancellationToken.None) ?? throw new AssertFailedException("Entry was not stored.");
     }
 
-    private static async Task<Entry?> FindAsync(long id)
+    private async Task<Entry?> FindAsync(long id)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         return await scope.Repository().GetByIdOrDefaultAsync(id, CancellationToken.None);
     }
 
-    private static async Task<Entry> GetAsync(long id)
+    private async Task<Entry> GetAsync(long id)
     {
         return await FindAsync(id) ?? throw new AssertFailedException($"Entry {id} not found.");
     }
 
-    private static async Task<Entry> GetByKeyAsync(byte[] keyHash)
+    private async Task<Entry> GetByKeyAsync(byte[] keyHash)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         return await scope.Repository().GetByKeyHashOrDefaultAsync(keyHash, CancellationToken.None)
                ?? throw new AssertFailedException("Entry not found by key.");
     }

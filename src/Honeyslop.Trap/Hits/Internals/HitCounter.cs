@@ -8,15 +8,13 @@ internal sealed class HitCounter : IHitCounter
 
     public void Add(long entryId, DateTimeOffset hitAt)
     {
-        _batches.AddOrUpdate(
-            entryId,
-            static (id, at) => new HitBatch(id, 1, at),
-            static (_, batch, at) => batch with
-            {
-                Count = batch.Count + 1,
-                LastHitAt = at > batch.LastHitAt ? at : batch.LastHitAt
-            },
-            hitAt);
+        Add(new HitBatch(entryId, 1, hitAt));
+    }
+
+    public void Return(IEnumerable<HitBatch> batches)
+    {
+        foreach (var batch in batches)
+            Add(batch);
     }
 
     public IReadOnlyCollection<HitBatch> Drain()
@@ -26,5 +24,18 @@ internal sealed class HitCounter : IHitCounter
             if (_batches.TryRemove(entryId, out var batch))
                 drained.Add(batch);
         return drained;
+    }
+
+    private void Add(HitBatch added)
+    {
+        _batches.AddOrUpdate(
+            added.EntryId,
+            static (_, x) => x,
+            static (_, batch, x) => batch with
+            {
+                Count = batch.Count + x.Count,
+                LastHitAt = x.LastHitAt > batch.LastHitAt ? x.LastHitAt : batch.LastHitAt
+            },
+            added);
     }
 }

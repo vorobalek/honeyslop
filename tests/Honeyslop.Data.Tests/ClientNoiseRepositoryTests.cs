@@ -8,7 +8,7 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class ClientNoiseRepositoryTests
+public sealed class ClientNoiseRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task SetAsync_AddsChangesAndClearsTheNoiseOfAClient()
@@ -21,7 +21,7 @@ public sealed class ClientNoiseRepositoryTests
         await SetAsync(ip, NoiseTier.Tier3, "agent", now.AddMinutes(1));
         var changed = await GetAsync(ip);
         string[] all;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             all = [.. (await Repository(scope).GetAllAsync(CancellationToken.None)).Select(x => x.ClientIp)];
         }
@@ -34,15 +34,15 @@ public sealed class ClientNoiseRepositoryTests
         Assert.IsNull(await GetAsync(ip));
     }
 
-    private static async Task SetAsync(string ip, NoiseTier? tier, string changedBy, DateTimeOffset now)
+    private async Task SetAsync(string ip, NoiseTier? tier, string changedBy, DateTimeOffset now)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         await Repository(scope).SetAsync(ip, tier, changedBy, now, CancellationToken.None);
     }
 
-    private static async Task<ClientNoise?> GetAsync(string ip)
+    private async Task<ClientNoise?> GetAsync(string ip)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         return await Repository(scope).GetOrDefaultAsync(ip, CancellationToken.None);
     }
 

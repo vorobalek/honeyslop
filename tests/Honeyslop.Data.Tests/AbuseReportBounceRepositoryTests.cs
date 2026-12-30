@@ -8,7 +8,7 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class AbuseReportBounceRepositoryTests
+public sealed class AbuseReportBounceRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task AddAsync_RecordsEachNotificationAndRecipientOnce()
@@ -30,7 +30,7 @@ public sealed class AbuseReportBounceRepositoryTests
         {
             1, 1
         }, added);
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var stored = await Repository(scope).GetContactsAsync([recipient, $"other-{recipient}"], CancellationToken.None);
         Assert.HasCount(2, stored);
         Assert.IsTrue(stored.All(x => x.Bounces == 1));
@@ -48,7 +48,7 @@ public sealed class AbuseReportBounceRepositoryTests
             Bounce(11, recipient, Unique.String(12), now.AddDays(-3), "4.4.1", "connection timed out")
         ]);
 
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var contact = (await Repository(scope).GetContactsAsync([recipient], CancellationToken.None)).Single();
 
         Assert.AreEqual(recipient, contact.Recipient);
@@ -72,7 +72,7 @@ public sealed class AbuseReportBounceRepositoryTests
             Bounce(22, $"abuse@other-{Unique.String(8)}.example", Unique.String(12), now.AddDays(-1), "5.7.1", $"rejected by {host} policy")
         ]);
 
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = Repository(scope);
         var recent = await repository.GetContactsPageAsync(now.AddDays(-7), host, 0, 50, CancellationToken.None);
         var all = await repository.CountContactsAsync(DateTimeOffset.MinValue, host, CancellationToken.None);
@@ -96,7 +96,7 @@ public sealed class AbuseReportBounceRepositoryTests
             Bounce(reportId + 1, "abuse@other.example", Unique.String(12), now, "5.0.0", null)
         ]);
 
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var bounces = await Repository(scope).GetByReportAsync(reportId, CancellationToken.None);
 
         CollectionAssert.AreEqual(new[]
@@ -121,9 +121,9 @@ public sealed class AbuseReportBounceRepositoryTests
         };
     }
 
-    private static async Task<int> AddAsync(AbuseReportBounce[] bounces)
+    private async Task<int> AddAsync(AbuseReportBounce[] bounces)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         return await Repository(scope).AddAsync(bounces, CancellationToken.None);
     }
 

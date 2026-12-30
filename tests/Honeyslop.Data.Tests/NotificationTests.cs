@@ -4,6 +4,7 @@ using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using Honeyslop.Data.Repositories;
 using Honeyslop.Tests;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -11,12 +12,12 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class NotificationTests
+public sealed class NotificationTests : DatabaseTests
 {
     [TestMethod]
     public async Task EntryChanges_AreAnnouncedWithTheirId()
     {
-        await using var connection = new NpgsqlConnection(PostgresDatabase.RoleConnectionString);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
         await connection.OpenAsync();
         var received = new List<string>();
         connection.Notification += (_, notification) => received.Add(notification.Payload);
@@ -36,7 +37,7 @@ public sealed class NotificationTests
             CreatedAt = now,
             UpdatedAt = now
         };
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             Assert.IsTrue(await scope.Repository().TryAddAsync(entry, CancellationToken.None));
         }
@@ -49,7 +50,7 @@ public sealed class NotificationTests
     [TestMethod]
     public async Task SettingChanges_AreAnnounced()
     {
-        await using var connection = new NpgsqlConnection(PostgresDatabase.RoleConnectionString);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
         await connection.OpenAsync();
         var received = new List<string>();
         connection.Notification += (_, notification) => received.Add(notification.Channel);
@@ -58,7 +59,7 @@ public sealed class NotificationTests
             await command.ExecuteNonQueryAsync();
         }
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
             dbContext.Settings.Add(new Setting
@@ -78,7 +79,7 @@ public sealed class NotificationTests
     [TestMethod]
     public async Task BlockedContactChanges_AreAnnouncedAsReportChanges()
     {
-        await using var connection = new NpgsqlConnection(PostgresDatabase.RoleConnectionString);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
         await connection.OpenAsync();
         var received = new List<string>();
         connection.Notification += (_, notification) => received.Add(notification.Channel);
@@ -87,7 +88,7 @@ public sealed class NotificationTests
             await command.ExecuteNonQueryAsync();
         }
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IBlockedAbuseContactRepository>().AddAsync(
                 [
@@ -108,7 +109,7 @@ public sealed class NotificationTests
     [TestMethod]
     public async Task Bounces_AreAnnouncedAsReportChanges()
     {
-        await using var connection = new NpgsqlConnection(PostgresDatabase.RoleConnectionString);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
         await connection.OpenAsync();
         var received = new List<string>();
         connection.Notification += (_, notification) => received.Add(notification.Channel);
@@ -117,7 +118,7 @@ public sealed class NotificationTests
             await command.ExecuteNonQueryAsync();
         }
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IAbuseReportBounceRepository>().AddAsync(
                 [
@@ -142,7 +143,7 @@ public sealed class NotificationTests
     [TestMethod]
     public async Task ClientDelayChanges_AreAnnounced()
     {
-        await using var connection = new NpgsqlConnection(PostgresDatabase.RoleConnectionString);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
         await connection.OpenAsync();
         var received = new List<string>();
         connection.Notification += (_, notification) => received.Add(notification.Channel);
@@ -151,7 +152,7 @@ public sealed class NotificationTests
             await command.ExecuteNonQueryAsync();
         }
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IClientDelayRepository>()
                 .SetAsync($"203.0.113.{Random.Shared.Next(1, 254)}", 250, "operator", DateTimeOffset.UtcNow, CancellationToken.None);
@@ -165,7 +166,7 @@ public sealed class NotificationTests
     [TestMethod]
     public async Task NoiseChanges_AreAnnouncedAsClientChanges()
     {
-        await using var connection = new NpgsqlConnection(PostgresDatabase.RoleConnectionString);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
         await connection.OpenAsync();
         var received = new List<string>();
         connection.Notification += (_, notification) => received.Add(notification.Channel);
@@ -174,7 +175,7 @@ public sealed class NotificationTests
             await command.ExecuteNonQueryAsync();
         }
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IClientNoiseRepository>()
                 .SetAsync($"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}", NoiseTier.Tier2, "operator", DateTimeOffset.UtcNow, CancellationToken.None);
@@ -188,7 +189,7 @@ public sealed class NotificationTests
     [TestMethod]
     public async Task LearnedDelayChanges_AreAnnouncedAsClientChanges()
     {
-        await using var connection = new NpgsqlConnection(PostgresDatabase.RoleConnectionString);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
         await connection.OpenAsync();
         var received = new List<string>();
         connection.Notification += (_, notification) => received.Add(notification.Channel);
@@ -197,7 +198,7 @@ public sealed class NotificationTests
             await command.ExecuteNonQueryAsync();
         }
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IClientProbeRepository>().TryAddAsync(
                 new ClientProbe
@@ -216,7 +217,6 @@ public sealed class NotificationTests
     }
 
     [TestMethod]
-    [DoNotParallelize]
     public async Task LearnedStateWithTheSameDelay_IsNotAnnounced_AndANewDelayIs()
     {
         var ip = $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
@@ -228,31 +228,28 @@ public sealed class NotificationTests
             ProbeEvery = 20,
             UpdatedAt = DateTimeOffset.UtcNow
         };
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IClientProbeRepository>().TryAddAsync(probe, CancellationToken.None);
         }
 
-        await using var connection = new NpgsqlConnection(PostgresDatabase.RoleConnectionString);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
         await connection.OpenAsync();
         var received = new List<string>();
         connection.Notification += (_, notification) => received.Add(notification.Channel);
-        await using (var command = new NpgsqlCommand("listen honeyslop_clients", connection))
+        await using (var command = new NpgsqlCommand("listen honeyslop_clients; listen done", connection))
         {
             await command.ExecuteNonQueryAsync();
         }
 
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             probe.AnswersSinceProbe = 3;
             probe.LastRequestId = 42;
             Assert.IsTrue(await scope.ServiceProvider.GetRequiredService<IClientProbeRepository>().TryReplaceAsync(probe, 0, CancellationToken.None));
         }
 
-        await connection.WaitAsync(TimeSpan.FromSeconds(1));
-        Assert.IsEmpty(received);
-
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             probe.DelayMilliseconds = 7_200;
             probe.Probing = true;
@@ -260,14 +257,24 @@ public sealed class NotificationTests
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (!received.Contains("honeyslop_clients"))
+        // Notifications arrive in the order of their commits, so by this one the others are all here.
+        await using (var scope = Database.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRawAsync("notify done", timeout.Token);
+        }
+
+        while (!received.Contains("done"))
             await connection.WaitAsync(timeout.Token);
+        CollectionAssert.AreEqual(new[]
+        {
+            "honeyslop_clients", "done"
+        }, received);
     }
 
     [TestMethod]
     public async Task GenerationOutput_IsAnnouncedWithItsContent()
     {
-        await using var connection = new NpgsqlConnection(PostgresDatabase.RoleConnectionString);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
         await connection.OpenAsync();
         var received = new List<string>();
         connection.Notification += (_, notification) => received.Add(notification.Payload);
@@ -277,7 +284,7 @@ public sealed class NotificationTests
         }
 
         var output = $"{{\"entryId\":{Random.Shared.NextInt64(1, long.MaxValue)},\"tokens\":2}}";
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         await scope.Repository().NotifyOutputAsync(output, CancellationToken.None);
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

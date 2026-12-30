@@ -7,14 +7,14 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class ClientProbeRepositoryTests
+public sealed class ClientProbeRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task TryReplaceAsync_OnlyTheWriterThatSawTheCurrentVersionWins()
     {
         var ip = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
         var now = DateTimeOffset.UtcNow;
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IClientProbeRepository>();
 
         var added = await repository.TryAddAsync(Probe(ip, 15_000, null, now), CancellationToken.None);

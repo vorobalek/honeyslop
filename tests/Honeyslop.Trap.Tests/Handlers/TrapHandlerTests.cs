@@ -433,22 +433,13 @@ public sealed class TrapHandlerTests
 
         var context = Request("GET", "/admin");
         var handling = sut.Handler.HandleAsync(context);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        RequestLogItem? waiting = null;
-        while (waiting is null && !timeout.IsCancellationRequested)
-            if (!sut.Log.TryRead(out waiting))
-                await Task.Delay(10, timeout.Token);
+        Assert.IsTrue(sut.Log.TryRead(out var waiting));
         Assert.IsNotNull(waiting);
         Assert.IsFalse(waiting.IsUpdate);
         Assert.AreEqual(RequestOutcome.Waiting, waiting.Record.Outcome);
         Assert.AreEqual(5, waiting.Record.EntryId);
 
-        while (!handling.IsCompleted)
-        {
-            sut.Watcher.Complete(5, Generated(5, 200, "admin panel"));
-            await Task.Delay(10, timeout.Token);
-        }
-
+        sut.Watcher.Complete(5, Generated(5, 200, "admin panel"));
         await handling;
         Assert.IsTrue(sut.Log.TryRead(out var answered));
         Assert.IsNotNull(answered);
@@ -845,11 +836,7 @@ public sealed class TrapHandlerTests
     [TestMethod]
     public async Task HandleAsync_NotReadyInTime_RespondsFallback()
     {
-        using var sut = new Sut();
-        sut.CurrentSettings = sut.CurrentSettings with
-        {
-            GenerationWait = TimeSpan.FromMilliseconds(300)
-        };
+        using var sut = new Sut(new DelayRecorder());
         sut.Repository
             .Setup(x => x.GetByKeyHashOrDefaultAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(PendingEntry(5));
@@ -880,6 +867,29 @@ public sealed class TrapHandlerTests
         var record = sut.LoggedRecord();
         Assert.AreEqual(RequestOutcome.Abandoned, record.Outcome);
         Assert.AreEqual(499, record.ResponseStatus);
+    }
+
+    [TestMethod]
+    [DataRow(0, 40, false)]
+    [DataRow(30, 40, true)]
+    [DataRow(30, 1, false)]
+    public async Task HandleAsync_ReadyEntryAboutToExpireAsUnused_IsMarkedUsedAtOnce(int keepUnusedDays, int unusedDays, bool atOnce)
+    {
+        using var sut = new Sut();
+        sut.CurrentSettings = sut.CurrentSettings with
+        {
+            KeepUnused = TimeSpan.FromDays(keepUnusedDays)
+        };
+        var entry = ReadyEntry(7);
+        entry.CreatedAt = DateTimeOffset.UtcNow.AddDays(-50);
+        entry.LastHitAt = DateTimeOffset.UtcNow.AddDays(-unusedDays);
+        sut.Repository.Setup(x => x.GetByKeyHashOrDefaultAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>())).ReturnsAsync(entry);
+        sut.Repository.Setup(x => x.AddHitsAsync(7, 1, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+        await sut.Handler.HandleAsync(Request("GET", "/.env"));
+
+        sut.Repository.Verify(x => x.AddHitsAsync(7, 1, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), atOnce ? Times.Once : Times.Never);
+        Assert.HasCount(atOnce ? 0 : 1, sut.Hits.Drain());
     }
 
     private static Entry ReadyEntry(long id)
@@ -1056,7 +1066,7 @@ public sealed class TrapHandlerTests
             Watcher = new EntryWatcher(
                 new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(),
                 options,
-                TimeProvider.System,
+                time ?? TimeProvider.System,
                 NullLogger<EntryWatcher>.Instance);
             var serverTime = new Mock<IServerTimeRepository>();
             serverTime.Setup(x => x.GetNowAsync(It.IsAny<CancellationToken>())).ReturnsAsync(() => DateTimeOffset.UtcNow);
@@ -1117,13 +1127,7 @@ public sealed class TrapHandlerTests
         public async Task HandleAndCompleteAsync(HttpContext context, long entryId, CachedResponse response)
         {
             var handling = Handler.HandleAsync(context);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            while (!handling.IsCompleted)
-            {
-                Watcher.Complete(entryId, response);
-                await Task.Delay(10, timeout.Token);
-            }
-
+            Watcher.Complete(entryId, response);
             await handling;
         }
     }

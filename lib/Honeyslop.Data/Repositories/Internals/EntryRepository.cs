@@ -348,7 +348,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
             .ExecuteUpdateAsync(
                 setters => setters
                     .SetProperty(x => x.Hits, x => x.Hits + hits)
-                    .SetProperty(x => x.LastHitAt, lastHitAt),
+                    .SetProperty(x => x.LastHitAt, x => x.LastHitAt > lastHitAt ? x.LastHitAt : lastHitAt),
                 cancellationToken);
     }
 
@@ -479,7 +479,8 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
             .Where(x =>
                 (x.Status == EntryStatus.Ready || x.Status == EntryStatus.Failed) &&
                 !x.ForStatic &&
-                (x.LastHitAt ?? x.CreatedAt) < threshold)
+                (x.LastHitAt ?? x.CreatedAt) < threshold &&
+                (x.RequestedAt == null || x.RequestedAt < threshold))
             .ExpireAsync(now, cancellationToken);
     }
 

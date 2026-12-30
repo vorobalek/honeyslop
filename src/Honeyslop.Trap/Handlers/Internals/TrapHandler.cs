@@ -211,7 +211,7 @@ internal sealed partial class TrapHandler(
 
         var entry = await entryRepository.GetByKeyHashOrDefaultAsync(key.Hash, cancellationToken);
         if (entry is { Status: EntryStatus.Ready })
-            return Hit(ServeReady(key, entry, receivedAt, cacheVersion));
+            return Hit(await ServeReadyAsync(key, entry, receivedAt, cacheVersion, cancellationToken));
         if (noiseEnabled && entry is not null && NoiseFile(entry.Noise) is { } noise)
             return (RequestOutcome.Noise, CachedResponse.From(entry), noise);
 
@@ -226,7 +226,7 @@ internal sealed partial class TrapHandler(
             await entryRepository.TouchRequestedAsync(entry.Id, receivedAt, globalCancellationTokenSource.Token);
         entry ??= await EnqueueAsync(httpContext, request!, body, receivedAt);
         if (entry is { Status: EntryStatus.Ready })
-            return Hit(ServeReady(key, entry, receivedAt, cacheVersion));
+            return Hit(await ServeReadyAsync(key, entry, receivedAt, cacheVersion, cancellationToken));
         if (entry is null)
             return (RequestOutcome.Fallback, StaticResponses.NotFound, null);
         if (entry.Status == EntryStatus.Failed && entry.Attempts >= options.Value.MaxAttempts)
@@ -300,11 +300,16 @@ internal sealed partial class TrapHandler(
         await write();
     }
 
-    private CachedResponse ServeReady(EntryKey key, Entry entry, DateTimeOffset servedAt, long cacheVersion)
+    private async Task<CachedResponse> ServeReadyAsync(EntryKey key, Entry entry, DateTimeOffset servedAt, long cacheVersion, CancellationToken cancellationToken)
     {
         var ready = CachedResponse.From(entry);
         responseCache.Set(key, ready, cacheVersion);
-        hitCounter.Add(ready.EntryId, servedAt);
+        // Counted hits reach the database later, and until then an entry about to expire as unused would still look unused.
+        var keepUnused = (await settingsProvider.GetAsync(cancellationToken)).KeepUnused;
+        if (keepUnused > TimeSpan.Zero && servedAt - (entry.LastHitAt ?? entry.CreatedAt) > keepUnused / 2)
+            await entryRepository.AddHitsAsync(entry.Id, 1, servedAt, globalCancellationTokenSource.Token);
+        else
+            hitCounter.Add(ready.EntryId, servedAt);
         return ready;
     }
 
