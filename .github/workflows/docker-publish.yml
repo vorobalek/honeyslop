@@ -63,8 +63,11 @@ jobs:
       - name: Build
         run: npm run build
 
+  render-audit:
+    uses: ./.github/workflows/render-audit.yml
+
   build-and-push:
-    needs: [test, web]
+    needs: [test, web, render-audit]
     runs-on: ubuntu-latest
     strategy:
       matrix:

@@ -90,8 +90,8 @@ dotnet test Honeyslop.sln
 
 `Honeyslop.Data.Tests` need Docker. `tests/visual/reset.sh` seeds `honeyslop_visual` for the browser checks:
 `capture.mjs` and `compare.mjs` in `tests/visual` diff screenshots of every admin page, and `npm run audit:renders` in
-`web`, after `npm run build:audit`, holds every admin action to a render budget. The `render-audit` job of the PR checks
-runs the latter.
+`web`, after `npm run build:audit`, holds every admin action to a render budget. The `render-audit` workflow
+runs the latter on every PR and before the images are published.
 
 Countries come from [DB-IP](https://db-ip.com) IP to Country Lite, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
