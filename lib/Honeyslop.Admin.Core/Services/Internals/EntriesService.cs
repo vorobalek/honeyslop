@@ -38,8 +38,8 @@ internal sealed partial class EntriesService(
         var (order, direction) = query.Sort.ToOrder();
         var totals = await entryRepository.GetTotalsAsync(cancellationToken);
         var total = await entryRepository.CountAsync(host, target, state, cancellationToken);
-        var entries = await entryRepository.GetPageAsync(host, target, state, order, direction, page, IEntriesService.PageSize, cancellationToken);
-        return new EntriesPageDto(totals, new PagedDto<Entry>(entries, total, page, IEntriesService.PageSize), asOf);
+        var entries = await entryRepository.GetPageAsync(host, target, state, order, direction, page, query.PageSize, cancellationToken);
+        return new EntriesPageDto(totals, new PagedDto<Entry>(entries, total, page, query.PageSize), asOf);
     }
 
     public async Task<EntryDetailsDto?> GetAsync(long id, CancellationToken cancellationToken)
