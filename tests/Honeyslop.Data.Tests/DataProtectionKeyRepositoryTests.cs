@@ -10,14 +10,14 @@ namespace Honeyslop.Data.Tests;
 public sealed class DataProtectionKeyRepositoryTests : DatabaseTests
 {
     private static readonly TimeSpan Lifetime = TimeSpan.FromDays(90);
+    private static readonly DateTimeOffset Start = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
 
     [TestMethod]
     public void TryAdd_StoresAKeyOnlyWhenNoStoredKeyIsValidAtItsActivation()
     {
-        var start = AfterEveryStoredKey();
-        var first = Key(start);
-        var concurrent = Key(start.AddSeconds(1));
-        var successor = Key(start + Lifetime);
+        var first = Key(Start);
+        var concurrent = Key(Start.AddSeconds(1));
+        var successor = Key(Start + Lifetime);
         var revocation = new DataProtectionKey
         {
             FriendlyName = $"revocation-{Unique.String(8)}",
@@ -39,15 +39,14 @@ public sealed class DataProtectionKeyRepositoryTests : DatabaseTests
             {
                 first.FriendlyName, successor.FriendlyName, revocation.FriendlyName
             },
-            stored.Where(x => x.Id >= first.Id).Select(x => x.FriendlyName).ToArray());
+            stored.Select(x => x.FriendlyName).ToArray());
         CollectionAssert.AreEqual(stored.OrderBy(x => x.Id).ToArray(), stored.ToArray());
     }
 
     [TestMethod]
     public async Task TryAdd_LetsInOnlyOneOfKeysStoredAtTheSameTime()
     {
-        var start = AfterEveryStoredKey();
-        var keys = Enumerable.Range(0, 4).Select(i => Key(start.AddMilliseconds(i))).ToArray();
+        var keys = Enumerable.Range(0, 4).Select(i => Key(Start.AddMilliseconds(i))).ToArray();
         var go = new TaskCompletionSource();
 
         var adding = keys.Select(key => Task.Run(async () =>
@@ -59,7 +58,7 @@ public sealed class DataProtectionKeyRepositoryTests : DatabaseTests
         var added = await Task.WhenAll(adding);
 
         Assert.AreEqual(1, added.Count(x => x));
-        Assert.AreEqual(1, GetAll().Count(x => x.ActivationDate >= start));
+        Assert.HasCount(1, GetAll());
     }
 
     private static DataProtectionKey Key(DateTimeOffset activation)
@@ -71,11 +70,6 @@ public sealed class DataProtectionKeyRepositoryTests : DatabaseTests
             ActivationDate = activation,
             ExpirationDate = activation + Lifetime
         };
-    }
-
-    private DateTimeOffset AfterEveryStoredKey()
-    {
-        return (GetAll().Max(x => x.ExpirationDate) ?? DateTimeOffset.UtcNow).AddDays(1);
     }
 
     private bool TryAdd(DataProtectionKey key)
