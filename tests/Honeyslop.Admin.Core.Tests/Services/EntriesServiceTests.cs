@@ -25,6 +25,7 @@ public sealed class EntriesServiceTests
     [TestInitialize]
     public void Initialize()
     {
+        _settings.Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Settings());
         _entries
             .Setup(x => x.TryReplaceAsync(It.IsAny<IReadOnlyCollection<Entry>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .Callback<IReadOnlyCollection<Entry>, DateTimeOffset, CancellationToken>((replacements, _, _) =>
@@ -193,6 +194,30 @@ public sealed class EntriesServiceTests
         Assert.AreEqual("Go-http-client/1.1", entry.UserAgent);
         Assert.AreEqual("User-Agent: Go-http-client/1.1\nAccept: */*\n", entry.RequestHeaders);
         Assert.AreEqual("operator", entry.ChangedBy);
+    }
+
+    [TestMethod]
+    [DataRow("/logo.png", false, null, false)]
+    [DataRow("/logo.png", true, null, true)]
+    [DataRow("/assets/app", false, "^/assets/", false)]
+    [DataRow("/logo.png", false, "^/assets/", true)]
+    public async Task CreateAsync_StaticPath_NeedsToBeMeantForStaticFiles(string target, bool forStatic, string? pattern, bool changed)
+    {
+        Adding(true);
+        _settings.Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Settings
+        {
+            Honeyslop = HoneyslopSettings.Default with
+            {
+                StaticPattern = pattern
+            }
+        });
+
+        var change = await Service(Viewers.Operator).CreateAsync(
+            new EntryRequestDto("GET", "camera.example", target, null, null, forStatic),
+            null,
+            CancellationToken.None);
+
+        Assert.AreEqual(changed, change.Changed);
     }
 
     [TestMethod]

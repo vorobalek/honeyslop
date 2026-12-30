@@ -1,3 +1,5 @@
+using Honeyslop.Data.Enums;
+
 namespace Honeyslop.Admin.Views.Contracts;
 
 public sealed record SettingsFormDto(
@@ -16,4 +18,10 @@ public sealed record SettingsFormDto(
     bool AutoDelayEnabled,
     int AutoDelayMinMilliseconds,
     int AutoDelayMaxMilliseconds,
-    bool NoiseEnabled);
+    bool NoiseEnabled,
+    string? StaticExtensions,
+    string? StaticPattern,
+    StaticAnswer StaticAnswer,
+    int StaticStatus,
+    long? StaticEntryId,
+    NoiseTier StaticNoise);

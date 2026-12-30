@@ -38,6 +38,9 @@ public static class AppConfiguration
     public static readonly int MaxTargetLength = "MAX_TARGET_LENGTH"
         .GetEnvironmentValueWithFallback(RequestRules.DefaultMaxTargetLength);
 
+    public static readonly string? StaticPattern = "STATIC_PATTERN"
+        .EnvironmentValue;
+
     public static readonly string? StaticExtensions = "STATIC_EXTENSIONS"
         .EnvironmentValue;
 

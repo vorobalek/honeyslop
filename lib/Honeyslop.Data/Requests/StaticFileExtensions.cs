@@ -2,6 +2,8 @@ namespace Honeyslop.Data.Requests;
 
 public static class StaticFileExtensions
 {
+    public const int MaxLength = 1024;
+
     public static readonly IReadOnlySet<string> Default = Parse(
         "ico,png,jpg,jpeg,jpe,gif,webp,bmp,tif,tiff,svg,svgz,avif,heic,heif,psd,ai,eps," +
         "woff,woff2,ttf,otf,eot," +
@@ -19,5 +21,10 @@ public static class StaticFileExtensions
             .Select(x => x.TrimStart('.').ToLowerInvariant())
             .Where(x => x.Length > 0)
             .ToHashSet(StringComparer.Ordinal);
+    }
+
+    public static string Format(IEnumerable<string> extensions)
+    {
+        return string.Join(", ", extensions);
     }
 }

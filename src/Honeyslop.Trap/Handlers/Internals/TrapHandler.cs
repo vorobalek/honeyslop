@@ -21,6 +21,7 @@ namespace Honeyslop.Trap.Handlers.Internals;
 
 internal sealed partial class TrapHandler(
     IRequestClassifier requestClassifier,
+    IStaticEntry staticEntry,
     IResponseCache responseCache,
     IEntryRepository entryRepository,
     IServerTimeRepository serverTime,
@@ -117,17 +118,30 @@ internal sealed partial class TrapHandler(
         try
         {
             body = await ReadBodyAsync(httpContext);
-            var noiseEnabled = (await settingsProvider.GetAsync(httpContext.RequestAborted)).NoiseEnabled;
+            var settings = await settingsProvider.GetAsync(httpContext.RequestAborted);
+            var noiseEnabled = settings.NoiseEnabled;
             if (noiseEnabled && NoiseFile(await ClientNoiseAsync(httpContext)) is { } clientNoise)
             {
                 await ServeNoiseAsync(clientNoise, null);
                 return;
             }
 
-            var classification = requestClassifier.Classify(request.Method, target);
-            (outcome, var response, var entryNoise) = classification.Kind == ClassificationKind.Generate
-                ? await HandleGeneratedAsync(httpContext, classification.Method, host, target, body, receivedAt, noiseEnabled, LogWaiting)
-                : (RequestOutcome.Static, StaticResponses.For(classification.Kind), null);
+            var classification = requestClassifier.Classify(request.Method, target, settings);
+            var isStatic = classification.Kind == ClassificationKind.StaticFile;
+            if (isStatic && noiseEnabled && settings.StaticAnswer == StaticAnswer.Noise && NoiseFile(settings.StaticNoise) is { } staticNoise)
+            {
+                await ServeNoiseAsync(staticNoise, null);
+                return;
+            }
+
+            var asked = classification.Kind == ClassificationKind.Generate
+                ? EntryKey.Create(classification.Method, host, target)
+                : isStatic && settings is { StaticAnswer: StaticAnswer.Entry, StaticEntryId: { } staticEntryId }
+                    ? await staticEntry.FindRequestAsync(staticEntryId, httpContext.RequestAborted)
+                    : null;
+            (outcome, var response, var entryNoise) = asked is not null
+                ? await HandleGeneratedAsync(httpContext, asked, body, receivedAt, noiseEnabled, LogWaiting)
+                : (RequestOutcome.Static, isStatic ? StaticResponses.WithStatus(settings.StaticStatus) : StaticResponses.For(classification.Kind), null);
             if (entryNoise is not null)
             {
                 await ServeNoiseAsync(entryNoise, response);
@@ -176,9 +190,7 @@ internal sealed partial class TrapHandler(
 
     private async Task<(RequestOutcome Outcome, CachedResponse Response, string? Noise)> HandleGeneratedAsync(
         HttpContext httpContext,
-        string method,
-        string host,
-        string target,
+        EntryKey key,
         string? body,
         DateTimeOffset receivedAt,
         bool noiseEnabled,
@@ -190,7 +202,6 @@ internal sealed partial class TrapHandler(
         }
 
         var cancellationToken = httpContext.RequestAborted;
-        var key = EntryKey.Create(method, host, target);
         var cacheVersion = responseCache.Version;
         if (responseCache.TryGet(key, out var cached))
         {

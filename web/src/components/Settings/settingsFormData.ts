@@ -1,5 +1,7 @@
 import { joinDuration } from '../../lib/durations';
+import { NoiseTierType } from '../../types/noiseTierType';
 import { SettingsFormType } from '../../types/settingsFormType';
+import { StaticAnswerType } from '../../types/staticAnswerType';
 
 export const FIELD_OF_ERROR: Record<string, string> = {
     CacheTtl: 'CacheTtl',
@@ -13,6 +15,12 @@ export const FIELD_OF_ERROR: Record<string, string> = {
     ResponseDelayMilliseconds: 'ResponseDelay',
     AutoDelayMinMilliseconds: 'AutoDelayMin',
     AutoDelayMaxMilliseconds: 'AutoDelayMax',
+    StaticExtensions: 'StaticExtensions',
+    StaticPattern: 'StaticPattern',
+    StaticAnswer: 'StaticAnswer',
+    StaticStatus: 'StaticStatus',
+    StaticEntryId: 'StaticEntryId',
+    StaticNoise: 'StaticNoise',
 };
 
 export function readSettingsForm(form: HTMLFormElement): SettingsFormType {
@@ -35,6 +43,12 @@ export function readSettingsForm(form: HTMLFormElement): SettingsFormType {
         autoDelayMinMilliseconds: Number(data.get('AutoDelayMin')),
         autoDelayMaxMilliseconds: Number(data.get('AutoDelayMax')),
         noiseEnabled: data.has('NoiseEnabled'),
+        staticExtensions: String(data.get('StaticExtensions') ?? ''),
+        staticPattern: String(data.get('StaticPattern') ?? ''),
+        staticAnswer: String(data.get('StaticAnswer')) as StaticAnswerType,
+        staticStatus: Number(data.get('StaticStatus')),
+        staticEntryId: optionalInteger(data.get('StaticEntryId')),
+        staticNoise: String(data.get('StaticNoise')) as NoiseTierType,
     };
 }
 

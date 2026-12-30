@@ -106,9 +106,11 @@ public sealed class Entries(IEntriesService entriesService)
         [Description("Request body.")] string? requestBody = null,
         [Description("Guidance for the model, at most 2048 characters.")]
         string? guidance = null,
+        [Description("Allow a path the settings treat as a static file, for an entry that answers static files.")]
+        bool forStatic = false,
         CancellationToken cancellationToken = default)
     {
-        return entriesService.CreateAsync(new EntryRequestDto(method, host, path, requestHeaders, requestBody), guidance, cancellationToken);
+        return entriesService.CreateAsync(new EntryRequestDto(method, host, path, requestHeaders, requestBody, forStatic), guidance, cancellationToken);
     }
 
     [McpServerTool(Name = "create_entry_with_response", Title = "Create an entry with a written response", Destructive = false, Idempotent = false)]
@@ -129,10 +131,12 @@ public sealed class Entries(IEntriesService entriesService)
         [Description("Request headers, one Name: value per line.")]
         string? requestHeaders = null,
         [Description("Request body.")] string? requestBody = null,
+        [Description("Allow a path the settings treat as a static file, for an entry that answers static files.")]
+        bool forStatic = false,
         CancellationToken cancellationToken = default)
     {
         return entriesService.CreateWithResponseAsync(
-            new EntryRequestDto(method, host, path, requestHeaders, requestBody),
+            new EntryRequestDto(method, host, path, requestHeaders, requestBody, forStatic),
             new EntryResponseDto(status, Headers(headers), body),
             cancellationToken);
     }

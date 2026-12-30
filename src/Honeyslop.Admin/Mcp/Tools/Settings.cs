@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Services;
+using Honeyslop.Data.Enums;
 using ModelContextProtocol.Server;
 
 namespace Honeyslop.Admin.Mcp.Tools;
@@ -9,7 +10,7 @@ namespace Honeyslop.Admin.Mcp.Tools;
 public sealed class Settings(ISettingsService settingsService)
 {
     [McpServerTool(Name = "get_settings", Title = "Get the settings", ReadOnly = true, Idempotent = true)]
-    [Description("Runtime settings: cache lifetimes, generation limits, request retention, the public view, the outbound User-Agent, the default response delay, and the sender names for abuse reports.")]
+    [Description("Runtime settings: cache lifetimes, generation limits, request retention, the public view, the outbound User-Agent, the default response delay, what counts as a static file and how it is answered, and the sender names for abuse reports.")]
     public Task<SettingsDto> GetAsync(CancellationToken cancellationToken = default)
     {
         return settingsService.GetAsync(cancellationToken);
@@ -54,6 +55,21 @@ public sealed class Settings(ISettingsService settingsService)
         [Description(
             "Noise defence: addresses and entries given a noise tier get 10, 20 or 40 MB of zero bytes instead of any response; the tier of an address wins over the tier of an entry. Off, the tiers are kept but not used.")]
         bool? noiseEnabled = null,
+        [Description(
+            "Comma-separated extensions of static files, which are answered as staticAnswer says and never generated for their own path. An empty string goes back to STATIC_EXTENSIONS or the built-in list. Not used while staticPattern is set.")]
+        string? staticExtensions = null,
+        [Description(
+            "Regular expression for static files that replaces staticExtensions, for rules a list cannot express. Matched without case anywhere in the decoded path without the query; no lookarounds or backreferences, at most 1024 characters. Not set by default; an empty string goes back to STATIC_PATTERN, or to the extensions when that is not set either.")]
+        string? staticPattern = null,
+        [Description(
+            "How static files are answered: Status sends staticStatus with an nginx page, Entry answers as if the request of entry staticEntryId had been made, Noise sends a file of tier staticNoise while noise defence is on and staticStatus while it is off.")]
+        StaticAnswer? staticAnswer = null,
+        [Description("Status for static files, 200 to 599.")]
+        int? staticStatus = null,
+        [Description("Entry for static files; create one with forStatic to give it a path that itself is a static file.")]
+        long? staticEntryId = null,
+        [Description("Noise for static files: Tier1, Tier2 or Tier3.")]
+        NoiseTier? staticNoise = null,
         CancellationToken cancellationToken = default)
     {
         var current = (await settingsService.GetAsync(cancellationToken)).Settings;
@@ -79,7 +95,13 @@ public sealed class Settings(ISettingsService settingsService)
             AutoDelayEnabled = autoDelayEnabled ?? current.AutoDelayEnabled,
             AutoDelayMinMilliseconds = autoDelayMinMilliseconds ?? current.AutoDelayMinMilliseconds,
             AutoDelayMaxMilliseconds = autoDelayMaxMilliseconds ?? current.AutoDelayMaxMilliseconds,
-            NoiseEnabled = noiseEnabled ?? current.NoiseEnabled
+            NoiseEnabled = noiseEnabled ?? current.NoiseEnabled,
+            StaticExtensions = staticExtensions ?? current.StaticExtensions,
+            StaticPattern = staticPattern ?? current.StaticPattern,
+            StaticAnswer = staticAnswer ?? current.StaticAnswer,
+            StaticStatus = staticStatus ?? current.StaticStatus,
+            StaticEntryId = staticEntryId ?? current.StaticEntryId,
+            StaticNoise = staticNoise ?? current.StaticNoise
         };
         return await settingsService.SaveAsync(settings, cancellationToken);
     }

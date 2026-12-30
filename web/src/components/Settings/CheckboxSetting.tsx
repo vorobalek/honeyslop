@@ -4,10 +4,11 @@ type CheckboxSettingProps = {
     name: string;
     label: string;
     checked: boolean;
+    onToggle?: (checked: boolean) => void;
     children: ReactNode;
 };
 
-const CheckboxSetting: React.FC<CheckboxSettingProps> = ({ name, label, checked, children }) => (
+const CheckboxSetting: React.FC<CheckboxSettingProps> = ({ name, label, checked, onToggle, children }) => (
     <div className='setting'>
         <label className='checkbox'>
             <input
@@ -15,6 +16,7 @@ const CheckboxSetting: React.FC<CheckboxSettingProps> = ({ name, label, checked,
                 id={name}
                 name={name}
                 defaultChecked={checked}
+                onChange={onToggle && ((event) => onToggle(event.currentTarget.checked))}
             />
             {` ${label}`}
         </label>

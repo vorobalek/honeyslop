@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Honeyslop.Admin.Core.Access;
 using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Exceptions;
@@ -6,18 +7,22 @@ using Honeyslop.Admin.Core.Options;
 using Honeyslop.Admin.Core.Text;
 using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
+using Honeyslop.Data.Enums;
 using Honeyslop.Data.Repositories;
+using Honeyslop.Data.Requests;
 using Microsoft.Extensions.Options;
 
 namespace Honeyslop.Admin.Core.Services.Internals;
 
-internal sealed class SettingsService(
+internal sealed partial class SettingsService(
     ISettingsRepository settingsRepository,
     ICacheMaintenance cacheMaintenance,
     IPublicView publicView,
     IOptions<AbuseReportOptions> reportOptions,
     IOptions<UserAgentOptions> userAgentOptions,
     IOptions<ResponseDelayOptions> responseDelayOptions,
+    IOptions<RequestRules> requestRules,
+    IEntryRepository entryRepository,
     IAccessGuard access,
     IServerTimeRepository serverTime) : ISettingsService
 {
@@ -30,6 +35,8 @@ internal sealed class SettingsService(
             settings.Honeyslop,
             userAgentOptions.Value.Default,
             responseDelayOptions.Value.DefaultMilliseconds,
+            StaticFileExtensions.Format(requestRules.Value.StaticExtensions),
+            requestRules.Value.StaticPattern,
             viewer.CanOperate ? reportOptions.Value.DefaultSenderName : null,
             settings.User?.SenderName);
     }
@@ -39,9 +46,13 @@ internal sealed class SettingsService(
         access.EnsureCanOperate();
         settings = settings with
         {
-            UserAgent = string.IsNullOrWhiteSpace(settings.UserAgent) ? null : settings.UserAgent.Trim()
+            UserAgent = string.IsNullOrWhiteSpace(settings.UserAgent) ? null : settings.UserAgent.Trim(),
+            StaticExtensions = CleanExtensions(settings.StaticExtensions),
+            StaticPattern = string.IsNullOrWhiteSpace(settings.StaticPattern) ? null : settings.StaticPattern.Trim()
         };
         var errors = Validate(settings);
+        if (settings.StaticAnswer == StaticAnswer.Entry && await StaticEntryProblemAsync(settings.StaticEntryId, cancellationToken) is { } problem)
+            errors[nameof(settings.StaticEntryId)] = problem;
         if (errors.Count > 0)
             return new SettingsSaveDto(errors, null);
 
@@ -62,6 +73,21 @@ internal sealed class SettingsService(
             SenderName = cleaned
         }, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
         return cleaned;
+    }
+
+    private string? CleanExtensions(string? text)
+    {
+        var extensions = StaticFileExtensions.Parse(text ?? string.Empty);
+        return extensions.Count == 0 || extensions.SetEquals(requestRules.Value.StaticExtensions) ? null : StaticFileExtensions.Format(extensions);
+    }
+
+    private async Task<string?> StaticEntryProblemAsync(long? id, CancellationToken cancellationToken)
+    {
+        if (id is not { } chosen)
+            return "Choose an entry.";
+        return await entryRepository.GetByIdOrDefaultAsync(chosen, cancellationToken) is null
+            ? $"Entry {chosen} does not exist."
+            : null;
     }
 
     private static Dictionary<string, string> Validate(HoneyslopSettings settings)
@@ -89,6 +115,24 @@ internal sealed class SettingsService(
             errors[nameof(settings.AutoDelayMaxMilliseconds)] = $"Must be at most {Entry.ResponseDelayMaxMilliseconds} milliseconds.";
         if (settings.UserAgent is not null && !UserAgentHeader.IsValid(settings.UserAgent))
             errors[nameof(settings.UserAgent)] = "Must be a valid User-Agent header of at most 512 characters.";
+        if (settings.StaticExtensions?.Length > StaticFileExtensions.MaxLength)
+            errors[nameof(settings.StaticExtensions)] = $"Must be at most {StaticFileExtensions.MaxLength} characters.";
+        else if (settings.StaticExtensions is not null && StaticFileExtensions.Parse(settings.StaticExtensions).FirstOrDefault(x => !Extension().IsMatch(x)) is { } wrong)
+            errors[nameof(settings.StaticExtensions)] = $"\"{wrong}\" is not an extension, separate them with commas.";
+        if (settings.StaticPattern?.Length > StaticFilePattern.MaxLength)
+            errors[nameof(settings.StaticPattern)] = $"Must be at most {StaticFilePattern.MaxLength} characters.";
+        else if (settings.StaticPattern is not null && !StaticFilePattern.TryCompile(settings.StaticPattern, out _, out var problem))
+            errors[nameof(settings.StaticPattern)] = problem;
+        if (!Enum.IsDefined(settings.StaticAnswer))
+            errors[nameof(settings.StaticAnswer)] = "Must be a status, an entry or noise.";
+        if (settings.StaticStatus is < 200 or > 599)
+            errors[nameof(settings.StaticStatus)] = "Must be from 200 to 599.";
+        if (!Enum.IsDefined(settings.StaticNoise))
+            errors[nameof(settings.StaticNoise)] = "Must be tier 1, 2 or 3.";
         return errors;
     }
+
+    // The last dot starts the extension, so it cannot hold another one.
+    [GeneratedRegex("^[^\\s./?#]+$")]
+    private static partial Regex Extension();
 }

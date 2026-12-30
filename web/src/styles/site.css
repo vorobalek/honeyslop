@@ -414,6 +414,28 @@ dialog .setting {
     margin-bottom: 14px;
 }
 
+dialog.choose-entry {
+    max-width: 860px;
+}
+
+.choices {
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.choose-entry .pages {
+    align-items: center;
+}
+
+.static-entry {
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+}
+
+.setting .actions {
+    margin-bottom: 4px;
+}
+
 .tabs {
     display: flex;
     gap: 16px;

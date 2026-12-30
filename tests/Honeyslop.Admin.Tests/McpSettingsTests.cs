@@ -11,7 +11,7 @@ public sealed class McpSettingsTests
     [TestMethod]
     public void GetSettings_OmitsUnsetSenderNameAndKeepsConfiguredName()
     {
-        var settings = new SettingsDto(HoneyslopSettings.Default, "test", 0, null, "Alice");
+        var settings = new SettingsDto(HoneyslopSettings.Default, "test", 0, "x", null, null, "Alice");
 
         var result = JsonSerializer.SerializeToElement(settings, WebHostBuilderExtensions.ToolJsonOptions);
 

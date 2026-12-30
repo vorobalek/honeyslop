@@ -70,4 +70,6 @@ export const GUIDANCE_MAX_LENGTH = 2048;
 export const RESPONSE_DELAY_MAX_MILLISECONDS = 600_000;
 export const REQUEST_METHODS: readonly string[] = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'];
 export const RESPONSE_BODY_MAX_LENGTH = 65536;
+export const STATIC_EXTENSIONS_MAX_LENGTH = 1024;
+export const STATIC_PATTERN_MAX_LENGTH = 1024;
 export const FILTER_DELAY = 400;

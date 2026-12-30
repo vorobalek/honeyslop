@@ -492,13 +492,14 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
             .ExpireAsync(now, cancellationToken);
     }
 
-    public Task<int> DeleteExpiredUnreferencedAsync(DateTimeOffset expiredBefore, CancellationToken cancellationToken)
+    public Task<int> DeleteExpiredUnreferencedAsync(DateTimeOffset expiredBefore, long? keptId, CancellationToken cancellationToken)
     {
         return dbContext
             .Entries
             .Where(x =>
                 x.Status == EntryStatus.Expired &&
                 x.UpdatedAt < expiredBefore &&
+                (keptId == null || x.Id != keptId) &&
                 !dbContext.Requests.Any(y => y.EntryId == x.Id))
             .ExecuteDeleteAsync(cancellationToken);
     }

@@ -1,3 +1,5 @@
+using Honeyslop.Data.Enums;
+
 namespace Honeyslop.Data.Contracts;
 
 public sealed record HoneyslopSettings
@@ -20,6 +22,12 @@ public sealed record HoneyslopSettings
     public int AutoDelayMinMilliseconds { get; init; }
     public int AutoDelayMaxMilliseconds { get; init; } = 30_000;
     public bool NoiseEnabled { get; init; }
+    public string? StaticExtensions { get; init; }
+    public string? StaticPattern { get; init; }
+    public StaticAnswer StaticAnswer { get; init; } = StaticAnswer.Status;
+    public int StaticStatus { get; init; } = 404;
+    public long? StaticEntryId { get; init; }
+    public NoiseTier StaticNoise { get; init; } = NoiseTier.Tier1;
 
     public TimeSpan HeartbeatInterval => ClaimTimeout / 4 > TimeSpan.FromSeconds(5)
         ? ClaimTimeout / 4

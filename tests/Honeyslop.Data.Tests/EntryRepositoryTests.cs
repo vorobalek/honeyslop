@@ -391,9 +391,10 @@ public sealed class EntryRepositoryTests
         var referenced = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
         var recent = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
         var forgotten = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
+        var kept = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
         await using (var scope = PostgresDatabase.CreateScope())
         {
-            await scope.Repository().ExpireAsync([referenced.Id, forgotten.Id], now.AddDays(-2), CancellationToken.None);
+            await scope.Repository().ExpireAsync([referenced.Id, forgotten.Id, kept.Id], now.AddDays(-2), CancellationToken.None);
             await scope.Repository().ExpireAsync([recent.Id], now, CancellationToken.None);
             await scope.ServiceProvider.GetRequiredService<IRequestRepository>().AddRangeAsync(
                 [
@@ -411,12 +412,13 @@ public sealed class EntryRepositoryTests
                     }
                 ],
                 CancellationToken.None);
-            await scope.Repository().DeleteExpiredUnreferencedAsync(now.AddDays(-1), CancellationToken.None);
+            await scope.Repository().DeleteExpiredUnreferencedAsync(now.AddDays(-1), kept.Id, CancellationToken.None);
         }
 
         Assert.IsNotNull(await FindAsync(referenced.Id));
         Assert.IsNotNull(await FindAsync(recent.Id));
         Assert.IsNull(await FindAsync(forgotten.Id));
+        Assert.IsNotNull(await FindAsync(kept.Id));
     }
 
     [TestMethod]

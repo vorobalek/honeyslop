@@ -48,6 +48,101 @@ public sealed class TrapHandlerTests
     }
 
     [TestMethod]
+    [DataRow(403, "403 Forbidden")]
+    [DataRow(502, "502 Bad Gateway")]
+    [DataRow(200, "")]
+    public async Task HandleAsync_StaticFileWithAStatus_GetsItWithAPageOnlyForErrors(int status, string title)
+    {
+        using var sut = new Sut();
+        sut.CurrentSettings = sut.CurrentSettings with
+        {
+            StaticStatus = status
+        };
+        var context = Request("GET", "/favicon.ico");
+
+        await sut.Handler.HandleAsync(context);
+
+        Assert.AreEqual(status, context.Response.StatusCode);
+        Assert.AreEqual(title.Length > 0, Body(context).Contains($"<h1>{title}</h1>"));
+        Assert.AreEqual(title.Length == 0, Body(context).Length == 0);
+        var record = sut.LoggedRecord();
+        Assert.AreEqual((RequestOutcome.Static, status), (record.Outcome, record.ResponseStatus));
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_StaticFileWithAnEntry_GetsWhateverAnswersTheRequestOfThatEntryNow()
+    {
+        using var sut = new Sut();
+        sut.CurrentSettings = sut.CurrentSettings with
+        {
+            StaticAnswer = StaticAnswer.Entry,
+            StaticEntryId = 3
+        };
+        var chosen = ReadyEntry(3);
+        (chosen.Method, chosen.Host, chosen.Target, chosen.Status) = ("GET", "static.example.test", "/file", EntryStatus.Expired);
+        var hash = EntryKey.Create("GET", "static.example.test", "/file").Hash;
+        chosen.KeyHash = hash;
+        sut.Repository.Setup(x => x.GetByIdOrDefaultAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(chosen);
+        sut.Repository
+            .Setup(x => x.GetByKeyHashOrDefaultAsync(It.Is<byte[]>(y => y.SequenceEqual(hash)), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ReadyEntry(7));
+
+        var first = Request("GET", "/favicon.ico");
+        await sut.Handler.HandleAsync(first);
+        var second = Request("POST", "/logo.png");
+        await sut.Handler.HandleAsync(second);
+
+        Assert.AreEqual("APP_KEY=base64:fake", Body(first));
+        Assert.AreEqual("APP_KEY=base64:fake", Body(second));
+        var record = sut.LoggedRecord();
+        Assert.AreEqual((RequestOutcome.Hit, 7L, "/favicon.ico"), (record.Outcome, record.EntryId, record.Target));
+        sut.Repository.Verify(x => x.GetByIdOrDefaultAsync(3, It.IsAny<CancellationToken>()), Times.Once);
+        sut.Repository.Verify(x => x.GetByKeyHashOrDefaultAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_StaticFileWithAnEntryThatIsGone_GetsTheStatus()
+    {
+        using var sut = new Sut();
+        sut.CurrentSettings = sut.CurrentSettings with
+        {
+            StaticAnswer = StaticAnswer.Entry,
+            StaticEntryId = 3,
+            StaticStatus = 410
+        };
+        sut.Repository.Setup(x => x.GetByIdOrDefaultAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync((Entry?)null);
+        var context = Request("GET", "/favicon.ico");
+
+        await sut.Handler.HandleAsync(context);
+
+        Assert.AreEqual(410, context.Response.StatusCode);
+        Assert.AreEqual(RequestOutcome.Static, sut.LoggedRecord().Outcome);
+    }
+
+    [TestMethod]
+    [DataRow(true, RequestOutcome.Noise)]
+    [DataRow(false, RequestOutcome.Static)]
+    public async Task HandleAsync_StaticFileWithNoise_GetsItOnlyWhileNoiseIsOn(bool enabled, RequestOutcome outcome)
+    {
+        using var noise = new NoiseFiles();
+        using var sut = NoisySut(noise, null);
+        sut.CurrentSettings = sut.CurrentSettings with
+        {
+            NoiseEnabled = enabled,
+            StaticAnswer = StaticAnswer.Noise,
+            StaticNoise = NoiseTier.Tier3
+        };
+        var context = Request("GET", "/favicon.ico");
+
+        await sut.Handler.HandleAsync(context);
+
+        Assert.AreEqual(outcome, sut.LoggedRecord().Outcome);
+        Assert.AreEqual(enabled ? 200 : 404, context.Response.StatusCode);
+        if (enabled)
+            CollectionAssert.AreEqual(noise.Content(NoiseTier.Tier3), ((MemoryStream)context.Response.Body).ToArray());
+    }
+
+    [TestMethod]
     public async Task HandleAsync_NoisyClient_GetsTheFileOfItsTierInsteadOfAnAnswer()
     {
         using var noise = new NoiseFiles();
@@ -938,6 +1033,7 @@ public sealed class TrapHandlerTests
             serverTime.Setup(x => x.GetNowAsync(It.IsAny<CancellationToken>())).ReturnsAsync(() => DateTimeOffset.UtcNow);
             Handler = new TrapHandler(
                 new RequestClassifier(options),
+                new StaticEntry(new ServiceCollection().AddScoped(_ => Repository.Object).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>()),
                 Cache,
                 Repository.Object,
                 serverTime.Object,

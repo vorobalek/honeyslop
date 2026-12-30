@@ -179,7 +179,13 @@ public sealed class AdminHub(
                 AutoDelayEnabled = form.AutoDelayEnabled,
                 AutoDelayMinMilliseconds = form.AutoDelayMinMilliseconds,
                 AutoDelayMaxMilliseconds = form.AutoDelayMaxMilliseconds,
-                NoiseEnabled = form.NoiseEnabled
+                NoiseEnabled = form.NoiseEnabled,
+                StaticExtensions = form.StaticExtensions,
+                StaticPattern = form.StaticPattern,
+                StaticAnswer = form.StaticAnswer,
+                StaticStatus = form.StaticStatus,
+                StaticEntryId = form.StaticEntryId,
+                StaticNoise = form.StaticNoise
             },
             Context.ConnectionAborted);
     }

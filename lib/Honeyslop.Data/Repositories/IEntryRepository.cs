@@ -87,5 +87,5 @@ public interface IEntryRepository
     Task<int> ExpireMatchingAsync(string? host, string? target, EntryState? state, DateTimeOffset now, CancellationToken cancellationToken);
     Task<int> ExpireUnusedSinceAsync(DateTimeOffset threshold, DateTimeOffset now, CancellationToken cancellationToken);
     Task<int> ExpireGeneratedBeforeAsync(DateTimeOffset threshold, DateTimeOffset now, CancellationToken cancellationToken);
-    Task<int> DeleteExpiredUnreferencedAsync(DateTimeOffset expiredBefore, CancellationToken cancellationToken);
+    Task<int> DeleteExpiredUnreferencedAsync(DateTimeOffset expiredBefore, long? keptId, CancellationToken cancellationToken);
 }
