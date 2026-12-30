@@ -20,4 +20,5 @@ public partial class ApplicationDbContext
     public required DbSet<ClientNoise> ClientNoises { get; set; }
     public required DbSet<ClientProbe> ClientProbes { get; set; }
     public required DbSet<DelayLearningJob> DelayLearningJobs { get; set; }
+    public required DbSet<ComponentInstance> ComponentInstances { get; set; }
 }

@@ -1,5 +1,6 @@
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled AS base
-ENV ASPNETCORE_HTTP_PORTS=
+ARG COMMIT
+ENV ASPNETCORE_HTTP_PORTS= HONEYSLOP_COMMIT=$COMMIT
 WORKDIR /app
 
 FROM node:24-alpine AS web
@@ -7,7 +8,8 @@ WORKDIR /repo/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
-RUN npm run build
+ARG COMMIT
+RUN HONEYSLOP_COMMIT=$COMMIT npm run build
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS restore
 WORKDIR /src

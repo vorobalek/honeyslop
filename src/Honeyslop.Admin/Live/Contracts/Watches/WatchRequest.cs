@@ -13,6 +13,7 @@ namespace Honeyslop.Admin.Live.Contracts.Watches;
 [JsonDerivedType(typeof(ReportsWatch), "reports")]
 [JsonDerivedType(typeof(ReportWatch), "report")]
 [JsonDerivedType(typeof(GeneratorsWatch), "generators")]
+[JsonDerivedType(typeof(VersionsWatch), "versions")]
 [JsonDerivedType(typeof(SettingsWatch), "settings")]
 [JsonDerivedType(typeof(BlockedContactsWatch), "blockedContacts")]
 public abstract record WatchRequest;

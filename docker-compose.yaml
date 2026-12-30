@@ -43,6 +43,8 @@ services:
     build:
       context: .
       target: migrator
+      args:
+        COMMIT: ${HONEYSLOP_COMMIT:-}
     environment:
       <<: *database
     depends_on:
@@ -53,6 +55,8 @@ services:
     build:
       context: .
       target: trap
+      args:
+        COMMIT: ${HONEYSLOP_COMMIT:-}
     ports:
       - "${HONEYSLOP_TRAP_PORT:-8080}:8080"
     environment:
@@ -72,6 +76,8 @@ services:
     build:
       context: .
       target: worker
+      args:
+        COMMIT: ${HONEYSLOP_COMMIT:-}
     environment:
       <<: [ *database, *mail ]
       LLM_URL: http://llm:8080
@@ -84,6 +90,8 @@ services:
     build:
       context: .
       target: admin
+      args:
+        COMMIT: ${HONEYSLOP_COMMIT:-}
     ports:
       - "${HONEYSLOP_ADMIN_PORT:-8090}:8080"
     environment:

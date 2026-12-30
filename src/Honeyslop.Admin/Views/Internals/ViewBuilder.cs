@@ -13,6 +13,7 @@ internal sealed class ViewBuilder(
     IReportsService reportsService,
     IBlockedContactsService blockedContactsService,
     IGeneratorsService generatorsService,
+    IVersionsService versionsService,
     ISettingsService settingsService) : IViewBuilder
 {
     public async Task<EntriesViewDto> GetEntriesAsync(EntriesQuery query, CancellationToken cancellationToken)
@@ -91,6 +92,11 @@ internal sealed class ViewBuilder(
             overview.TotalSlots,
             overview.BusySlots,
             overview.AsOf);
+    }
+
+    public Task<VersionsDto> GetVersionsAsync(CancellationToken cancellationToken)
+    {
+        return versionsService.GetAsync(cancellationToken);
     }
 
     public Task<SettingsDto> GetSettingsAsync(CancellationToken cancellationToken)

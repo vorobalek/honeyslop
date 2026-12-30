@@ -26,5 +26,7 @@ RUN cmake -S /src -B /build \
 
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=build /build/bin/llama-server /app/llama-server
+ARG COMMIT
+ENV LLAMA_ARG_TAGS=commit:$COMMIT
 EXPOSE 8080
 ENTRYPOINT ["/app/llama-server", "--model", "/models/model.gguf", "--alias", "honeyslop", "--host", "0.0.0.0", "--port", "8080", "--offline", "--no-webui", "--slots", "--metrics", "--reasoning", "off"]

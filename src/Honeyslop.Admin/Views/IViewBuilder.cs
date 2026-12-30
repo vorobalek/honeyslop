@@ -16,5 +16,6 @@ public interface IViewBuilder
     Task<BlockedContactsPageDto> GetBlockedContactsAsync(BlockedContactsQuery query, CancellationToken cancellationToken);
     Task<ReportDetailsDto?> GetReportAsync(long id, CancellationToken cancellationToken);
     Task<GeneratorsViewDto> GetGeneratorsAsync(CancellationToken cancellationToken);
+    Task<VersionsDto> GetVersionsAsync(CancellationToken cancellationToken);
     Task<SettingsDto> GetSettingsAsync(CancellationToken cancellationToken);
 }

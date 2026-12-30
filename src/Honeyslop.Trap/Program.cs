@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Honeyslop.Common;
 using Honeyslop.Data;
 using Honeyslop.Data.Entities;
+using Honeyslop.Data.Enums;
 using Honeyslop.Trap.Caching;
 using Honeyslop.Trap.Caching.Internals;
 using Honeyslop.Trap.Configuration;
@@ -31,6 +32,10 @@ await Host
         .AddJsonConsoleLogging()
         .AddDatabase(AppConfiguration.DbConnectionString)
         .AddSettingsCache()
+        .AddPresence(AppConfiguration.InstanceName, _ => new Dictionary<ComponentKind, string?>
+        {
+            [ComponentKind.Trap] = BuildInfo.Commit
+        })
         .ConfigureKestrel(options => options.AddServerHeader = false)
         .ConfigureServices(services =>
         {

@@ -1,6 +1,7 @@
 using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Services;
 using Honeyslop.Data.Contracts;
+using Honeyslop.Data.Presence;
 using Honeyslop.Data.Repositories;
 
 namespace Honeyslop.Admin.Core.Maintenance.Internals;
@@ -8,6 +9,7 @@ namespace Honeyslop.Admin.Core.Maintenance.Internals;
 internal sealed partial class CacheMaintenance(
     IEntryRepository entryRepository,
     IRequestRepository requestRepository,
+    IComponentInstanceRepository instanceRepository,
     IServerTimeRepository serverTime,
     ILogger<CacheMaintenance> logger) : ICacheMaintenance
 {
@@ -24,6 +26,7 @@ internal sealed partial class CacheMaintenance(
             ? await requestRepository.DeleteReceivedBeforeAsync(now - settings.RequestRetention, cancellationToken)
             : 0;
         var deleted = await entryRepository.DeleteExpiredUnreferencedAsync(now - IGeneratorsService.ProductionWindow, cancellationToken);
+        await instanceRepository.DeleteUnseenSinceAsync(now - PresenceOptions.Expiration, cancellationToken);
 
         if (expired + unused + pruned + deleted > 0)
             LogCleaned(logger, expired, unused, pruned, deleted);

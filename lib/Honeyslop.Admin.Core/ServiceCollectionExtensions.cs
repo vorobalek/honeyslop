@@ -37,6 +37,7 @@ public static class ServiceCollectionExtensions
                 .AddScoped<IReportsService, ReportsService>()
                 .AddScoped<IBlockedContactsService, BlockedContactsService>()
                 .AddScoped<IGeneratorsService, GeneratorsService>()
+                .AddScoped<IVersionsService, VersionsService>()
                 .AddScoped<ISettingsService, SettingsService>()
                 .AddHostedService<MaintenanceService>();
         }

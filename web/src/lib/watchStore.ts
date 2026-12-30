@@ -4,6 +4,7 @@ import { replaceEqualDeep } from './structuralSharing';
 
 const RELEASE_DELAY = 1000;
 const UNUSED_DELAY = 30_000;
+const OUTSIDE_THE_PAGE: ReadonlySet<WatchNameType> = new Set<WatchNameType>(['versions']);
 
 type Listener = () => void;
 
@@ -154,6 +155,6 @@ export function subscribePending(listener: Listener): () => void {
 }
 
 export function isAnyWatchPending(): boolean {
-    for (const entry of watches.values()) if (!entry.loaded) return true;
+    for (const entry of watches.values()) if (!entry.loaded && !OUTSIDE_THE_PAGE.has(entry.request.view)) return true;
     return false;
 }
