@@ -283,6 +283,65 @@ public sealed class ClientsServiceTests
     }
 
     [TestMethod]
+    public async Task SetFavoriteAsync_MarksTheNormalizedAddress()
+    {
+        var setup = new Setup();
+
+        var added = await setup.Service().SetFavoriteAsync("::ffff:198.51.100.4", true, CancellationToken.None);
+        var removed = await setup.Service().SetFavoriteAsync("2001:DB8::0:7", false, CancellationToken.None);
+        var refused = await setup.Service().SetFavoriteAsync("not-an-ip", true, CancellationToken.None);
+
+        Assert.AreEqual((true, true), (added.Changed, added.Favorite));
+        Assert.AreEqual((true, false), (removed.Changed, removed.Favorite));
+        Assert.IsFalse(refused.Changed);
+        setup.Favorites.Verify(x => x.AddAsync("198.51.100.4", "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
+        setup.Favorites.Verify(x => x.RemoveAsync("2001:db8::7", It.IsAny<CancellationToken>()), Times.Once);
+        setup.Favorites.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task SetFavoriteAsync_Anonymous_IsDenied()
+    {
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
+            new Setup().Service(ViewerDto.Anonymous).SetFavoriteAsync(Ip, true, CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task GetPageAsync_FavoritesOnly_ListsTheFavoritesInEverySpelling()
+    {
+        const string mapped = "::ffff:192.0.2.1";
+        var setup = new Setup();
+        setup.Favorites.Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Ip]);
+        setup.Favorites.Setup(x => x.GetAnyOfAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync([Ip]);
+        setup.Requests
+            .Setup(x => x.CountClientsAsync(It.IsAny<DateTimeOffset>(), It.Is<IReadOnlyCollection<string>?>(y => y != null && y.Contains(Ip) && y.Contains(mapped)), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        setup.Requests
+            .Setup(x => x.GetClientsAsync(It.IsAny<DateTimeOffset>(), It.Is<IReadOnlyCollection<string>?>(y => y != null && y.Contains(Ip) && y.Contains(mapped)), It.IsAny<ClientOrder>(), It.IsAny<SortDirection>(), 0,
+                It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([setup.Summary! with { ClientIp = mapped }]);
+
+        var page = await setup.Service().GetPageAsync(new ClientsQuery(FavoritesOnly: true), CancellationToken.None);
+
+        Assert.AreEqual(1, page.Clients.Total);
+        CollectionAssert.AreEqual(new[]
+        {
+            mapped
+        }, page.Favorites);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_TellsWhetherTheClientIsAFavorite()
+    {
+        var setup = new Setup();
+        var before = await setup.Service().GetAsync(Ip, CancellationToken.None);
+        setup.Favorites.Setup(x => x.GetAnyOfAsync(It.Is<IReadOnlyCollection<string>>(y => y.Contains(Ip)), It.IsAny<CancellationToken>())).ReturnsAsync([Ip]);
+        var after = await setup.Service().GetAsync(Ip, CancellationToken.None);
+
+        Assert.AreEqual((false, true), (before!.Favorite, after!.Favorite));
+    }
+
+    [TestMethod]
     public async Task ResetResponseDelaysAsync_RemovesEveryClientDelay()
     {
         var setup = new Setup();
@@ -417,6 +476,7 @@ public sealed class ClientsServiceTests
         public List<string[]> BounceLookups { get; } = [];
         public Mock<IClientDelayRepository> Delays { get; } = new();
         public Mock<IClientNoiseRepository> Noise { get; } = new();
+        public Mock<IClientFavoriteRepository> Favorites { get; } = new();
         public bool NoiseEnabled { get; init; }
         public Mock<IClientProbeRepository> Probes { get; } = new();
         public Mock<IDelayLearningJobRepository> Jobs { get; } = new();
@@ -484,6 +544,7 @@ public sealed class ClientsServiceTests
                 bounces.Object,
                 Delays.Object,
                 Noise.Object,
+                Favorites.Object,
                 Probes.Object,
                 Jobs.Object,
                 Mock.Of<IRequestArchiveBuilder>(),

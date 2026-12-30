@@ -19,23 +19,23 @@ public static class ServiceCollectionExtensions
                     async (views, request, cancellationToken) => await views.GetEntriesAsync(request.Query, cancellationToken))
                 .AddWatch<EntryWatch, object?>(
                     WatchAudience.Shared,
-                    request => new LiveInterest([LiveTopic.Entries, LiveTopic.Outputs], request.Id),
+                    request => new LiveInterest([LiveTopic.Entries, LiveTopic.Outputs, LiveTopic.Favorites], request.Id),
                     async (views, request, cancellationToken) => await views.GetEntryAsync(request.Id, cancellationToken))
                 .AddWatch<RequestsWatch, object>(
                     WatchAudience.Shared,
-                    _ => new LiveInterest([LiveTopic.Requests, LiveTopic.Clients]),
+                    _ => new LiveInterest([LiveTopic.Requests, LiveTopic.Clients, LiveTopic.Favorites]),
                     async (views, request, cancellationToken) => await views.GetRequestsAsync(request.Query, cancellationToken))
                 .AddWatch<RequestWatch, object?>(
                     WatchAudience.Shared,
-                    _ => LiveInterest.Nothing,
+                    _ => new LiveInterest([LiveTopic.Favorites]),
                     async (views, request, cancellationToken) => await views.GetRequestAsync(request.Id, cancellationToken))
                 .AddWatch<ClientsWatch, object>(
                     WatchAudience.Shared,
-                    _ => new LiveInterest([LiveTopic.Clients]),
+                    _ => new LiveInterest([LiveTopic.Clients, LiveTopic.Favorites]),
                     async (views, request, cancellationToken) => await views.GetClientsAsync(request.Query, cancellationToken))
                 .AddWatch<ClientWatch, object?>(
                     WatchAudience.Shared,
-                    _ => new LiveInterest([LiveTopic.Requests, LiveTopic.Clients]),
+                    _ => new LiveInterest([LiveTopic.Requests, LiveTopic.Clients, LiveTopic.Favorites]),
                     async (views, request, cancellationToken) => await views.GetClientAsync(request.Ip, cancellationToken))
                 .AddWatch<ClientAbuseWatch, object?>(
                     WatchAudience.Personal,
@@ -43,11 +43,11 @@ public static class ServiceCollectionExtensions
                     async (views, request, cancellationToken) => await views.GetClientAbuseAsync(request.Ip, cancellationToken))
                 .AddWatch<ReportsWatch, object>(
                     WatchAudience.Shared,
-                    _ => new LiveInterest([LiveTopic.Reports]),
+                    _ => new LiveInterest([LiveTopic.Reports, LiveTopic.Favorites]),
                     async (views, request, cancellationToken) => await views.GetReportsAsync(request.Query, cancellationToken))
                 .AddWatch<ReportWatch, object?>(
                     WatchAudience.Shared,
-                    _ => new LiveInterest([LiveTopic.Reports]),
+                    _ => new LiveInterest([LiveTopic.Reports, LiveTopic.Favorites]),
                     async (views, request, cancellationToken) => await views.GetReportAsync(request.Id, cancellationToken))
                 .AddWatch<GeneratorsWatch, object>(
                     WatchAudience.Shared,

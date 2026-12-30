@@ -261,6 +261,28 @@ namespace Honeyslop.Migrator.Migrations
                     b.ToTable("client_delay", "public");
                 });
 
+            modelBuilder.Entity("Honeyslop.Data.Entities.ClientFavorite", b =>
+                {
+                    b.Property<string>("ClientIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_ip");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<string>("AddedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("added_by");
+
+                    b.HasKey("ClientIp")
+                        .HasName("pk_client_favorite");
+
+                    b.ToTable("client_favorite", "public");
+                });
+
             modelBuilder.Entity("Honeyslop.Data.Entities.ClientNoise", b =>
                 {
                     b.Property<string>("ClientIp")

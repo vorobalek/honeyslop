@@ -16,6 +16,7 @@ type EntryMetaProps = {
 const EntryMeta: React.FC<EntryMetaProps> = ({ watch }) => {
     const entry = useWatched(watch, (view) => view.entry);
     const country = useWatched(watch, (view) => view.country);
+    const favorite = useWatched(watch, (view) => view.favorite);
     const defaultDelay = useWatched(watch, (view) => view.defaultResponseDelayMilliseconds);
     const noiseEnabled = useWatched(watch, (view) => view.noiseEnabled);
     const expired = useWatched(watch, (view) => view.state === 'Expired');
@@ -72,6 +73,7 @@ const EntryMeta: React.FC<EntryMetaProps> = ({ watch }) => {
                     <ClientIp
                         ip={entry.clientIp}
                         country={country}
+                        favorite={favorite}
                     />
                 ) : (
                     '—'

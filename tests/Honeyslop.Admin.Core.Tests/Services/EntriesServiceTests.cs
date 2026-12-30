@@ -455,6 +455,7 @@ public sealed class EntriesServiceTests
         return new EntriesService(
             _entries.Object,
             Mock.Of<IGenerationOutputStore>(),
+            Mock.Of<IClientFavoriteRepository>(),
             Mock.Of<ICountryLookup>(),
             Viewers.Guard(viewer),
             Viewers.ServerTime(Now),

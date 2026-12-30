@@ -24,6 +24,7 @@ const ReportMeta: React.FC<ReportMetaProps> = ({ details }) => {
                 <ClientIp
                     ip={report.clientIp}
                     country={details.country}
+                    favorite={details.favorite}
                 />
             </dd>
             <dt>To</dt>

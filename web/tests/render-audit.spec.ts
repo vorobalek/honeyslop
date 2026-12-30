@@ -1,7 +1,15 @@
 import { AUDIT_URL } from '../playwright.config';
 import { FILTER_DELAY } from '../src/lib/constants';
 import { AdminApp } from './support/adminApp';
-import { hitEntry, recordRequest, sql, startReplica, streamOutput } from './support/database';
+import {
+    hitEntry,
+    markFavorite,
+    recordRequest,
+    sql,
+    startReplica,
+    streamOutput,
+    unmarkFavorite,
+} from './support/database';
 import {
     assertProfilerAttached,
     collectRenders,
@@ -100,6 +108,11 @@ const BUDGETS: Record<string, Budget> = {
         forbidden: [...STILL, 'RequestsPage', 'RequestFilters', 'RequestsPanel', 'SortHeader', 'ListPager'],
         maxInstances: { RequestsTableRow: 1 },
     },
+    'a client becomes a favorite': {
+        renders: 6,
+        forbidden: [...STILL, 'RequestsPage', 'RequestFilters', 'RequestsPanel', 'SortHeader', 'ListPager'],
+        maxInstances: { RequestsTableRow: 1 },
+    },
     'go to the generators': { renders: 40, forbidden: SHELL, max: { ClientSortHeader: 3 } },
     'open an entry being generated': { renders: 22, forbidden: SHELL },
     'the output streams': {
@@ -130,7 +143,14 @@ const BUDGETS: Record<string, Budget> = {
     },
     'go to the clients': { renders: 30, forbidden: SHELL },
     'sort the clients by requests': { renders: 85, forbidden: SHELL },
+    'show the favorites only': { renders: 23, forbidden: SHELL, max: { ClientFilters: 1, ClientsTableRow: 1 } },
+    'show every client': { renders: 50, forbidden: SHELL, max: { ClientFilters: 1 } },
     'open a client': { renders: 200, forbidden: SHELL, max: { WhoisPanel: 2 } },
+    'mark the client as a favorite': {
+        renders: 104,
+        forbidden: [...STILL, 'ClientPage', 'ClientMeta', 'AbuseReport'],
+        max: { ClientHeading: 1, FavoriteButton: 1, RequestsCount: 1, RequestsTable: 1, RequestsTableRow: 25 },
+    },
     'type a sender name': { idle: true },
     'open the confirmation': {
         renders: 1,
@@ -301,6 +321,14 @@ test('render audit', async ({ browser }, testInfo) => {
             await expect(count).not.toHaveText(counted);
         });
 
+        const starred = await page.locator('tbody .favorite').count();
+        await step(testInfo, page, 'a client becomes a favorite', async () => {
+            markFavorite('192.0.2.10');
+            await expect(page.locator('tbody .favorite')).not.toHaveCount(starred);
+        });
+        unmarkFavorite('192.0.2.10');
+        await expect(page.locator('tbody .favorite')).toHaveCount(starred);
+
         await step(testInfo, page, 'go to the generators', () => app.navigateTo('Generators', '/generators'));
         // The generators refresh every 5 seconds: leave right after a refresh, so that none lands in the next step.
         const updated = page.locator('.actions', { hasText: 'live, updated' });
@@ -354,10 +382,24 @@ test('render audit', async ({ browser }, testInfo) => {
             await page.locator('thead th a', { hasText: 'Requests' }).click();
             await app.waitForQuery('Sort', 'Requests');
         });
+        await step(testInfo, page, 'show the favorites only', async () => {
+            await page.locator('input[name=Favorites]').click();
+            await app.waitForQuery('Favorites', '1');
+            await expect(page.locator('tbody tr')).toHaveCount(1);
+        });
+        await step(testInfo, page, 'show every client', async () => {
+            await page.locator('input[name=Favorites]').click();
+            await app.waitForQuery('Favorites', null);
+            await expect(page.locator('tbody tr')).not.toHaveCount(1);
+        });
         await step(testInfo, page, 'open a client', () =>
             app.followLink('45.95.147.236', (url) => url.pathname.startsWith('/clients/45.95.147.236')),
         );
         await page.locator('#sender-name').waitFor();
+        await step(testInfo, page, 'mark the client as a favorite', async () => {
+            await page.locator('h1 button.favorite[aria-pressed=false]').click();
+            await page.locator('h1 button.favorite[aria-pressed=true]').waitFor();
+        });
         await step(testInfo, page, 'type a sender name', () => app.typeInto('#sender-name', ' audit'), TYPING);
         await step(testInfo, page, 'open the confirmation', async () => {
             await page.locator('form.send-report button').click();

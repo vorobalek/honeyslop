@@ -11,6 +11,7 @@ type ClientsTableProps = {
     watch: Watch<ClientsViewType>;
     links: QueryValues;
     sorting: SortingType<string> | null;
+    favoritesOnly: boolean;
 };
 
 const COLUMNS: ReadonlyArray<[string, string, string?]> = [
@@ -23,11 +24,12 @@ const COLUMNS: ReadonlyArray<[string, string, string?]> = [
     ['UserAgent', 'Last User-Agent'],
 ];
 
-const ClientsTable: React.FC<ClientsTableProps> = ({ watch, links, sorting }) => {
+const ClientsTable: React.FC<ClientsTableProps> = ({ watch, links, sorting, favoritesOnly }) => {
     const items = useWatched(watch, (view) => view.clients.items);
     const countries = useWatched(watch, (view) => view.countries);
     const delays = useWatched(watch, (view) => view.delays);
     const learnedDelays = useWatched(watch, (view) => view.learnedDelays);
+    const favorites = useWatched(watch, (view) => view.favorites);
     return (
         <div className='table-scroll'>
             <table className='entries'>
@@ -56,6 +58,7 @@ const ClientsTable: React.FC<ClientsTableProps> = ({ watch, links, sorting }) =>
                             learned={
                                 delays[client.clientIp] === undefined && learnedDelays[client.clientIp] !== undefined
                             }
+                            favorite={favorites.includes(client.clientIp)}
                         />
                     ))}
                     {items.length === 0 && (
@@ -64,7 +67,7 @@ const ClientsTable: React.FC<ClientsTableProps> = ({ watch, links, sorting }) =>
                                 colSpan={7}
                                 className='empty'
                             >
-                                No clients in this period.
+                                {favoritesOnly ? 'No favorite clients in this period.' : 'No clients in this period.'}
                             </td>
                         </tr>
                     )}

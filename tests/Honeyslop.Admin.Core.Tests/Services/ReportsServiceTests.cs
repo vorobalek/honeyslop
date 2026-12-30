@@ -130,6 +130,7 @@ public sealed class ReportsServiceTests
             repository.Object,
             bounceRepository ?? bounces.Object,
             blockedRepository ?? Mock.Of<IBlockedAbuseContactRepository>(),
+            Mock.Of<IClientFavoriteRepository>(),
             Mock.Of<ICountryLookup>(),
             Microsoft.Extensions.Options.Options.Create(new AbuseReportOptions
             {

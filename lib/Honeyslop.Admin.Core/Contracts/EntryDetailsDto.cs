@@ -6,6 +6,7 @@ namespace Honeyslop.Admin.Core.Contracts;
 public sealed record EntryDetailsDto(
     Entry Entry,
     CountryDto? Country,
+    bool Favorite,
     long? CurrentId,
     GenerationOutputDto? Output,
     int DefaultResponseDelayMilliseconds,

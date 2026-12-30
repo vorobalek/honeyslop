@@ -7,4 +7,5 @@ public sealed record RequestsViewDto(
     IReadOnlyDictionary<string, CountryDto> Countries,
     IReadOnlyDictionary<string, int> Delays,
     IReadOnlyDictionary<string, int> LearnedDelays,
+    string[] Favorites,
     DateTimeOffset AsOf);

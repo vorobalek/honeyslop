@@ -14,6 +14,7 @@ type RequestDetailsProps = {
 const RequestDetails: React.FC<RequestDetailsProps> = ({ watch }) => {
     const record = useWatched(watch, (view) => view.request);
     const country = useWatched(watch, (view) => view.country);
+    const favorite = useWatched(watch, (view) => view.favorite);
     useTitle(`${record.method} ${record.host}${record.target}`);
     return (
         <>
@@ -28,6 +29,7 @@ const RequestDetails: React.FC<RequestDetailsProps> = ({ watch }) => {
             <RequestMeta
                 record={record}
                 country={country}
+                favorite={favorite}
             />
             <h2>Request</h2>
             <pre className='code'>{`${record.method} ${record.target}\n${record.headers ?? ''}\n${record.body ?? ''}`}</pre>

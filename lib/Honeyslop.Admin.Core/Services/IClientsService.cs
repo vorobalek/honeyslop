@@ -17,4 +17,5 @@ public interface IClientsService
     Task<ClientDelaysChangeDto> ResetResponseDelaysAsync(CancellationToken cancellationToken);
     Task<ClientDelaysChangeDto> RelearnDelaysAsync(CancellationToken cancellationToken);
     Task<ClientNoiseChangeDto> SetNoiseAsync(string ip, NoiseTier? tier, CancellationToken cancellationToken);
+    Task<ClientFavoriteChangeDto> SetFavoriteAsync(string ip, bool favorite, CancellationToken cancellationToken);
 }
