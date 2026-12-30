@@ -15,7 +15,8 @@ internal static class RecordJson
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters =
         {
-            new JsonStringEnumConverter(null, false)
+            new JsonStringEnumConverter(null, false),
+            new UtcConverter()
         }
     };
 
@@ -46,6 +47,12 @@ internal static class RecordJson
     public static long ReadId(string id)
     {
         return long.TryParse(id, out var value) ? value : throw new MalformedCallException($"The id {id} is not a number.");
+    }
+
+    public static string Name<T>(T value)
+        where T : struct, Enum
+    {
+        return JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
     }
 
     // Models give a body or headers as text or as the JSON they stand for.

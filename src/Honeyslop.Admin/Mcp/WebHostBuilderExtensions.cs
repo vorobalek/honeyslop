@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Honeyslop.Admin.Configuration;
 using Honeyslop.Admin.Core.Exceptions;
 using Honeyslop.Admin.Mcp.Records;
@@ -8,6 +7,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.AspNetCore.Authentication;
 using ModelContextProtocol.Authentication;
 using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
 
 namespace Honeyslop.Admin.Mcp;
 
@@ -15,14 +15,6 @@ public static class WebHostBuilderExtensions
 {
     public const string Path = "/mcp";
     private const string Policy = "mcp";
-
-    internal static JsonSerializerOptions ToolJsonOptions { get; } = new(McpJsonUtilities.DefaultOptions)
-    {
-        Converters =
-        {
-            new JsonStringEnumConverter<RecordKind>()
-        }
-    };
 
     extension(IWebHostBuilder builder)
     {
@@ -76,11 +68,13 @@ public static class WebHostBuilderExtensions
                         Version = "1.0"
                     })
                     .WithHttpTransport(options => options.Stateless = true)
-                    .WithTools<RecordTools>(serializerOptions: ToolJsonOptions)
+                    .WithTools(RecordTools.Create())
                     .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
                     {
                         try
                         {
+                            if (context.MatchedPrimitive is McpServerTool tool)
+                                RecordTools.EnsureKnown(tool.ProtocolTool, context.Params?.Arguments?.Keys ?? []);
                             return await next(context, cancellationToken);
                         }
                         catch (Exception exception) when (exception is AccessDeniedException or McpException or JsonException or ArgumentException)

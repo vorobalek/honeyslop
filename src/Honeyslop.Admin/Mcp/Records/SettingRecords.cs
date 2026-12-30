@@ -7,54 +7,73 @@ namespace Honeyslop.Admin.Mcp.Records;
 
 public sealed class SettingRecords(ISettingsService settingsService) : IRecords
 {
-    internal const string About =
+    internal const string Readable = "settings: names and values";
+
+    internal const string Writable =
         """
-        settings: get shows names and values. Seconds, 0 is never
+        settings: names as get shows them. Seconds, 0 is never
          staticAnswer Status|Entry|Noise answers static files with staticStatus, staticEntryId or staticNoise; staticPattern, a regex, overrides staticExtensions
          autoDelayEnabled learns how long each client waits and answers just before it leaves, within autoDelayMinMs-autoDelayMaxMs; delayMs is for the rest. senderName signs your reports
         """;
 
     public RecordKind Kind => RecordKind.Settings;
-    public string Reference => About;
+    public string ReadReference => Readable;
+    public string WriteReference => Writable;
 
     public async Task<object> GetAsync(RecordQuery query, CancellationToken cancellationToken)
     {
+        query.EnsureOnly();
         var settings = await settingsService.GetAsync(cancellationToken);
         return new
         {
             Settings = Show(settings),
-            Defaults = new
-            {
-                UserAgent = settings.DefaultUserAgent,
-                DelayMs = settings.DefaultResponseDelayMilliseconds,
-                StaticExtensions = settings.DefaultStaticExtensions,
-                StaticPattern = settings.DefaultStaticPattern,
-                SenderName = settings.DefaultSenderName
-            }
+            NullMeans = NullMeans(settings)
         };
+    }
+
+    public Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
+    {
+        throw new MalformedCallException("There are no ids here: leave out the filter.");
     }
 
     public async Task<object> SetAsync(RecordChange change, CancellationToken cancellationToken)
     {
         var values = RecordJson.Read<Values>(change.Values, "values");
         if (change.Ids.Length > 0 || change.Filter is not null || change.Values.Count == 0)
-            throw new MalformedCallException("Settings take only values, without ids or filter.");
+            throw new MalformedCallException("Settings take only values, without a filter.");
         MaintenanceResultDto? maintenance = null;
         if (change.Values.Any(x => !x.Key.Equals(nameof(values.SenderName), StringComparison.OrdinalIgnoreCase)))
         {
-            var saved = await settingsService.SaveAsync(values.Over((await settingsService.GetAsync(cancellationToken)).Settings), cancellationToken);
-            RecordJson.EnsureDone(saved.Errors);
-            maintenance = saved.Maintenance;
+            var result = await settingsService.SaveAsync(values.Over((await settingsService.GetAsync(cancellationToken)).Settings), cancellationToken);
+            RecordJson.EnsureDone(result.Errors);
+            maintenance = result.Maintenance;
         }
 
         if (values.SenderName.Given)
             await settingsService.SavePersonalAsync(values.SenderName.Value, cancellationToken);
         var given = change.Values.Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var now = await settingsService.GetAsync(cancellationToken);
+        var saved = Show(now).Where(x => given.Contains(x.Key)).ToDictionary();
+        var cleared = NullMeans(now).Where(x => saved.TryGetValue(x.Key, out var value) && value is null).ToDictionary();
         return new
         {
-            Saved = Show(await settingsService.GetAsync(cancellationToken)).Where(x => given.Contains(x.Key)).ToDictionary(),
+            Saved = saved,
+            NullMeans = cleared.Count > 0 ? cleared : null,
             // What saving expired and deleted right away.
             Maintenance = maintenance is { Expired: 0, Unused: 0, Pruned: 0, Deleted: 0 } ? null : maintenance
+        };
+    }
+
+    // Called defaults, these got copied into the settings, which then no longer followed them.
+    private static Dictionary<string, object?> NullMeans(SettingsDto view)
+    {
+        return new Dictionary<string, object?>
+        {
+            ["userAgent"] = view.DefaultUserAgent,
+            ["delayMs"] = view.DefaultResponseDelayMilliseconds,
+            ["staticExtensions"] = view.DefaultStaticExtensions,
+            ["staticPattern"] = view.DefaultStaticPattern,
+            ["senderName"] = view.DefaultSenderName
         };
     }
 

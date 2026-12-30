@@ -11,10 +11,10 @@ namespace Honeyslop.Admin.Mcp.Records;
 
 public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyRecords
 {
-    internal const string About =
+    internal const string Readable =
         """
-        requests: the log, read only. filter client, host, path, method, userAgent, outcome, entry, since, until
-         by client|country|host|path|method|userAgent|outcome|status|hour|day counts them in groups, largest first
+        requests: the log. filter client, host, path, method, userAgent, outcome Hit|Generated|Fallback|Static|Abandoned|Error|Waiting|Noise, entry, since, until
+         by counts them in groups, largest first
         """;
 
     private static readonly Dictionary<string, RequestColumn> Columns = new(StringComparer.OrdinalIgnoreCase)
@@ -31,10 +31,11 @@ public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyR
     };
 
     public override RecordKind Kind => RecordKind.Requests;
-    public override string Reference => About;
+    public override string ReadReference => Readable;
 
     public override async Task<object> GetAsync(RecordQuery query, CancellationToken cancellationToken)
     {
+        query.EnsureOnly(query.Id is null, query.Id is null, query is { Id: null, By: null }, query is { Id: null, By: null });
         if (query.Id is not null)
             return await GetOneAsync(RecordJson.ReadId(query.Id), cancellationToken);
         var asked = RecordJson.Read<Filters>(query.Filter, "filter");
@@ -43,6 +44,11 @@ public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyR
             return await CountAsync(filter, RecordJson.ReadEnum<BreakdownDimension>(query.By, "by"), query.Limit, cancellationToken);
         var page = await requestsService.GetPageAsync(new RequestsQuery(filter, RecordTable.Sort(query.Sort, Columns), query.Page, query.Limit), cancellationToken);
         return RecordTable.From(page.Requests, Row);
+    }
+
+    public override async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
+    {
+        return await RecordTable.FromAsync(ids, async id => await requestsService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details ? Row(details.Request) : null);
     }
 
     private async Task<object> GetOneAsync(long id, CancellationToken cancellationToken)

@@ -8,12 +8,13 @@ using ModelContextProtocol;
 
 namespace Honeyslop.Admin.Mcp.Records;
 
-public sealed class ClientRecords(IClientsService clientsService) : IRecords
+public sealed class ClientRecords(IClientsService clientsService, ISettingsService settingsService) : IRecords
 {
-    internal const string About =
+    internal const string Readable = "clients: addresses, id is the IP. filter days (7, 0 for all), favorite";
+
+    internal const string Writable =
         """
-        clients: addresses, id is the IP. filter days (7, 0 for all), favorite
-         set: delayMs and noise as for entries but win over them, favorite. With filter {"all": true}: delayMs null clears every delay set by hand, learnedDelayMs null has Auto-Delay learn anew
+        clients: filter ids, the IPs. delayMs and noise as for entries but win over them, favorite. With filter {"all": true}: delayMs null clears every delay set by hand, learnedDelayMs null has Auto-Delay learn anew
         """;
 
     private static readonly Dictionary<string, ClientColumn> Columns = new(StringComparer.OrdinalIgnoreCase)
@@ -28,10 +29,12 @@ public sealed class ClientRecords(IClientsService clientsService) : IRecords
     };
 
     public RecordKind Kind => RecordKind.Clients;
-    public string Reference => About;
+    public string ReadReference => Readable;
+    public string WriteReference => Writable;
 
     public async Task<object> GetAsync(RecordQuery query, CancellationToken cancellationToken)
     {
+        query.EnsureOnly(query.Id is null, sort: query.Id is null, page: query.Id is null);
         if (query.Id is not null)
             return await GetOneAsync(query.Id, cancellationToken);
         var filter = RecordJson.Read<Filters>(query.Filter, "filter");
@@ -54,28 +57,53 @@ public sealed class ClientRecords(IClientsService clientsService) : IRecords
         });
     }
 
+    public async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
+    {
+        return await RecordTable.FromAsync(ids, async ip => IPAddress.TryParse(ip, out _) && await clientsService.GetAsync(ip, cancellationToken) is { } client ? Row(client) : null);
+    }
+
     public async Task<object> SetAsync(RecordChange change, CancellationToken cancellationToken)
     {
         var values = RecordJson.Read<Values>(change.Values, "values");
         if (change.Filter is not null)
             return await SetAllAsync(change, values, cancellationToken);
         if (change.Ids.Length == 0 || change.Values.Count == 0 || values.LearnedDelayMs.Given)
-            throw new MalformedCallException("Give the IPs to change as ids, and delayMs, noise or favorite.");
+            throw new MalformedCallException("Give the IPs to change as filter ids, and delayMs, noise or favorite.");
+        await Serving.EnsureAllowedAsync(settingsService, values.DelayMs, values.Noise, cancellationToken);
         var changed = new List<object>();
+        var failed = new Dictionary<string, string>();
         foreach (var ip in change.Ids.Distinct())
-        {
-            var done = changed.Count > 0 ? $"{string.Join(", ", change.Ids.Distinct().Take(changed.Count))} changed." : null;
-            // Noise comes first: it is the one the settings may refuse, and then nothing about this client has changed yet.
-            if (values.Noise.Given)
-                RecordJson.EnsureDone((await clientsService.SetNoiseAsync(ip, values.Noise.Value, cancellationToken)).Errors, done);
-            if (values.DelayMs.Given)
-                RecordJson.EnsureDone((await clientsService.SetResponseDelayAsync(ip, values.DelayMs.Value, cancellationToken)).Errors, values.Noise.Given ? $"{done} The noise of {ip} changed.".TrimStart() : done);
-            if (values.Favorite is { } favorite)
-                RecordJson.EnsureDone((await clientsService.SetFavoriteAsync(ip, favorite, cancellationToken)).Errors, done);
-            changed.Add(await GetOneAsync(ip, cancellationToken));
-        }
+            try
+            {
+                await SetOneAsync(ip, values, cancellationToken);
+                changed.Add(await GetOneAsync(ip, cancellationToken));
+            }
+            catch (Exception exception) when (exception is McpException or MalformedCallException)
+            {
+                failed[ip] = exception.Message;
+            }
 
-        return changed;
+        if (changed.Count == 0)
+            throw new McpException(string.Join(' ', failed.Values.Distinct()));
+        return failed.Count == 0
+            ? changed
+            : new
+            {
+                Changed = changed,
+                Failed = failed
+            };
+    }
+
+    private async Task SetOneAsync(string ip, Values values, CancellationToken cancellationToken)
+    {
+        // A client that never came is refused before anything is written for it.
+        await GetOneAsync(ip, cancellationToken);
+        if (values.Noise.Given)
+            RecordJson.EnsureDone((await clientsService.SetNoiseAsync(ip, values.Noise.Value, cancellationToken)).Errors);
+        if (values.DelayMs.Given)
+            RecordJson.EnsureDone((await clientsService.SetResponseDelayAsync(ip, values.DelayMs.Value, cancellationToken)).Errors, values.Noise.Given ? "The noise was set." : null);
+        if (values.Favorite is { } favorite)
+            RecordJson.EnsureDone((await clientsService.SetFavoriteAsync(ip, favorite, cancellationToken)).Errors, values.Noise.Given || values.DelayMs.Given ? "The delay and noise were set." : null);
     }
 
     private async Task<object> SetAllAsync(RecordChange change, Values values, CancellationToken cancellationToken)
@@ -83,7 +111,7 @@ public sealed class ClientRecords(IClientsService clientsService) : IRecords
         var all = RecordJson.Read<Everyone>(change.Filter, "filter").All && change.Ids.Length == 0;
         var clears = values is { Noise.Given: false, Favorite: null, DelayMs.Value: null, LearnedDelayMs.Value: null } && (values.DelayMs.Given || values.LearnedDelayMs.Given);
         if (!all || !clears)
-            throw new MalformedCallException("The filter {\"all\": true} takes only delayMs null and learnedDelayMs null. To change some clients give their IPs as ids.");
+            throw new MalformedCallException("The filter {\"all\": true} takes only delayMs null and learnedDelayMs null. To change some clients give their IPs as filter ids.");
         return new
         {
             DelaysCleared = values.DelayMs.Given ? (await clientsService.ResetResponseDelaysAsync(cancellationToken)).Changed : (int?)null,
@@ -96,6 +124,11 @@ public sealed class ClientRecords(IClientsService clientsService) : IRecords
         if (!IPAddress.TryParse(ip, out _))
             throw new MalformedCallException($"{ip} is not an IP.");
         var client = await clientsService.GetAsync(ip, cancellationToken) ?? throw new McpException($"{ip} never sent anything.");
+        return Row(client);
+    }
+
+    private static Dictionary<string, object?> Row(ClientDto client)
+    {
         return new Dictionary<string, object?>
         {
             ["client"] = client.Ip,

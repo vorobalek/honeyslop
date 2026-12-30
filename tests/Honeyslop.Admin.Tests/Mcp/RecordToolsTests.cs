@@ -10,6 +10,7 @@ using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
 using Moq;
 
 namespace Honeyslop.Admin.Tests.Mcp;
@@ -27,15 +28,15 @@ public sealed class RecordToolsTests
     private readonly Mock<ISettingsService> _settings = new();
 
     [TestMethod]
-    [DataRow(EntryRecords.About, typeof(EntryRecords.Filters), "All")]
-    [DataRow(EntryRecords.About, typeof(EntryRecords.Values), "IsNew")]
-    [DataRow(EntryRecords.About, typeof(EntryRecords.ResponseValues), null)]
-    [DataRow(ClientRecords.About, typeof(ClientRecords.Filters), null)]
-    [DataRow(ClientRecords.About, typeof(ClientRecords.Values), null)]
-    [DataRow(RequestRecords.About, typeof(RequestRecords.Filters), null)]
-    [DataRow(ReportRecords.About, typeof(ReportRecords.Values), null)]
-    [DataRow(ContactRecords.About, typeof(ContactRecords.Filters), null)]
-    [DataRow(ContactRecords.About, typeof(ContactRecords.Values), null)]
+    [DataRow(EntryRecords.Readable, typeof(EntryRecords.Filters), "All")]
+    [DataRow(EntryRecords.Writable, typeof(EntryRecords.Values), "IsNew")]
+    [DataRow(EntryRecords.Writable, typeof(EntryRecords.ResponseValues), null)]
+    [DataRow(ClientRecords.Readable, typeof(ClientRecords.Filters), null)]
+    [DataRow(ClientRecords.Writable, typeof(ClientRecords.Values), null)]
+    [DataRow(RequestRecords.Readable, typeof(RequestRecords.Filters), null)]
+    [DataRow(ReportRecords.Writable, typeof(ReportRecords.Values), null)]
+    [DataRow(ContactRecords.Readable, typeof(ContactRecords.Filters), null)]
+    [DataRow(ContactRecords.Writable, typeof(ContactRecords.Values), null)]
     public void Reference_NamesEverythingThatIsAccepted(string reference, Type accepted, string? except)
     {
         foreach (var property in accepted.GetProperties().Where(x => x.Name != except))
@@ -78,7 +79,7 @@ public sealed class RecordToolsTests
             .Callback<HoneyslopSettings, CancellationToken>((value, _) => saved = value)
             .ReturnsAsync(new SettingsSaveDto(NoErrors, null));
 
-        await SetAsync(RecordKind.Settings, """{"cacheTtlSeconds": 3600, "delayMs": null, "generationWaitSeconds": null, "staticAnswer": "entry", "staticEntryId": "7"}""");
+        var answer = await SetAsync(RecordKind.Settings, """{"cacheTtlSeconds": 3600, "delayMs": null, "generationWaitSeconds": null, "staticAnswer": "entry", "staticEntryId": "7"}""");
 
         Assert.AreEqual(current with
         {
@@ -88,7 +89,21 @@ public sealed class RecordToolsTests
             StaticAnswer = StaticAnswer.Entry,
             StaticEntryId = 7
         }, saved);
+        Assert.AreEqual("9000", answer["saved"]!["delayMs"]!.ToJsonString());
         _settings.Verify(x => x.SavePersonalAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task SetAsync_SettingCleared_SaysWhatItFallsBackTo()
+    {
+        Current(HoneyslopSettings.Default);
+        _settings
+            .Setup(x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SettingsSaveDto(NoErrors, null));
+
+        var answer = await SetAsync(RecordKind.Settings, """{"userAgent": null, "cacheTtlSeconds": 0}""");
+
+        Assert.AreEqual("""{"saved":{"cacheTtlSeconds":0,"userAgent":null},"nullMeans":{"userAgent":"default"}}""", answer.ToJsonString());
     }
 
     [TestMethod]
@@ -110,7 +125,7 @@ public sealed class RecordToolsTests
         var exception = await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Settings, values));
 
         Assert.Contains($"cannot take {name}", exception.Message);
-        Assert.Contains(SettingRecords.About, exception.Message);
+        Assert.Contains(SettingRecords.Writable, exception.Message);
     }
 
     [TestMethod]
@@ -150,7 +165,12 @@ public sealed class RecordToolsTests
     [DataRow("""{"state": "Expired"}""", null, null)]
     [DataRow("""{"state": "Expired"}""", null, "{}")]
     [DataRow("""{"state": "Expired"}""", null, """{"host": "a", "all": true}""")]
-    [DataRow("""{"state": "Expired"}""", "[1]", """{"all": true}""")]
+    [DataRow("""{"state": "Expired"}""", null, """{"ids": [1], "all": true}""")]
+    [DataRow("""{"state": "Expired"}""", null, """{"ids": [1], "host": "a"}""")]
+    [DataRow("""{"state": "Expired"}""", null, """{"ids": [], "all": null}""")]
+    [DataRow("""{"state": "Expired"}""", null, """{"ids": null}""")]
+    [DataRow("""{"state": "Expired"}""", null, """{"ids": 1}""")]
+    [DataRow("""{"state": "Expired"}""", null, """{"ids": [null]}""")]
     [DataRow("""{"response": {"status": 200, "body": ""}, "guidance": "x"}""", "[1]", null)]
     [DataRow("""{"response": {"body": "x"}}""", "[1]", null)]
     [DataRow("""{"host": "b"}""", "[1]", null)]
@@ -161,7 +181,7 @@ public sealed class RecordToolsTests
     {
         var exception = await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Entries, values, ids, filter));
 
-        Assert.Contains(EntryRecords.About, exception.Message);
+        Assert.Contains(EntryRecords.Writable, exception.Message);
         _entries.VerifyNoOtherCalls();
     }
 
@@ -193,8 +213,26 @@ public sealed class RecordToolsTests
     }
 
     [TestMethod]
+    [DataRow("""{"response": {"status": 200, "body": "new"}, "noise": "Tier2"}""", "noiseEnabled")]
+    [DataRow("""{"response": {"status": 200, "body": "new"}, "delayMs": 600001}""", "delayMs")]
+    public async Task SetAsync_OneValueNotAllowed_ChangesNothing(string values, string name)
+    {
+        Current(HoneyslopSettings.Default);
+
+        var exception = await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Entries, values, "[3]"));
+
+        Assert.Contains(name, exception.Message);
+        _entries.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
     public async Task SetAsync_RefusedAfterAPart_SaysWhatWasDone()
     {
+        Current(HoneyslopSettings.Default with
+        {
+            NoiseEnabled = true
+        });
+        Known(new Entry { Id = 3, KeyHash = [1], Status = EntryStatus.Ready });
         _entries
             .Setup(x => x.ReplaceAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<EntryResponseDto>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EntryChangeDto(NoErrors, [9]));
@@ -259,6 +297,19 @@ public sealed class RecordToolsTests
     }
 
     [TestMethod]
+    public async Task SetAsync_SomeClientsUnknown_SaysWhichAndWritesNothingForThem()
+    {
+        _clients.Setup(x => x.GetAsync("192.0.2.1", It.IsAny<CancellationToken>())).ReturnsAsync(new ClientDto("192.0.2.1", null, null, null, null, null, false, null, false));
+        _clients.Setup(x => x.SetResponseDelayAsync("192.0.2.1", 5, It.IsAny<CancellationToken>())).ReturnsAsync(new ClientDelayChangeDto(NoErrors, 5));
+
+        var answer = await SetAsync(RecordKind.Clients, """{"delayMs": 5}""", "[\"192.0.2.1\", \"192.0.2.2\"]");
+
+        Assert.AreEqual("192.0.2.1", (string)answer["changed"]![0]!["client"]!);
+        Assert.AreEqual("192.0.2.2 never sent anything.", (string)answer["failed"]!["192.0.2.2"]!);
+        _clients.Verify(x => x.SetResponseDelayAsync("192.0.2.2", It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
     [DataRow("""{"delayMs": 5}""", """{"all": true}""")]
     [DataRow("""{"favorite": true}""", """{"all": true}""")]
     [DataRow("""{"delayMs": null}""", "{}")]
@@ -296,6 +347,146 @@ public sealed class RecordToolsTests
     }
 
     [TestMethod]
+    public void Create_Schemas_NameTheParametersAndTheirValues()
+    {
+        var tools = RecordTools.Create().ToDictionary(x => x.ProtocolTool.Name, x => x.ProtocolTool);
+
+        foreach (var (name, method) in new[] { ("get", nameof(RecordTools.GetAsync)), ("set", nameof(RecordTools.SetAsync)) })
+            CollectionAssert.AreEquivalent(
+                typeof(RecordTools).GetMethod(method)!.GetParameters().Select(x => x.Name).Except(["cancellationToken"]).ToArray(),
+                tools[name].InputSchema.GetProperty("properties").EnumerateObject().Select(x => x.Name).ToArray());
+        CollectionAssert.AreEqual(Names<RecordKind>(), Values(tools["get"], "what"));
+        CollectionAssert.AreEquivalent(Names<BreakdownDimension>(), Values(tools["get"], "by"));
+        Assert.AreEqual(5, Values(tools["set"], "what").Length);
+        foreach (var tool in tools.Values)
+            Assert.AreEqual("array", tool.InputSchema.GetProperty("properties").GetProperty("filter").GetProperty("properties").GetProperty("ids").GetProperty("type").GetString());
+        foreach (var outcome in Enum.GetNames<RequestOutcome>())
+            Assert.Contains(outcome, tools["get"].Description!);
+    }
+
+    [TestMethod]
+    public void EnsureKnown_FilterOutsideTheFilter_IsRefused()
+    {
+        var tool = RecordTools.Create()[0].ProtocolTool;
+
+        RecordTools.EnsureKnown(tool, ["what", "limit"]);
+        var exception = Assert.ThrowsExactly<McpException>(() => RecordTools.EnsureKnown(tool, ["what", "state"]));
+
+        Assert.Contains("no argument state", exception.Message);
+        exception = Assert.ThrowsExactly<McpException>(() => RecordTools.EnsureKnown(RecordTools.Create()[1].ProtocolTool, ["what", "ids", "values"]));
+        Assert.Contains("ids included, goes into filter", exception.Message);
+    }
+
+    [TestMethod]
+    [DataRow(RecordKind.Entries, null, "host", null, 0)]
+    [DataRow(RecordKind.Settings, """{"host": "a"}""", null, null, 0)]
+    [DataRow(RecordKind.Reports, """{"state": "Sent"}""", null, null, 0)]
+    [DataRow(RecordKind.Requests, null, "host", "path", 0)]
+    [DataRow(RecordKind.Requests, null, "host", null, 2)]
+    public async Task GetAsync_ArgumentThatWouldBeIgnored_IsRefused(RecordKind what, string? filter, string? by, string? sort, int page)
+    {
+        var exception = await Assert.ThrowsExactlyAsync<McpException>(() => Tools().GetAsync(what.ToString(), filter: Json(filter), by: by, sort: sort, page: page));
+
+        Assert.Contains("cannot be used here", exception.Message);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_EntriesByIds_ShowsExpiredOnesAndNamesTheUnknown()
+    {
+        Known(new Entry { Id = 3, KeyHash = [1], Status = EntryStatus.Expired });
+        Known(new Entry { Id = 9, KeyHash = [2], Status = EntryStatus.Ready });
+
+        var found = await GetAsync(RecordKind.Entries, """{"ids": ["3", 9, "9", 77]}""", limit: 1);
+
+        Assert.AreEqual((2, "Expired"), ((int)found["total"]!, (string)Cell(found, "state")!));
+        Assert.HasCount(2, found["rows"]!.AsArray());
+        Assert.AreEqual("""["77"]""", found["unknown"]!.ToJsonString());
+        _entries.Verify(x => x.GetPageAsync(It.IsAny<EntriesQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_ClientsByIds_DoesNotAskTheListOfRecentOnes()
+    {
+        _clients.Setup(x => x.GetAsync("192.0.2.1", It.IsAny<CancellationToken>())).ReturnsAsync(new ClientDto("192.0.2.1", null, null, null, null, null, false, null, false));
+
+        var found = await GetAsync(RecordKind.Clients, """{"ids": ["192.0.2.1", "192.0.2.2", "nobody"]}""");
+
+        Assert.AreEqual("192.0.2.1", (string)Cell(found, "client")!);
+        Assert.AreEqual("""["192.0.2.2","nobody"]""", found["unknown"]!.ToJsonString());
+        _clients.Verify(x => x.GetPageAsync(It.IsAny<ClientsQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
+    public async Task GetAsync_ContactById_IsFoundOnALaterPage()
+    {
+        _contacts.Setup(x => x.GetPageAsync(It.IsAny<BlockedContactsQuery>(), It.IsAny<CancellationToken>())).ReturnsAsync((BlockedContactsQuery x, CancellationToken _) =>
+            new BlockedContactsPageDto(new PagedDto<BlockedContactDto>([new BlockedContactDto(x.Page == 1 ? "@a.example" : "abuse@a.example", null, null, default)], 101, x.Page, 100), default));
+        _reports.Setup(x => x.GetBouncedContactsAsync(It.IsAny<BouncedContactsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new BouncedContactsPageDto(new PagedDto<BouncedContactDto>([], 0, 0, 100), default));
+
+        var found = await GetAsync(RecordKind.Contacts, """{"ids": ["@A.example", "@b.example"]}""");
+
+        Assert.AreEqual("@a.example", (string)Cell(found["blocked"]!, "contact")!);
+        Assert.AreEqual("""["@b.example"]""", found["unknown"]!.ToJsonString());
+    }
+
+    [TestMethod]
+    [DataRow(RecordKind.Entries, """{"ids": [1]}""", "host", null, 0)]
+    [DataRow(RecordKind.Requests, """{"ids": [1]}""", null, "path", 0)]
+    [DataRow(RecordKind.Requests, """{"ids": [1]}""", null, null, 1)]
+    [DataRow(RecordKind.Clients, """{"ids": ["192.0.2.1"], "days": 7}""", null, null, 0)]
+    [DataRow(RecordKind.Reports, """{"ids": ["192.0.2.1"]}""", null, null, 0)]
+    [DataRow(RecordKind.Settings, """{"ids": [1]}""", null, null, 0)]
+    [DataRow(RecordKind.Entries, """{"ids": ["x"]}""", null, null, 0)]
+    public async Task GetAsync_IdsWithSomethingThatDoesNotFit_IsRefused(RecordKind what, string filter, string? by, string? sort, int page)
+    {
+        await Assert.ThrowsExactlyAsync<McpException>(() => Tools().GetAsync(what.ToString(), filter: Json(filter), by: by, sort: sort, page: page));
+    }
+
+    [TestMethod]
+    [DataRow("2026-11-09T15:00:00+03:00", 12)]
+    [DataRow("2026-11-09T12:00:00Z", 12)]
+    [DataRow("2026-11-09T12:00:00", 12)]
+    [DataRow("2026-11-09", 0)]
+    public async Task GetAsync_Requests_TimesAreUtcUnlessTheySayOtherwise(string since, int hour)
+    {
+        RequestsQuery? asked = null;
+        _requests
+            .Setup(x => x.GetPageAsync(It.IsAny<RequestsQuery>(), It.IsAny<CancellationToken>()))
+            .Callback<RequestsQuery, CancellationToken>((query, _) => asked = query)
+            .ReturnsAsync(new RequestsPageDto(new PagedDto<RequestRecord>([], 0, 0, 100), new Dictionary<string, CountryDto>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], DateTimeOffset.UnixEpoch));
+
+        await GetAsync(RecordKind.Requests, $$"""{"since": "{{since}}"}""");
+
+        Assert.AreEqual(new DateTimeOffset(2026, 11, 9, hour, 0, 0, TimeSpan.Zero), asked!.Filter.Since);
+        Assert.AreEqual(TimeSpan.Zero, asked.Filter.Since!.Value.Offset);
+    }
+
+    [TestMethod]
+    public async Task SetAsync_EmptyIds_ChangeNothing()
+    {
+        await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Entries, """{"state": "Expired"}""", "[]"));
+
+        _entries.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task SetAsync_SomeEntriesGone_NamesThem()
+    {
+        Known(new Entry { Id = 3, KeyHash = [1], Status = EntryStatus.Ready });
+        _entries
+            .Setup(x => x.SetResponseDelayAsync(It.IsAny<IReadOnlyCollection<long>>(), 5, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EntryChangeDto(NoErrors, [3]));
+        _entries.Setup(x => x.ExpireAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        var delayed = await SetAsync(RecordKind.Entries, """{"delayMs": 5}""", "[3, 9]");
+        var expired = await SetAsync(RecordKind.Entries, """{"state": "Expired"}""", "[3, 9]");
+
+        Assert.AreEqual("[9]", delayed["skipped"]!.ToJsonString());
+        Assert.AreEqual("""{"expired":1,"alreadyExpiredOrUnknown":1}""", expired.ToJsonString());
+    }
+
+    [TestMethod]
     public async Task SetAsync_TheRequestLog_IsReadOnly()
     {
         await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Requests, """{"host": "x"}""", "[1]"));
@@ -317,25 +508,36 @@ public sealed class RecordToolsTests
 
     private async Task<JsonNode> GetAsync(RecordKind what, string? filter = null, string? sort = null, int limit = RecordQuery.DefaultLimit, int page = 0)
     {
-        return JsonNode.Parse(await Tools().GetAsync(what, filter: Json(filter), sort: sort, limit: limit, page: page))!;
+        return JsonNode.Parse(await Tools().GetAsync(what.ToString(), filter: Json(filter), sort: sort, limit: limit, page: page))!;
     }
 
     private async Task<JsonNode> SetAsync(RecordKind what, string values, string? ids = null, string? filter = null)
     {
-        return JsonNode.Parse(await Tools().SetAsync(what, Json(values)!, ids is null ? null : JsonSerializer.Deserialize<JsonElement[]>(ids), Json(filter)))!;
+        return JsonNode.Parse(await Tools().SetAsync(what.ToString(), Json(values)!, Json(ids is null ? filter : $$"""{"ids": {{ids}}}""")))!;
     }
 
     private RecordTools Tools()
     {
         return new RecordTools(
         [
-            new EntryRecords(_entries.Object),
-            new ClientRecords(_clients.Object),
+            new EntryRecords(_entries.Object, _settings.Object),
+            new ClientRecords(_clients.Object, _settings.Object),
             new RequestRecords(_requests.Object),
             new ReportRecords(_reports.Object, _clients.Object),
             new ContactRecords(_contacts.Object, _reports.Object),
             new SettingRecords(_settings.Object)
         ]);
+    }
+
+    private static string[] Names<T>()
+        where T : struct, Enum
+    {
+        return [.. Enum.GetValues<T>().Select(RecordJson.Name)];
+    }
+
+    private static string[] Values(Tool tool, string property)
+    {
+        return [.. tool.InputSchema.GetProperty("properties").GetProperty(property).GetProperty("enum").EnumerateArray().Select(x => x.GetString()!)];
     }
 
     private static JsonObject? Json(string? text)
