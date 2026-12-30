@@ -372,6 +372,34 @@ public sealed class EntryRepositoryTests
     }
 
     [TestMethod]
+    public async Task MaintenanceKeepsEntriesForStaticFiles()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var entry = PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready, createdAt: now.AddDays(-40));
+        (entry.ForStatic, entry.Method, entry.Host, entry.Target, entry.GeneratedAt) = (true, null, null, null, now.AddDays(-40));
+        await AddAsync(entry);
+        await using (var scope = PostgresDatabase.CreateScope())
+        {
+            await scope.Repository().ExpireUnusedSinceAsync(now.AddDays(-30), now, CancellationToken.None);
+            await scope.Repository().ExpireGeneratedBeforeAsync(now.AddDays(-30), now, CancellationToken.None);
+        }
+
+        Assert.AreEqual(EntryStatus.Ready, (await GetAsync(entry.Id)).Status);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task TryAddAsync_RequestThatDoesNotFitTheKindOfEntry_IsRefusedByTheDatabase(bool forStatic)
+    {
+        var entry = PendingEntry(RandomNumberGenerator.GetBytes(32));
+        entry.ForStatic = forStatic;
+        entry.Target = null;
+
+        await Assert.ThrowsExactlyAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(() => AddAsync(entry));
+    }
+
+    [TestMethod]
     public async Task AnyFromClientAsync_FindsEntriesByTheirFirstClient()
     {
         var clientIp = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
@@ -403,8 +431,8 @@ public sealed class EntryRepositoryTests
                         ReceivedAt = now,
                         ClientIp = "203.0.113.7",
                         Method = "GET",
-                        Host = referenced.Host,
-                        Target = referenced.Target,
+                        Host = referenced.Host!,
+                        Target = referenced.Target!,
                         Headers = string.Empty,
                         Outcome = RequestOutcome.Hit,
                         EntryId = referenced.Id,

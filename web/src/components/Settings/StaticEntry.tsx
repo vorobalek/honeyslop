@@ -1,6 +1,7 @@
 import { useWatch } from '../../hooks/useWatch';
 import { useWatched, useWatchPresence } from '../../hooks/useWatched';
 import { entryStateBadge } from '../../lib/badges';
+import { requestLine } from '../../lib/entries';
 import { EntryViewType } from '../../types/entryViewType';
 import Link from '../Common/Link';
 import React from 'react';
@@ -10,8 +11,7 @@ type StaticEntryProps = {
 };
 
 const selectState = (view: EntryViewType | undefined) => view?.state;
-const selectRequest = (view: EntryViewType | undefined) =>
-    view && `${view.entry.method} ${view.entry.host}${view.entry.target}`;
+const selectRequest = (view: EntryViewType | undefined) => view && requestLine(view.entry);
 const selectCurrentId = (view: EntryViewType | undefined) => view?.currentId ?? null;
 
 const StaticEntry: React.FC<StaticEntryProps> = ({ id }) => {

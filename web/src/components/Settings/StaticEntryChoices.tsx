@@ -1,7 +1,9 @@
 import { useWatch } from '../../hooks/useWatch';
 import { useWatched, useWatchPresence } from '../../hooks/useWatched';
+import { pathOrId } from '../../lib/entries';
 import { size } from '../../lib/numbers';
 import { EntriesViewType } from '../../types/entriesViewType';
+import ForStaticBadge from '../Common/ForStaticBadge';
 import React, { useState } from 'react';
 
 type StaticEntryChoicesProps = {
@@ -50,7 +52,9 @@ const StaticEntryChoices: React.FC<StaticEntryChoicesProps> = ({ host, target, o
                                 </td>
                                 <td className='mono'>{entry.method}</td>
                                 <td className='mono host'>{entry.host}</td>
-                                <td className='mono target'>{entry.target}</td>
+                                <td className='mono target'>
+                                    {pathOrId(entry)} {entry.forStatic && <ForStaticBadge />}
+                                </td>
                                 <td className='number mono'>{entry.responseStatus}</td>
                                 <td className='number'>{size(entry.bodyLength)}</td>
                             </tr>

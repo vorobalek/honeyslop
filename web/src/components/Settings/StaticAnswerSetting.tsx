@@ -88,7 +88,8 @@ const StaticAnswerSetting: React.FC<StaticAnswerSettingProps> = ({
                 {errors.StaticEntryId && <span className='error'>{errors.StaticEntryId}</span>}
                 <p className='hint'>
                     Every static file is answered as if the request of this entry had been made, so changing or
-                    regenerating the entry changes the answer, and an expired one is generated again.
+                    regenerating the entry changes the answer, and an expired one is generated again. One created here
+                    answers static files only and stays until you replace or expire it.
                 </p>
             </div>
             <div

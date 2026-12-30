@@ -33,6 +33,26 @@ public sealed class PromptBuilderTests
     }
 
     [TestMethod]
+    public void Build_ForStatic_GivesTheModelOnlyTheComment()
+    {
+        var entry = new Entry
+        {
+            ForStatic = true,
+            Guidance = "a blank page"
+        };
+
+        var first = new PromptBuilder().Build(entry, false);
+        (entry.Attempts, entry.Error) = (1, Rejections.CutOff);
+        var second = new PromptBuilder().Build(entry, false);
+
+        Assert.AreEqual("The owner asks for: a blank page", first.User);
+        Assert.IsNull(first.Statuses);
+        Assert.DoesNotContain("{retry}", first.System);
+        Assert.DoesNotContain("Answer as", first.System);
+        StringAssert.Contains(second.System, "The last reply to this request was turned down.");
+    }
+
+    [TestMethod]
     public void Build_LeavesOutAcceptLanguage()
     {
         var prompt = new PromptBuilder().Build(new Entry

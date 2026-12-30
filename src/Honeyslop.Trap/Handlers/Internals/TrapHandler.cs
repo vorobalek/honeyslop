@@ -135,9 +135,9 @@ internal sealed partial class TrapHandler(
             }
 
             var asked = classification.Kind == ClassificationKind.Generate
-                ? EntryKey.Create(classification.Method, host, target)
+                ? RequestKey.Create(classification.Method, host, target)
                 : isStatic && settings is { StaticAnswer: StaticAnswer.Entry, StaticEntryId: { } staticEntryId }
-                    ? await staticEntry.FindRequestAsync(staticEntryId, httpContext.RequestAborted)
+                    ? await staticEntry.FindKeyAsync(staticEntryId, httpContext.RequestAborted)
                     : null;
             (outcome, var response, var entryNoise) = asked is not null
                 ? await HandleGeneratedAsync(httpContext, asked, body, receivedAt, noiseEnabled, LogWaiting)
@@ -216,12 +216,15 @@ internal sealed partial class TrapHandler(
             return (RequestOutcome.Noise, CachedResponse.From(entry), noise);
 
         var settings = await settingsProvider.GetAsync(cancellationToken);
+        var request = key as RequestKey;
+        if (entry is null && request is null)
+            return (RequestOutcome.Static, StaticResponses.WithStatus(settings.StaticStatus), null);
         if (!settings.GenerationEnabled)
             return (RequestOutcome.Fallback, StaticResponses.NotFound, null);
 
         if (entry is not null)
             await entryRepository.TouchRequestedAsync(entry.Id, receivedAt, globalCancellationTokenSource.Token);
-        entry ??= await EnqueueAsync(httpContext, key, body, receivedAt);
+        entry ??= await EnqueueAsync(httpContext, request!, body, receivedAt);
         if (entry is { Status: EntryStatus.Ready })
             return Hit(ServeReady(key, entry, receivedAt, cacheVersion));
         if (entry is null)
@@ -305,7 +308,7 @@ internal sealed partial class TrapHandler(
         return ready;
     }
 
-    private async Task<Entry?> EnqueueAsync(HttpContext httpContext, EntryKey key, string? body, DateTimeOffset now)
+    private async Task<Entry?> EnqueueAsync(HttpContext httpContext, RequestKey key, string? body, DateTimeOffset now)
     {
         var cancellationToken = globalCancellationTokenSource.Token;
         var queued = new Entry

@@ -174,7 +174,7 @@ var generating = new Entry
     UpdatedAt = origin.AddMinutes(-1)
 };
 var replacement = states.First(x => x.Status == EntryStatus.Expired);
-var current = NewEntry(replacement.Method, replacement.Host, replacement.Target, scanners[0], origin.AddHours(-1));
+var current = NewEntry(replacement.Method!, replacement.Host!, replacement.Target!, scanners[0], origin.AddHours(-1));
 current.Hits = 4;
 
 var recent = new[] { ("gpu-a", 3100, 412), ("gpu-a", 5200, 655), ("gpu-b", 8900, 1203), ("gpu-b", 7400, 980), ("gpu-b", 6100, 801) }

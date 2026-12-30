@@ -92,9 +92,21 @@ public sealed class AdminHub(
     }
 
     [HubMethodName("createEntryWithResponse")]
-    public Task<EntryChangeDto> CreateEntryWithResponseAsync(EntryRequestDto request, EntryResponseDto response)
+    public Task<EntryChangeDto> CreateEntryWithResponseAsync(EntryAddressDto address, EntryResponseDto response)
     {
-        return entriesService.CreateWithResponseAsync(request, response, Context.ConnectionAborted);
+        return entriesService.CreateWithResponseAsync(address, response, Context.ConnectionAborted);
+    }
+
+    [HubMethodName("createStaticEntry")]
+    public Task<EntryChangeDto> CreateStaticEntryAsync(string? guidance)
+    {
+        return entriesService.CreateForStaticAsync(guidance, Context.ConnectionAborted);
+    }
+
+    [HubMethodName("createStaticEntryWithResponse")]
+    public Task<EntryChangeDto> CreateStaticEntryWithResponseAsync(EntryResponseDto response)
+    {
+        return entriesService.CreateForStaticWithResponseAsync(response, Context.ConnectionAborted);
     }
 
     [HubMethodName("setClientDelay")]

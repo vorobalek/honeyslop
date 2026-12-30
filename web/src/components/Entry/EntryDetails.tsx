@@ -1,5 +1,6 @@
 import { useTitle } from '../../hooks/useTitle';
 import { useWatched } from '../../hooks/useWatched';
+import { hasRequest, requestLine } from '../../lib/entries';
 import { href } from '../../lib/listQuery';
 import { Watch } from '../../lib/watchStore';
 import { EntryViewType } from '../../types/entryViewType';
@@ -21,7 +22,8 @@ type EntryDetailsProps = {
 
 const EntryDetails: React.FC<EntryDetailsProps> = ({ id, watch }) => {
     const state = useWatched(watch, (view) => view.state);
-    const title = useWatched(watch, (view) => `${view.entry.method} ${view.entry.host}${view.entry.target}`);
+    const title = useWatched(watch, (view) => requestLine(view.entry));
+    const withRequest = useWatched(watch, (view) => hasRequest(view.entry));
     useTitle(title);
     return (
         <>
@@ -40,7 +42,7 @@ const EntryDetails: React.FC<EntryDetailsProps> = ({ id, watch }) => {
             </p>
             <EntryMeta watch={watch} />
             {state === 'Generating' && <EntryOutput watch={watch} />}
-            <EntryRequest watch={watch} />
+            {withRequest && <EntryRequest watch={watch} />}
             <EntryResponse watch={watch} />
         </>
     );

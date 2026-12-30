@@ -17,7 +17,9 @@ public interface IEntriesService
     Task<EntryChangeDto> RegenerateAsync(IReadOnlyCollection<long> ids, string? guidance, CancellationToken cancellationToken);
     Task<EntryChangeDto> ReplaceAsync(IReadOnlyCollection<long> ids, EntryResponseDto response, CancellationToken cancellationToken);
     Task<EntryChangeDto> CreateAsync(EntryRequestDto request, string? guidance, CancellationToken cancellationToken);
-    Task<EntryChangeDto> CreateWithResponseAsync(EntryRequestDto request, EntryResponseDto response, CancellationToken cancellationToken);
+    Task<EntryChangeDto> CreateWithResponseAsync(EntryAddressDto address, EntryResponseDto response, CancellationToken cancellationToken);
+    Task<EntryChangeDto> CreateForStaticAsync(string? guidance, CancellationToken cancellationToken);
+    Task<EntryChangeDto> CreateForStaticWithResponseAsync(EntryResponseDto response, CancellationToken cancellationToken);
     Task<EntryChangeDto> SetResponseDelayAsync(IReadOnlyCollection<long> ids, int? milliseconds, CancellationToken cancellationToken);
     Task<EntryChangeDto> SetNoiseAsync(IReadOnlyCollection<long> ids, NoiseTier? tier, CancellationToken cancellationToken);
 }

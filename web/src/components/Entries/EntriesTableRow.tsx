@@ -1,8 +1,10 @@
 import { entryStateBadge } from '../../lib/badges';
+import { pathOrId } from '../../lib/entries';
 import { size } from '../../lib/numbers';
 import { SelectionStore } from '../../lib/selectionStore';
 import { display, displayOrDash } from '../../lib/time';
 import { EntryRowType } from '../../types/entryRowType';
+import ForStaticBadge from '../Common/ForStaticBadge';
 import Link from '../Common/Link';
 import RowCheckbox from './RowCheckbox';
 import React from 'react';
@@ -39,7 +41,7 @@ const EntriesTableRow: React.FC<EntriesTableRowProps> = ({ entry, selection, dis
         <td className='mono'>{entry.method}</td>
         <td className='mono host'>{entry.host}</td>
         <td className='mono target'>
-            <Link to={`/entries/${entry.id}`}>{entry.target}</Link>
+            <Link to={`/entries/${entry.id}`}>{pathOrId(entry)}</Link> {entry.forStatic && <ForStaticBadge />}
         </td>
         <td className='number mono'>{entry.responseStatus}</td>
         <td className='number'>{size(entry.bodyLength)}</td>

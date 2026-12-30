@@ -66,7 +66,7 @@ public sealed class Settings(ISettingsService settingsService)
         StaticAnswer? staticAnswer = null,
         [Description("Status for static files, 200 to 599.")]
         int? staticStatus = null,
-        [Description("Entry for static files; create one with forStatic to give it a path that itself is a static file.")]
+        [Description("Entry for static files: an existing one, one written with create_static_entry, or one generated with create_entry and forStatic.")]
         long? staticEntryId = null,
         [Description("Noise for static files: Tier1, Tier2 or Tier3.")]
         NoiseTier? staticNoise = null,

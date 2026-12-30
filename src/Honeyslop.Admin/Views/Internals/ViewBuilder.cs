@@ -115,6 +115,7 @@ internal sealed class ViewBuilder(
         return new EntryRowDto(
             entry.Id,
             entry.State,
+            entry.ForStatic,
             entry.Method,
             entry.Host,
             entry.Target,

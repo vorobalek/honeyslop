@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Honeyslop.Data.Entities;
 
 namespace Honeyslop.Worker.Llm;
 
@@ -89,6 +90,15 @@ public static partial class RequestProfiler
     ];
 
     private static readonly Regex FileExtension = Path(@"\.(env|ini|conf|cfg|config|ya?ml|toml|properties|sql|bak|old|orig|save|swp|log|pem|key|sh|txt)$");
+
+    private static readonly RequestProfile StaticFiles = new(ResponseKind.File, "static files", string.Empty);
+
+    public static RequestProfile Profile(Entry entry)
+    {
+        return entry is { Host: { } host, Target: { } target }
+            ? Profile(host, target, entry.RequestBody)
+            : StaticFiles;
+    }
 
     public static RequestProfile Profile(string host, string target, string? body)
     {

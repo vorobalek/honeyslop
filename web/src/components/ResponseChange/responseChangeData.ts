@@ -1,3 +1,4 @@
+import { EntryAddressType } from '../../types/entryAddressType';
 import { EntryRequestType } from '../../types/entryRequestType';
 import { EntryResponseType } from '../../types/entryResponseType';
 import { ResponseHeaderType } from '../../types/responseHeaderType';
@@ -24,17 +25,22 @@ export function readResponse(data: FormData): ResponseRead {
     return { response: { status: Number(data.get('Status')), headers, body: String(data.get('Body') ?? '') } };
 }
 
-export function readRequest(data: FormData, forStatic: boolean): EntryRequestType {
+export function readAddress(data: FormData): EntryAddressType {
+    return {
+        method: String(data.get('Method') ?? 'GET'),
+        host: String(data.get('Host') ?? ''),
+        target: String(data.get('Target') ?? ''),
+    };
+}
+
+export function readRequest(data: FormData): EntryRequestType {
     const optional = (name: string) => {
         const value = String(data.get(name) ?? '');
         return value.trim() === '' ? null : value;
     };
     return {
-        method: String(data.get('Method') ?? 'GET'),
-        host: String(data.get('Host') ?? ''),
-        target: String(data.get('Target') ?? ''),
+        ...readAddress(data),
         headers: optional('RequestHeaders'),
         body: optional('RequestBody'),
-        forStatic,
     };
 }

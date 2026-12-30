@@ -36,13 +36,15 @@ public class Entry
     public byte[] KeyHash { get; set; } = null!;
 
     [MaxLength(MethodMaxLength)]
-    public string Method { get; set; } = null!;
+    public string? Method { get; set; }
 
     [MaxLength(HostMaxLength)]
-    public string Host { get; set; } = null!;
+    public string? Host { get; set; }
 
     [MaxLength(TargetMaxLength)]
-    public string Target { get; set; } = null!;
+    public string? Target { get; set; }
+
+    public bool ForStatic { get; set; }
 
     public EntryStatus Status { get; set; }
 

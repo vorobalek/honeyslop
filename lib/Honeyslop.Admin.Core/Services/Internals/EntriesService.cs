@@ -27,6 +27,7 @@ internal sealed partial class EntriesService(
     IOptions<ResponseDelayOptions> responseDelayOptions) : IEntriesService
 {
     private const string DefaultContentType = "text/html; charset=utf-8";
+    private const string GuidanceRequired = "Required for static files, the model knows nothing else about them.";
 
     public async Task<EntriesPageDto> GetPageAsync(EntriesQuery query, CancellationToken cancellationToken)
     {
@@ -103,7 +104,7 @@ internal sealed partial class EntriesService(
         var note = string.IsNullOrWhiteSpace(guidance) ? null : guidance.Trim();
         if (note?.Length > Entry.GuidanceMaxLength)
             return Refused(nameof(Entry.Guidance), $"Must be at most {Entry.GuidanceMaxLength} characters.");
-        return await ReplaceWithAsync(ids, (current, now) => Queued(current, note, now), cancellationToken);
+        return await ReplaceWithAsync(ids, note is not null, (current, now) => Queued(current, note, now), cancellationToken);
     }
 
     public async Task<EntryChangeDto> ReplaceAsync(
@@ -118,6 +119,7 @@ internal sealed partial class EntriesService(
         var headers = WithContentType(response.Headers);
         return await ReplaceWithAsync(
             ids,
+            true,
             (current, now) => Written(current, response.Status, headers, response.Body, now),
             cancellationToken);
     }
@@ -139,20 +141,37 @@ internal sealed partial class EntriesService(
     }
 
     public async Task<EntryChangeDto> CreateWithResponseAsync(
-        EntryRequestDto request,
+        EntryAddressDto address,
         EntryResponseDto response,
         CancellationToken cancellationToken)
     {
         access.EnsureCanOperate();
         var errors = Validate(response);
-        var template = await ReadRequestAsync(request, errors, cancellationToken);
-        if (template is null || errors.Count > 0)
-            return new EntryChangeDto(errors, []);
-        var headers = WithContentType(response.Headers);
-        return await CreateWithAsync(
-            template,
-            (current, now) => Written(current, response.Status, headers, response.Body, now),
-            cancellationToken);
+        var template = await ReadRequestAsync(new EntryRequestDto(address.Method, address.Host, address.Target, null, null), errors, cancellationToken);
+        return template is null || errors.Count > 0
+            ? new EntryChangeDto(errors, [])
+            : await CreateWrittenAsync(template, response, cancellationToken);
+    }
+
+    public async Task<EntryChangeDto> CreateForStaticAsync(string? guidance, CancellationToken cancellationToken)
+    {
+        access.EnsureCanOperate();
+        var note = guidance?.Trim() ?? string.Empty;
+        return note.Length switch
+        {
+            0 => Refused(nameof(Entry.Guidance), GuidanceRequired),
+            > Entry.GuidanceMaxLength => Refused(nameof(Entry.Guidance), $"Must be at most {Entry.GuidanceMaxLength} characters."),
+            _ => await CreateWithAsync(ForStatic(), (current, now) => Queued(current, note, now), cancellationToken)
+        };
+    }
+
+    public async Task<EntryChangeDto> CreateForStaticWithResponseAsync(EntryResponseDto response, CancellationToken cancellationToken)
+    {
+        access.EnsureCanOperate();
+        var errors = Validate(response);
+        return errors.Count > 0
+            ? new EntryChangeDto(errors, [])
+            : await CreateWrittenAsync(ForStatic(), response, cancellationToken);
     }
 
     public async Task<EntryChangeDto> SetResponseDelayAsync(
@@ -189,6 +208,24 @@ internal sealed partial class EntriesService(
             : Refused("Entries", "None of these entries is served any more.");
     }
 
+    private static Entry ForStatic()
+    {
+        return new Entry
+        {
+            KeyHash = EntryKey.ForStatic().Hash,
+            ForStatic = true
+        };
+    }
+
+    private Task<EntryChangeDto> CreateWrittenAsync(Entry template, EntryResponseDto response, CancellationToken cancellationToken)
+    {
+        var headers = WithContentType(response.Headers);
+        return CreateWithAsync(
+            template,
+            (current, now) => Written(current, response.Status, headers, response.Body, now),
+            cancellationToken);
+    }
+
     private async Task<EntryChangeDto> CreateWithAsync(
         Entry template,
         Func<Entry, DateTimeOffset, Entry> create,
@@ -222,7 +259,7 @@ internal sealed partial class EntriesService(
 
         var target = request.Target.Trim();
         var settings = (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop;
-        if (TargetProblem(method, target, settings, request.ForStatic) is { } targetProblem)
+        if (TargetProblem(method, target, settings) is { } targetProblem)
             errors[nameof(request.Target)] = targetProblem;
 
         var headers = RequestHeaders(request.Headers, out var headersProblem);
@@ -235,20 +272,19 @@ internal sealed partial class EntriesService(
 
         if (method is null || errors.Count > 0)
             return null;
-        var key = EntryKey.Create(method, host, target);
         return new Entry
         {
-            KeyHash = key.Hash,
-            Method = key.Method,
-            Host = key.Host,
-            Target = key.Target,
+            KeyHash = RequestKey.Create(method, host, target).Hash,
+            Method = method,
+            Host = host,
+            Target = target,
             UserAgent = UserAgentOf(headers),
             RequestHeaders = headers,
             RequestBody = body
         };
     }
 
-    private string? TargetProblem(string? method, string target, HoneyslopSettings settings, bool forStatic)
+    private string? TargetProblem(string? method, string target, HoneyslopSettings settings)
     {
         if (target.Length == 0)
             return "Required.";
@@ -260,7 +296,7 @@ internal sealed partial class EntriesService(
         {
             ClassificationKind.BadRequest => "Must start with /.",
             ClassificationKind.UriTooLong => $"Must be at most {requestRules.Value.MaxTargetLength} characters.",
-            ClassificationKind.StaticFile when !forStatic => "The settings treat this path as a static file, so the entry would never be served.",
+            ClassificationKind.StaticFile => "The settings treat this path as a static file, so the entry would never be served.",
             _ => null
         };
     }
@@ -299,12 +335,17 @@ internal sealed partial class EntriesService(
 
     private async Task<EntryChangeDto> ReplaceWithAsync(
         IReadOnlyCollection<long> ids,
+        bool includeStatic,
         Func<Entry, DateTimeOffset, Entry> replace,
         CancellationToken cancellationToken)
     {
         var changeable = ids.Count > 0 ? await entryRepository.GetChangeableAsync(ids, cancellationToken) : [];
         if (changeable.Length == 0)
             return Refused("Entries", "Each of these paths already has a newer entry, change that one instead.");
+        if (!includeStatic)
+            changeable = [.. changeable.Where(x => !x.ForStatic)];
+        if (changeable.Length == 0)
+            return Refused(nameof(Entry.Guidance), GuidanceRequired);
         var now = await serverTime.GetNowAsync(cancellationToken);
         Entry[] replacements =
         [
@@ -349,6 +390,7 @@ internal sealed partial class EntriesService(
         return new Entry
         {
             KeyHash = current.KeyHash,
+            ForStatic = current.ForStatic,
             Method = current.Method,
             Host = current.Host,
             Target = current.Target,

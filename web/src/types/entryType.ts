@@ -4,9 +4,10 @@ import { ResponseHeaderType } from './responseHeaderType';
 
 export interface EntryType {
     id: number;
-    method: string;
-    host: string;
-    target: string;
+    forStatic: boolean;
+    method: string | null;
+    host: string | null;
+    target: string | null;
     status: EntryStatusType;
     attempts: number;
     claimedBy: string | null;

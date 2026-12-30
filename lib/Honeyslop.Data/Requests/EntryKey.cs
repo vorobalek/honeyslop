@@ -1,18 +1,14 @@
 using System.Security.Cryptography;
-using System.Text;
 
 namespace Honeyslop.Data.Requests;
 
-public sealed record EntryKey(string Method,
-    string Host,
-    string Target,
-    byte[] Hash)
+public record EntryKey(byte[] Hash)
 {
     public string HashHex => Convert.ToHexString(Hash);
 
-    public static EntryKey Create(string method, string host, string target)
+    // Requests are looked up by the hash of what they ask for, so none of them finds a random one.
+    public static EntryKey ForStatic()
     {
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{method}\n{host}\n{target}"));
-        return new EntryKey(method, host, target, hash);
+        return new EntryKey(RandomNumberGenerator.GetBytes(SHA256.HashSizeInBytes));
     }
 }

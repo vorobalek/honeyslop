@@ -6,12 +6,13 @@ import { EntryType } from '../../types/entryType';
 import { ResponseChangeModeType } from '../../types/responseChangeModeType';
 import Link from '../Common/Link';
 import GuidanceFields from './GuidanceFields';
+import RequestContextFields from './RequestContextFields';
 import RequestFields from './RequestFields';
 import ResponseChangeTabs from './ResponseChangeTabs';
 import ResponseFields from './ResponseFields';
 import { changeConfirmation } from './changeConfirmation';
 import { createConfirmation } from './createConfirmation';
-import { readGuidance, readRequest, readResponse } from './responseChangeData';
+import { readAddress, readGuidance, readRequest, readResponse } from './responseChangeData';
 import React, { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type ResponseChangeDialogProps = {
@@ -33,6 +34,7 @@ const ResponseChangeDialog: React.FC<ResponseChangeDialogProps> = ({
     onChanged,
     onClose,
 }) => {
+    const answersStatic = forStatic || current?.forStatic === true;
     const dialog = useRef<HTMLDialogElement>(null);
     const [mode, setMode] = useState<ResponseChangeModeType>('regenerate');
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -50,13 +52,16 @@ const ResponseChangeDialog: React.FC<ResponseChangeDialogProps> = ({
             return null;
         }
         if (creating) {
-            if (!(await confirmAction(createConfirmation(mode)))) return null;
-            const request = readRequest(data, forStatic);
-            return read === null
-                ? invokeHub<EntryChangeType>('createEntry', request, readGuidance(data))
-                : invokeHub<EntryChangeType>('createEntryWithResponse', request, read.response);
+            if (!(await confirmAction(createConfirmation(mode, forStatic)))) return null;
+            if (read === null)
+                return forStatic
+                    ? invokeHub<EntryChangeType>('createStaticEntry', readGuidance(data))
+                    : invokeHub<EntryChangeType>('createEntry', readRequest(data), readGuidance(data));
+            return forStatic
+                ? invokeHub<EntryChangeType>('createStaticEntryWithResponse', read.response)
+                : invokeHub<EntryChangeType>('createEntryWithResponse', readAddress(data), read.response);
         }
-        if (!(await confirmAction(changeConfirmation(mode, ids.length)))) return null;
+        if (!(await confirmAction(changeConfirmation(mode, ids.length, answersStatic)))) return null;
         return read === null
             ? invokeHub<EntryChangeType>('regenerateEntries', ids, readGuidance(data))
             : invokeHub<EntryChangeType>('replaceEntries', ids, read.response);
@@ -101,7 +106,7 @@ const ResponseChangeDialog: React.FC<ResponseChangeDialogProps> = ({
                           ? 'Change the response'
                           : `Change the response of ${ids.length} entries`}
                 </p>
-                {creating && (
+                {creating && !forStatic && (
                     <RequestFields
                         disabled={sending}
                         errors={errors}
@@ -113,8 +118,15 @@ const ResponseChangeDialog: React.FC<ResponseChangeDialogProps> = ({
                     onSelect={setMode}
                 />
                 <fieldset disabled={sending}>
+                    {creating && !forStatic && (
+                        <RequestContextFields
+                            active={mode === 'regenerate'}
+                            errors={errors}
+                        />
+                    )}
                     <GuidanceFields
                         active={mode === 'regenerate'}
+                        forStatic={answersStatic}
                         guidance={current?.guidance ?? null}
                         error={errors.Guidance}
                     />
@@ -138,11 +150,11 @@ const ResponseChangeDialog: React.FC<ResponseChangeDialogProps> = ({
                 <p className='hint'>
                     {creating
                         ? forStatic
-                            ? 'Once the settings are saved, every static file gets the response of this entry, whatever its own host and path are.'
+                            ? 'Once the settings are saved, every static file gets the response of this entry, whatever they ask for.'
                             : 'A new entry answers this request from now on.'
                         : single
                           ? current?.status === 'Expired'
-                              ? 'A new entry answers this path from now on.'
+                              ? `A new entry answers ${answersStatic ? 'static files' : 'this path'} from now on.`
                               : 'The entry expires and a new one takes its place.'
                           : 'The selected entries expire and new ones take their place. An expired entry is skipped when its path already has a newer one.'}
                 </p>

@@ -14,9 +14,9 @@ type GeneratingTableProps = {
 
 const COLUMNS: readonly SortableColumn<EntryRowType, string>[] = [
     { label: 'Entry', value: (entry) => String(entry.id) },
-    { label: 'Method', value: (entry) => entry.method },
-    { label: 'Host', value: (entry) => entry.host },
-    { label: 'Path', value: (entry) => entry.target },
+    { label: 'Method', value: (entry) => entry.method ?? '' },
+    { label: 'Host', value: (entry) => entry.host ?? '' },
+    { label: 'Path', value: (entry) => entry.target ?? '' },
     { label: 'Generator', value: (entry) => entry.generator ?? 'waiting for a slot' },
     { label: 'Attempt', className: 'number', value: (entry) => String(entry.attempts + 1) },
     { label: 'Running for', className: 'number', value: (entry, asOf) => String(runningFor(entry, asOf)) },

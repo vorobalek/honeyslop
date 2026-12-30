@@ -1,3 +1,4 @@
+import { pathOrId } from '../../lib/entries';
 import { duration } from '../../lib/time';
 import { EntryRowType } from '../../types/entryRowType';
 import Link from '../Common/Link';
@@ -18,7 +19,7 @@ const QueueTableRow: React.FC<QueueTableRowProps> = ({ entry, asOf }) => {
             </td>
             <td className='mono'>{entry.method}</td>
             <td className='mono host'>{entry.host}</td>
-            <td className='mono target'>{entry.target}</td>
+            <td className='mono target'>{pathOrId(entry)}</td>
             <td className='number'>{duration(queuedFor(entry, asOf))}</td>
             <td className='number'>{requested === null ? '—' : `${duration(requested)} ago`}</td>
         </tr>

@@ -478,6 +478,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
             .Entries
             .Where(x =>
                 (x.Status == EntryStatus.Ready || x.Status == EntryStatus.Failed) &&
+                !x.ForStatic &&
                 (x.LastHitAt ?? x.CreatedAt) < threshold)
             .ExpireAsync(now, cancellationToken);
     }
@@ -488,6 +489,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
             .Entries
             .Where(x =>
                 x.Status == EntryStatus.Ready &&
+                !x.ForStatic &&
                 x.GeneratedAt < threshold)
             .ExpireAsync(now, cancellationToken);
     }

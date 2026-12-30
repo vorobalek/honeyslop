@@ -1,8 +1,6 @@
-export interface EntryRequestType {
-    method: string;
-    host: string;
-    target: string;
+import { EntryAddressType } from './entryAddressType';
+
+export interface EntryRequestType extends EntryAddressType {
     headers: string | null;
     body: string | null;
-    forStatic: boolean;
 }

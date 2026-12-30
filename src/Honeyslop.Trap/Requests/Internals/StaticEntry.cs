@@ -7,12 +7,12 @@ internal sealed class StaticEntry(IServiceScopeFactory serviceScopeFactory) : IS
 {
     private Found? _found;
 
-    // The entry may be replaced or expire; its request stays the same, so whatever answers that request now is served.
-    public async ValueTask<EntryKey?> FindRequestAsync(long entryId, CancellationToken cancellationToken)
+    // The entry may be replaced or expire; its key stays the same, so whatever has that key now is served.
+    public async ValueTask<EntryKey?> FindKeyAsync(long entryId, CancellationToken cancellationToken)
     {
         var found = _found;
         if (found?.EntryId == entryId)
-            return found.Request;
+            return found.Key;
         await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
         var entry = await asyncScope
             .ServiceProvider
@@ -20,10 +20,14 @@ internal sealed class StaticEntry(IServiceScopeFactory serviceScopeFactory) : IS
             .GetByIdOrDefaultAsync(entryId, cancellationToken);
         if (entry is null)
             return null;
-        found = new Found(entryId, new EntryKey(entry.Method, entry.Host, entry.Target, entry.KeyHash));
+        found = new Found(
+            entryId,
+            entry is { ForStatic: false, Method: { } method, Host: { } host, Target: { } target }
+                ? new RequestKey(method, host, target, entry.KeyHash)
+                : new EntryKey(entry.KeyHash));
         _found = found;
-        return found.Request;
+        return found.Key;
     }
 
-    private sealed record Found(long EntryId, EntryKey Request);
+    private sealed record Found(long EntryId, EntryKey Key);
 }
