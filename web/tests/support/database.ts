@@ -15,6 +15,14 @@ export function recordRequest(clientIp: string, target: string): void {
          values (now(), '${clientIp}', 'GET', 'audit.example.test', '${target}', 'render-audit', 0, 200, 12);`);
 }
 
+export function markFavorite(clientIp: string): void {
+    sql(`insert into client_favorite (client_ip, added_at) values ('${clientIp}', now());`);
+}
+
+export function unmarkFavorite(clientIp: string): void {
+    sql(`delete from client_favorite where client_ip = '${clientIp}';`);
+}
+
 export function hitEntry(id: number): void {
     sql(`update entry set hits = hits + 1, last_hit_at = now() where id = ${id};`);
 }

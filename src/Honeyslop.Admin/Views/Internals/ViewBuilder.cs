@@ -30,6 +30,7 @@ internal sealed class ViewBuilder(
                 details.Entry.State,
                 details.Entry.CanPreview,
                 details.Country,
+                details.Favorite,
                 details.CurrentId,
                 details.Output,
                 details.DefaultResponseDelayMilliseconds,
@@ -41,7 +42,7 @@ internal sealed class ViewBuilder(
     public async Task<RequestsViewDto> GetRequestsAsync(RequestsQuery query, CancellationToken cancellationToken)
     {
         var page = await requestsService.GetPageAsync(query, cancellationToken);
-        return new RequestsViewDto(Rows(page.Requests, ToRow), page.Countries, page.Delays, page.LearnedDelays, page.AsOf);
+        return new RequestsViewDto(Rows(page.Requests, ToRow), page.Countries, page.Delays, page.LearnedDelays, page.Favorites, page.AsOf);
     }
 
     public Task<RequestDetailsDto?> GetRequestAsync(long id, CancellationToken cancellationToken)

@@ -30,6 +30,7 @@ public static class WebHostBuilderExtensions
                     .AddScoped<IMailboxCursorRepository, MailboxCursorRepository>()
                     .AddScoped<IClientDelayRepository, ClientDelayRepository>()
                     .AddScoped<IClientNoiseRepository, ClientNoiseRepository>()
+                    .AddScoped<IClientFavoriteRepository, ClientFavoriteRepository>()
                     .AddScoped<IClientProbeRepository, ClientProbeRepository>()
                     .AddScoped<IDelayLearningJobRepository, DelayLearningJobRepository>()
                     .AddScoped<IComponentInstanceRepository, ComponentInstanceRepository>()

@@ -6,4 +6,5 @@ public sealed record RequestsPageDto(PagedDto<RequestRecord> Requests,
     IReadOnlyDictionary<string, CountryDto> Countries,
     IReadOnlyDictionary<string, int> Delays,
     IReadOnlyDictionary<string, int> LearnedDelays,
+    string[] Favorites,
     DateTimeOffset AsOf);

@@ -20,6 +20,7 @@ const ReportsTable: React.FC<ReportsTableProps> = ({ watch, sorting }) => {
     const { canOperate } = useSession();
     const items = useWatched(watch, (view) => view.reports.items);
     const countries = useWatched(watch, (view) => view.countries);
+    const favorites = useWatched(watch, (view) => view.favorites);
     const header = (column: string, label: string, className?: string) => (
         <SortHeader
             path='/reports'
@@ -53,6 +54,7 @@ const ReportsTable: React.FC<ReportsTableProps> = ({ watch, sorting }) => {
                             report={report}
                             showClient
                             country={countries[report.clientIp]}
+                            favorite={favorites.includes(report.clientIp)}
                             showRequester={canOperate}
                         />
                     ))}

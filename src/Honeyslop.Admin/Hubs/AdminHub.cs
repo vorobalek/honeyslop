@@ -109,6 +109,12 @@ public sealed class AdminHub(
         return clientsService.SetNoiseAsync(ip, tier, Context.ConnectionAborted);
     }
 
+    [HubMethodName("setClientFavorite")]
+    public Task<ClientFavoriteChangeDto> SetClientFavoriteAsync(string ip, bool favorite)
+    {
+        return clientsService.SetFavoriteAsync(ip, favorite, Context.ConnectionAborted);
+    }
+
     [HubMethodName("relearnDelays")]
     public Task<ClientDelaysChangeDto> RelearnDelaysAsync()
     {

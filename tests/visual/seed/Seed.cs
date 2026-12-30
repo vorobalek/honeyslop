@@ -290,6 +290,7 @@ db.ClientWhois.AddRange(scanners.Select(x => new ClientWhois
     Info = Whois(x.Ip),
     UpdatedAt = new DateTimeOffset(2099, 1, 1, 0, 0, 0, TimeSpan.Zero)
 }));
+db.ClientFavorites.Add(new ClientFavorite { ClientIp = "176.9.38.39", AddedBy = "operator", AddedAt = origin });
 db.Settings.AddRange(
     new Setting { Key = "public_view", Value = "True", UpdatedAt = origin },
     new Setting { Key = "request_retention_seconds", Value = "0", UpdatedAt = origin });

@@ -147,13 +147,14 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
 
     public Task<ClientActivity[]> GetClientsAsync(
         DateTimeOffset since,
+        IReadOnlyCollection<string>? clientIps,
         ClientOrder order,
         SortDirection direction,
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken)
     {
-        var query = Summarize(dbContext.Requests.Where(x => x.ReceivedAt >= since));
+        var query = Summarize(SeenSince(since, clientIps));
         query = order switch
         {
             ClientOrder.ClientIp => query.SortBy(x => x.ClientIp, direction),
@@ -170,11 +171,9 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
             .ToArrayAsync(cancellationToken);
     }
 
-    public Task<int> CountClientsAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    public Task<int> CountClientsAsync(DateTimeOffset since, IReadOnlyCollection<string>? clientIps, CancellationToken cancellationToken)
     {
-        return dbContext
-            .Requests
-            .Where(x => x.ReceivedAt >= since)
+        return SeenSince(since, clientIps)
             .Select(x => x.ClientIp)
             .Distinct()
             .CountAsync(cancellationToken);
@@ -247,6 +246,12 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
             .Requests
             .Where(x => x.ReceivedAt < threshold)
             .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private IQueryable<RequestRecord> SeenSince(DateTimeOffset since, IReadOnlyCollection<string>? clientIps)
+    {
+        var requests = dbContext.Requests.Where(x => x.ReceivedAt >= since);
+        return clientIps is null ? requests : requests.Where(x => clientIps.Contains(x.ClientIp));
     }
 
     private static IQueryable<ClientActivity> Summarize(IQueryable<RequestRecord> requests)

@@ -55,13 +55,14 @@ public interface IRequestRepository
 
     Task<ClientActivity[]> GetClientsAsync(
         DateTimeOffset since,
+        IReadOnlyCollection<string>? clientIps,
         ClientOrder order,
         SortDirection direction,
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken);
 
-    Task<int> CountClientsAsync(DateTimeOffset since, CancellationToken cancellationToken);
+    Task<int> CountClientsAsync(DateTimeOffset since, IReadOnlyCollection<string>? clientIps, CancellationToken cancellationToken);
     Task<ClientActivity?> GetClientOrDefaultAsync(string clientIp, CancellationToken cancellationToken);
     Task<long?> GetLogStartAsync(string clientIp, int latest, CancellationToken cancellationToken);
     Task<RequestRecord[]> GetLogAsync(string clientIp, long fromId, int limit, CancellationToken cancellationToken);

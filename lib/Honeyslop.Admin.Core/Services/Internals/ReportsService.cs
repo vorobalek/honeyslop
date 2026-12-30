@@ -13,6 +13,7 @@ internal sealed class ReportsService(
     IAbuseReportRepository abuseReportRepository,
     IAbuseReportBounceRepository bounceRepository,
     IBlockedAbuseContactRepository blockedContactRepository,
+    IClientFavoriteRepository clientFavoriteRepository,
     ICountryLookup countryLookup,
     IOptions<AbuseReportOptions> reportOptions,
     IAccessGuard access,
@@ -29,6 +30,7 @@ internal sealed class ReportsService(
         return new ReportsPageDto(
             new PagedDto<ReportDto>([.. reports.Select(x => x.ToRow(access.Viewer))], total, page, IReportsService.PageSize),
             countryLookup.FindAll(reports.Select(x => x.ClientIp)),
+            await clientFavoriteRepository.FindAllAsync(reports.Select(x => x.ClientIp), cancellationToken),
             asOf);
     }
 
@@ -44,6 +46,7 @@ internal sealed class ReportsService(
         return new ReportDetailsDto(
             report.ToRow(access.Viewer),
             countryLookup.Find(report.ClientIp),
+            await clientFavoriteRepository.AnyAsync(report.ClientIp, cancellationToken),
             report.Body,
             report.MessageId,
             from,

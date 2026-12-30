@@ -8,6 +8,7 @@ export interface EntryViewType {
     state: EntryStateType;
     canPreview: boolean;
     country: CountryType | null;
+    favorite: boolean;
     currentId: number | null;
     output: GenerationOutputType | null;
     defaultResponseDelayMilliseconds: number;

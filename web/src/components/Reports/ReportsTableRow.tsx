@@ -10,10 +10,11 @@ type ReportsTableRowProps = {
     report: ReportType;
     showClient: boolean;
     country?: CountryType;
+    favorite?: boolean;
     showRequester: boolean;
 };
 
-const ReportsTableRow: React.FC<ReportsTableRowProps> = ({ report, showClient, country, showRequester }) => (
+const ReportsTableRow: React.FC<ReportsTableRowProps> = ({ report, showClient, country, favorite, showRequester }) => (
     <tr>
         <td className='time'>
             <Link to={`/reports/${report.id}`}>{display(report.createdAt)}</Link>
@@ -23,6 +24,7 @@ const ReportsTableRow: React.FC<ReportsTableRowProps> = ({ report, showClient, c
                 <ClientIp
                     ip={report.clientIp}
                     country={country}
+                    favorite={favorite}
                 />
             </td>
         )}

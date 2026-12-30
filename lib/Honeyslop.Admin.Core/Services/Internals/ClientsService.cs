@@ -27,6 +27,7 @@ internal sealed partial class ClientsService(
     IAbuseReportBounceRepository bounceRepository,
     IClientDelayRepository clientDelayRepository,
     IClientNoiseRepository clientNoiseRepository,
+    IClientFavoriteRepository clientFavoriteRepository,
     IClientProbeRepository clientProbeRepository,
     IDelayLearningJobRepository delayLearningJobRepository,
     IRequestArchiveBuilder archiveBuilder,
@@ -43,15 +44,19 @@ internal sealed partial class ClientsService(
         var page = Math.Max(0, query.Page);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var since = query.Days > 0 ? asOf.AddDays(-query.Days) : DateTimeOffset.MinValue;
-        var total = await requestRepository.CountClientsAsync(since, cancellationToken);
+        string[]? only = query.FavoritesOnly
+            ? [.. (await clientFavoriteRepository.GetAllAsync(cancellationToken)).SelectMany(ClientAddress.Spellings)]
+            : null;
+        var total = await requestRepository.CountClientsAsync(since, only, cancellationToken);
         var (order, direction) = query.Sort.ToOrder();
-        var clients = await requestRepository.GetClientsAsync(since, order, direction, page, IClientsService.PageSize, cancellationToken);
+        var clients = await requestRepository.GetClientsAsync(since, only, order, direction, page, IClientsService.PageSize, cancellationToken);
         var learning = (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop.AutoDelayEnabled;
         return new ClientsPageDto(
             new PagedDto<ClientActivity>(clients, total, page, IClientsService.PageSize),
             countryLookup.FindAll(clients.Select(x => x.ClientIp)),
             await clientDelayRepository.FindAllAsync(clients.Select(x => x.ClientIp), cancellationToken),
             learning ? await clientProbeRepository.FindAllAsync(clients.Select(x => x.ClientIp), cancellationToken) : new Dictionary<string, int>(),
+            await clientFavoriteRepository.FindAllAsync(clients.Select(x => x.ClientIp), cancellationToken),
             asOf);
     }
 
@@ -77,7 +82,8 @@ internal sealed partial class ClientsService(
             learned?.DelayMilliseconds,
             learned?.TimeoutMilliseconds,
             settings.NoiseEnabled,
-            noise?.Tier);
+            noise?.Tier,
+            await clientFavoriteRepository.AnyAsync(ip, cancellationToken));
     }
 
     public async Task<ClientAbuseDto?> GetAbuseAsync(string ip, CancellationToken cancellationToken)
@@ -204,6 +210,22 @@ internal sealed partial class ClientsService(
             return NoiseRefused("Noise", "Noise defence is off in the settings.");
         await clientNoiseRepository.SetAsync(ClientAddress.Key(address), tier, access.Viewer.Name, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
         return new ClientNoiseChangeDto(new Dictionary<string, string>(), tier);
+    }
+
+    public async Task<ClientFavoriteChangeDto> SetFavoriteAsync(string ip, bool favorite, CancellationToken cancellationToken)
+    {
+        access.EnsureCanOperate();
+        if (!IPAddress.TryParse(ip, out var address))
+            return new ClientFavoriteChangeDto(new Dictionary<string, string>
+            {
+                ["Ip"] = "Must be an IP address."
+            }, false);
+        var key = ClientAddress.Key(address);
+        if (favorite)
+            await clientFavoriteRepository.AddAsync(key, access.Viewer.Name, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
+        else
+            await clientFavoriteRepository.RemoveAsync(key, cancellationToken);
+        return new ClientFavoriteChangeDto(new Dictionary<string, string>(), favorite);
     }
 
     private static ClientNoiseChangeDto NoiseRefused(string field, string message)

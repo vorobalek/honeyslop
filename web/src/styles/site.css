@@ -113,10 +113,6 @@ dialog.versions {
     overflow-wrap: normal;
 }
 
-.versions td .sub {
-    white-space: normal;
-}
-
 .versions tbody:not(:last-child) > tr:last-child > * {
     border-bottom: 1px solid var(--border);
 }
@@ -266,6 +262,12 @@ button.link.danger {
     border: 1px solid var(--border);
     border-radius: 6px;
     font: inherit;
+}
+
+.filters label.checkbox {
+    min-height: 30px;
+    color: var(--text);
+    font-size: 14px;
 }
 
 label.checkbox {
@@ -738,6 +740,28 @@ th.sorted-desc::after {
 .flag {
     margin-right: .4em;
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+.favorite {
+    margin-left: .4em;
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+button.favorite {
+    padding: 0;
+    background: none;
+    border: 0;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+button.favorite[aria-pressed=false] {
+    filter: grayscale(1) brightness(.75);
+    opacity: .7;
+}
+
+button.favorite[aria-pressed=false]:hover {
+    opacity: 1;
 }
 
 details {

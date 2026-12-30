@@ -17,6 +17,7 @@ namespace Honeyslop.Admin.Core.Services.Internals;
 internal sealed partial class EntriesService(
     IEntryRepository entryRepository,
     IGenerationOutputStore outputStore,
+    IClientFavoriteRepository clientFavoriteRepository,
     ICountryLookup countryLookup,
     IAccessGuard access,
     IServerTimeRepository serverTime,
@@ -58,6 +59,7 @@ internal sealed partial class EntriesService(
         return new EntryDetailsDto(
             entry,
             entry.ClientIp is null ? null : countryLookup.Find(entry.ClientIp),
+            entry.ClientIp is not null && await clientFavoriteRepository.AnyAsync(entry.ClientIp, cancellationToken),
             current?.Id,
             entry.State == EntryState.Generating ? outputStore.GetOrDefault(entry.Id) : null,
             settings.ResponseDelayMilliseconds ?? responseDelayOptions.Value.DefaultMilliseconds,

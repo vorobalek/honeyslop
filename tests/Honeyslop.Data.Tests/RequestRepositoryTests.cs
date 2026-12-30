@@ -32,7 +32,7 @@ public sealed class RequestRepositoryTests
         var page = await repository.GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.Id, SortDirection.Desc, 0, 10, CancellationToken.None);
         var hits = await repository.CountAsync(clientIp, null, null, RequestOutcome.Hit, null, null, null, null, null, null, CancellationToken.None);
         var afterFirst = await repository.CountAsync(clientIp, null, null, null, null, null, null, null, null, page[^1].Id, CancellationToken.None);
-        var client = (await repository.GetClientsAsync(now.AddHours(-1), ClientOrder.LastSeenAt, SortDirection.Desc, 0, 1000, CancellationToken.None))
+        var client = (await repository.GetClientsAsync(now.AddHours(-1), null, ClientOrder.LastSeenAt, SortDirection.Desc, 0, 1000, CancellationToken.None))
             .Single(x => x.ClientIp == clientIp);
 
         CollectionAssert.AreEqual(new[]
@@ -40,7 +40,7 @@ public sealed class RequestRepositoryTests
             "/.env", "/.git/config", "/.env"
         }, page.Select(x => x.Target).ToArray());
         var byPath = await repository.GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.Target, SortDirection.Asc, 0, 10, CancellationToken.None);
-        var byRequests = await repository.GetClientsAsync(now.AddHours(-1), ClientOrder.Requests, SortDirection.Desc, 0, 1000, CancellationToken.None);
+        var byRequests = await repository.GetClientsAsync(now.AddHours(-1), null, ClientOrder.Requests, SortDirection.Desc, 0, 1000, CancellationToken.None);
         Assert.AreEqual(1, hits);
         CollectionAssert.AreEqual(new[]
         {

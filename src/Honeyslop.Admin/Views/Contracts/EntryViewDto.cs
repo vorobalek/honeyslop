@@ -10,6 +10,7 @@ public sealed record EntryViewDto(
     EntryState State,
     bool CanPreview,
     CountryDto? Country,
+    bool Favorite,
     long? CurrentId,
     GenerationOutputDto? Output,
     int DefaultResponseDelayMilliseconds,

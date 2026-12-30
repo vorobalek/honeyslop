@@ -13,7 +13,7 @@ namespace Honeyslop.Admin.Mcp.Tools;
 public sealed class Clients(IClientsService clientsService)
 {
     [McpServerTool(Name = "list_clients", Title = "List client addresses", ReadOnly = true, Idempotent = true)]
-    [Description("Addresses that sent requests within the period, with request, host and path counts, first and last request and the last User-Agent. 50 per page, most recent first unless sorted.")]
+    [Description("Addresses that sent requests within the period, with request, host and path counts, first and last request and the last User-Agent, and which of them are favorites. 50 per page, most recent first unless sorted.")]
     public Task<ClientsPageDto> ListAsync(
         [Description("Seen within this many days; 0 for all history.")]
         int days = 7,
@@ -21,13 +21,15 @@ public sealed class Clients(IClientsService clientsService)
         [Description("Sort descending.")] bool descending = false,
         [Description("Zero-based page number.")]
         int page = 0,
+        [Description("Only the clients marked as favorites.")]
+        bool favoritesOnly = false,
         CancellationToken cancellationToken = default)
     {
-        return clientsService.GetPageAsync(new ClientsQuery(days, sort.SortedBy(descending), page), cancellationToken);
+        return clientsService.GetPageAsync(new ClientsQuery(days, sort.SortedBy(descending), page, favoritesOnly), cancellationToken);
     }
 
     [McpServerTool(Name = "get_client", Title = "Get a client address", ReadOnly = true, Idempotent = true)]
-    [Description("One client address: country, request, host and path counts, first and last request, the last User-Agent, the response delay set on it and its noise tier while noise defence is on.")]
+    [Description("One client address: country, request, host and path counts, first and last request, the last User-Agent, the response delay set on it, its noise tier while noise defence is on and whether it is a favorite.")]
     public async Task<ClientDto> GetAsync([Description("Client address.")] string ip, CancellationToken cancellationToken = default)
     {
         return await clientsService.GetAsync(ip, cancellationToken) ?? throw new McpException($"{ip} never sent anything.");
@@ -63,6 +65,17 @@ public sealed class Clients(IClientsService clientsService)
         CancellationToken cancellationToken = default)
     {
         return clientsService.SetNoiseAsync(ip, tier, cancellationToken);
+    }
+
+    [McpServerTool(Name = "set_client_favorite", Title = "Mark a client as a favorite", Destructive = false, Idempotent = true)]
+    [Description("Marks the address as a favorite or takes the mark off. Favorites are shared by every operator, carry a star in the admin and can be listed alone; the trap answers them like any other client. Returns the mark as saved, or what was wrong.")]
+    public Task<ClientFavoriteChangeDto> SetFavoriteAsync(
+        [Description("Client address.")] string ip,
+        [Description("True to mark, false to take the mark off.")]
+        bool favorite = true,
+        CancellationToken cancellationToken = default)
+    {
+        return clientsService.SetFavoriteAsync(ip, favorite, cancellationToken);
     }
 
     [McpServerTool(Name = "reset_client_delays", Title = "Remove every delay set on a client by hand", Destructive = true, Idempotent = true)]

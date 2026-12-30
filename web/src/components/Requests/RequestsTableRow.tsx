@@ -11,9 +11,10 @@ type RequestsTableRowProps = {
     country: CountryType | undefined;
     delay: number | undefined;
     learned: boolean;
+    favorite: boolean;
 };
 
-const RequestsTableRow: React.FC<RequestsTableRowProps> = ({ request, country, delay, learned }) => (
+const RequestsTableRow: React.FC<RequestsTableRowProps> = ({ request, country, delay, learned, favorite }) => (
     <tr>
         <td className='time'>
             <Link to={`/requests/${request.id}`}>{display(request.receivedAt)}</Link>
@@ -24,6 +25,7 @@ const RequestsTableRow: React.FC<RequestsTableRowProps> = ({ request, country, d
                 country={country}
                 delay={delay}
                 learned={learned}
+                favorite={favorite}
             />
         </td>
         <td className='mono'>{request.method}</td>

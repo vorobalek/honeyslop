@@ -7,5 +7,6 @@ export interface RequestsViewType {
     countries: CountriesType;
     delays: Record<string, number>;
     learnedDelays: Record<string, number>;
+    favorites: string[];
     asOf: string;
 }

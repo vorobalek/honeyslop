@@ -15,6 +15,7 @@ internal sealed class RequestsService(
     IClientDelayRepository clientDelayRepository,
     IClientProbeRepository clientProbeRepository,
     ISettingsRepository settingsRepository,
+    IClientFavoriteRepository clientFavoriteRepository,
     ICountryLookup countryLookup,
     IAccessGuard access,
     IServerTimeRepository serverTime) : IRequestsService
@@ -33,6 +34,7 @@ internal sealed class RequestsService(
             (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop.AutoDelayEnabled
                 ? await clientProbeRepository.FindAllAsync(requests.Select(x => x.ClientIp), cancellationToken)
                 : new Dictionary<string, int>(),
+            await clientFavoriteRepository.FindAllAsync(requests.Select(x => x.ClientIp), cancellationToken),
             asOf);
     }
 
@@ -40,7 +42,9 @@ internal sealed class RequestsService(
     {
         await access.EnsureCanReadAsync(cancellationToken);
         var record = await requestRepository.GetByIdOrDefaultAsync(id, cancellationToken);
-        return record is null ? null : new RequestDetailsDto(record, countryLookup.Find(record.ClientIp));
+        return record is null
+            ? null
+            : new RequestDetailsDto(record, countryLookup.Find(record.ClientIp), await clientFavoriteRepository.AnyAsync(record.ClientIp, cancellationToken));
     }
 
     public async Task<RequestsBreakdownDto> GetBreakdownAsync(RequestsBreakdownQuery query, CancellationToken cancellationToken)

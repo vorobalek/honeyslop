@@ -10,4 +10,5 @@ public sealed record ClientDto(string Ip,
     int? LearnedDelayMilliseconds,
     int? LearnedTimeoutMilliseconds,
     bool NoiseEnabled,
-    NoiseTier? Noise);
+    NoiseTier? Noise,
+    bool Favorite);

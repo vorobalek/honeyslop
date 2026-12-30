@@ -46,4 +46,21 @@ internal static class ClientDelayRepositoryExtensions
             return ByIp(keys, probes.ToDictionary(x => x.ClientIp, x => x.DelayMilliseconds, StringComparer.Ordinal));
         }
     }
+
+    extension(IClientFavoriteRepository repository)
+    {
+        public async Task<bool> AnyAsync(string clientIp, CancellationToken cancellationToken)
+        {
+            return (await repository.GetAnyOfAsync([Key(clientIp)], cancellationToken)).Length > 0;
+        }
+
+        public async Task<string[]> FindAllAsync(IEnumerable<string> clientIps, CancellationToken cancellationToken)
+        {
+            var keys = Keys(clientIps);
+            if (keys.Length == 0)
+                return [];
+            var favorites = await repository.GetAnyOfAsync([.. keys.Select(x => x.Key).Distinct(StringComparer.Ordinal)], cancellationToken);
+            return [.. keys.Where(x => favorites.Contains(x.Key)).Select(x => x.Ip)];
+        }
+    }
 }

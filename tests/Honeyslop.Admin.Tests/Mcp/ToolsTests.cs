@@ -91,7 +91,7 @@ public sealed class ToolsTests
         requests
             .Setup(x => x.GetPageAsync(It.IsAny<RequestsQuery>(), It.IsAny<CancellationToken>()))
             .Callback<RequestsQuery, CancellationToken>((query, _) => asked = query)
-            .ReturnsAsync(new RequestsPageDto(new PagedDto<RequestRecord>([], 0, 0, 100), new Dictionary<string, CountryDto>(), new Dictionary<string, int>(), new Dictionary<string, int>(), DateTimeOffset.UnixEpoch));
+            .ReturnsAsync(new RequestsPageDto(new PagedDto<RequestRecord>([], 0, 0, 100), new Dictionary<string, CountryDto>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], DateTimeOffset.UnixEpoch));
         var since = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
 
         await new Requests(requests.Object).ListAsync(

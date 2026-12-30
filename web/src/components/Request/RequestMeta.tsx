@@ -8,9 +8,10 @@ import React from 'react';
 type RequestMetaProps = {
     record: RequestRecordType;
     country: CountryType | null;
+    favorite: boolean;
 };
 
-const RequestMeta: React.FC<RequestMetaProps> = ({ record, country }) => (
+const RequestMeta: React.FC<RequestMetaProps> = ({ record, country, favorite }) => (
     <dl className='meta'>
         <dt>Received</dt>
         <dd>{`${display(record.receivedAt)} UTC`}</dd>
@@ -19,6 +20,7 @@ const RequestMeta: React.FC<RequestMetaProps> = ({ record, country }) => (
             <ClientIp
                 ip={record.clientIp}
                 country={country}
+                favorite={favorite}
             />
         </dd>
         <dt>Response</dt>

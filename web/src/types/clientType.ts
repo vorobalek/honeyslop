@@ -11,4 +11,5 @@ export interface ClientType {
     learnedTimeoutMilliseconds: number | null;
     noiseEnabled: boolean;
     noise: NoiseTierType | null;
+    favorite: boolean;
 }

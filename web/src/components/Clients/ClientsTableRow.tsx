@@ -9,9 +9,10 @@ type ClientsTableRowProps = {
     country: CountryType | undefined;
     delay: number | undefined;
     learned: boolean;
+    favorite: boolean;
 };
 
-const ClientsTableRow: React.FC<ClientsTableRowProps> = ({ client, country, delay, learned }) => (
+const ClientsTableRow: React.FC<ClientsTableRowProps> = ({ client, country, delay, learned, favorite }) => (
     <tr>
         <td className='mono'>
             <ClientIp
@@ -19,6 +20,7 @@ const ClientsTableRow: React.FC<ClientsTableRowProps> = ({ client, country, dela
                 country={country}
                 delay={delay}
                 learned={learned}
+                favorite={favorite}
             />
         </td>
         <td className='number'>{client.requests}</td>

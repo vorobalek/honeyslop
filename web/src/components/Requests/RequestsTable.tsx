@@ -31,6 +31,7 @@ const RequestsTable: React.FC<RequestsTableProps> = ({ watch, path, links, sorti
     const countries = useWatched(watch, (view) => view.countries);
     const delays = useWatched(watch, (view) => view.delays);
     const learnedDelays = useWatched(watch, (view) => view.learnedDelays);
+    const favorites = useWatched(watch, (view) => view.favorites);
     return (
         <div className='table-scroll'>
             <table className='entries'>
@@ -59,6 +60,7 @@ const RequestsTable: React.FC<RequestsTableProps> = ({ watch, path, links, sorti
                             learned={
                                 delays[request.clientIp] === undefined && learnedDelays[request.clientIp] !== undefined
                             }
+                            favorite={favorites.includes(request.clientIp)}
                         />
                     ))}
                     {items.length === 0 && (

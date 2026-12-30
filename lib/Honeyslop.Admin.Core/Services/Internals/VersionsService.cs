@@ -23,7 +23,7 @@ internal sealed class VersionsService(
         var instances = await instanceRepository.GetAllAsync(cancellationToken);
         var replicas = instances
             .Where(x => x.Component == ComponentKind.Migrator || x.SeenAt >= threshold)
-            .ToLookup(x => x.Component, x => new ReplicaDto(x.Name, x.Commit, x.StartedAt));
+            .ToLookup(x => x.Component, x => new ReplicaDto(x.Name, x.Commit));
         var generators = await GetGeneratorsAsync(cancellationToken);
         return new VersionsDto(
         [
@@ -39,6 +39,6 @@ internal sealed class VersionsService(
             return [];
         var endpoints = await endpointProvider.GetEndpointsAsync(cancellationToken);
         return await Task.WhenAll(endpoints.Select(async x =>
-            new ReplicaDto(x.Name, await llmClient.GetCommitAsync(x.Url, cancellationToken), null)));
+            new ReplicaDto(x.Name, await llmClient.GetCommitAsync(x.Url, cancellationToken))));
     }
 }
