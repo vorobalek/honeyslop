@@ -10,6 +10,30 @@ internal sealed record RecordTable(int Total,
     object?[][] Rows,
     string? More)
 {
+    // Columns no row has a value for. Left out without a word they read as unknown.
+    public string[]? Empty { get; init; }
+
+    // Asked for but left as they were: expired since, replaced or never there.
+    public long[]? Skipped { get; init; }
+
+    // Asked for by id and not there.
+    public string[]? Unknown { get; init; }
+
+    public static async Task<RecordTable> FromAsync(string[] ids, Func<string, Task<IReadOnlyDictionary<string, object?>?>> find)
+    {
+        var rows = new List<IReadOnlyDictionary<string, object?>>();
+        var unknown = new List<string>();
+        foreach (var id in ids)
+            if (await find(id) is { } row)
+                rows.Add(row);
+            else
+                unknown.Add(id);
+        return From([.. rows], rows.Count) with
+        {
+            Unknown = unknown.Count > 0 ? [.. unknown] : null
+        };
+    }
+
     public static RecordTable From<T>(PagedDto<T> page, Func<T, IReadOnlyDictionary<string, object?>> row)
     {
         var more = page.Page + 1 < page.PageCount ? $"page {page.Page + 1} of 0-{page.PageCount - 1} is next" : null;
@@ -22,7 +46,11 @@ internal sealed record RecordTable(int Total,
             .SelectMany(x => x.Where(y => y.Value is not null).Select(y => y.Key))
             .ToHashSet();
         string[] ordered = [.. rows.SelectMany(x => x.Keys).Distinct().Where(columns.Contains)];
-        return new RecordTable(total, ordered, [.. rows.Select(x => ordered.Select(y => x.GetValueOrDefault(y)).ToArray())], more);
+        string[] empty = [.. rows.SelectMany(x => x.Keys).Distinct().Except(ordered)];
+        return new RecordTable(total, ordered, [.. rows.Select(x => ordered.Select(y => x.GetValueOrDefault(y)).ToArray())], more)
+        {
+            Empty = empty.Length > 0 ? empty : null
+        };
     }
 
     public static string? Time(DateTimeOffset? time)

@@ -8,11 +8,8 @@ namespace Honeyslop.Admin.Mcp.Records;
 
 public sealed class ReportRecords(IReportsService reportsService, IClientsService clientsService) : IRecords
 {
-    internal const string About =
-        """
-        reports: abuse reports. With an IP as id: the network, its abuse contacts and the letter a new report would carry
-         set on IPs: send true mails a report for good, senderName
-        """;
+    internal const string Readable = "reports: abuse reports. With an IP as id: the network, its abuse contacts and the letter a new report would carry";
+    internal const string Writable = "reports: filter ids, the IPs, send true mails a report for good, senderName. get reports with the IP shows the letter";
 
     private static readonly Dictionary<string, ReportColumn> Columns = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -28,42 +25,37 @@ public sealed class ReportRecords(IReportsService reportsService, IClientsServic
     };
 
     public RecordKind Kind => RecordKind.Reports;
-    public string Reference => About;
+    public string ReadReference => Readable;
+    public string WriteReference => Writable;
 
     public async Task<object> GetAsync(RecordQuery query, CancellationToken cancellationToken)
     {
         if (query.Id is { } id)
         {
+            query.EnsureOnly();
             if (!long.TryParse(id, out var report) && IPAddress.TryParse(id, out _))
                 return await clientsService.GetAbuseAsync(id, cancellationToken) ?? throw new McpException($"{id} never sent anything.");
             report = RecordJson.ReadId(id);
             return await reportsService.GetAsync(report, cancellationToken) ?? throw new McpException($"There is no report {report}.");
         }
 
-        if (query.Filter is { Count: > 0 })
-            throw new MalformedCallException("Reports have no filter: give a report or an IP as id.");
+        query.EnsureOnly(sort: true, page: true);
         var page = await reportsService.GetPageAsync(new ReportsQuery(RecordTable.Sort(query.Sort, Columns), query.Page, query.Limit), cancellationToken);
-        return RecordTable.From(page.Reports, x => new Dictionary<string, object?>
-        {
-            ["id"] = x.Id,
-            ["created"] = RecordTable.Time(x.CreatedAt),
-            ["client"] = x.ClientIp,
-            ["to"] = string.Join(", ", x.Recipients),
-            ["state"] = x.State,
-            ["attempts"] = x.Attempts,
-            ["error"] = x.Error,
-            ["by"] = x.RequestedBy,
-            ["sent"] = RecordTable.Time(x.SentAt),
-            ["retry"] = RecordTable.Time(x.RetryAt),
-            ["requests"] = x.AttachedRequests
-        });
+        return RecordTable.From(page.Reports, Row);
+    }
+
+    public async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
+    {
+        if (ids.FirstOrDefault(x => !long.TryParse(x, out _) && IPAddress.TryParse(x, out _)) is { } ip)
+            throw new MalformedCallException($"filter ids are the numbers of reports here. For what a report on {ip} would say give it as id, one IP at a time.");
+        return await RecordTable.FromAsync(ids, async id => await reportsService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details ? Row(details.Report) : null);
     }
 
     public async Task<object> SetAsync(RecordChange change, CancellationToken cancellationToken)
     {
         var values = RecordJson.Read<Values>(change.Values, "values");
         if (change.Ids.Length == 0 || change.Filter is not null || !values.Send)
-            throw new MalformedCallException("Give the IPs to report as ids, and send true.");
+            throw new MalformedCallException("Give the IPs to report as filter ids, and send true.");
         var outcomes = new List<object>();
         foreach (var ip in change.Ids.Distinct())
         {
@@ -77,6 +69,24 @@ public sealed class ReportRecords(IReportsService reportsService, IClientsServic
         }
 
         return outcomes;
+    }
+
+    private static Dictionary<string, object?> Row(ReportDto x)
+    {
+        return new Dictionary<string, object?>
+        {
+            ["id"] = x.Id,
+            ["created"] = RecordTable.Time(x.CreatedAt),
+            ["client"] = x.ClientIp,
+            ["to"] = string.Join(", ", x.Recipients),
+            ["state"] = x.State,
+            ["attempts"] = x.Attempts,
+            ["error"] = x.Error,
+            ["by"] = x.RequestedBy,
+            ["sent"] = RecordTable.Time(x.SentAt),
+            ["retry"] = RecordTable.Time(x.RetryAt),
+            ["requests"] = x.AttachedRequests
+        };
     }
 
     internal sealed record Values

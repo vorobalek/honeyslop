@@ -9,13 +9,14 @@ using ModelContextProtocol;
 
 namespace Honeyslop.Admin.Mcp.Records;
 
-public sealed class EntryRecords(IEntriesService entriesService) : IRecords
+public sealed class EntryRecords(IEntriesService entriesService, ISettingsService settingsService) : IRecords
 {
-    internal const string About =
+    internal const string Readable = "entries: cached responses. filter host, path, state Queued|Generating|Ready|Failed|Expired. Expired ones only show with that state";
+
+    internal const string Writable =
         """
-        entries: cached responses. filter host, path (parts), state Queued|Generating|Ready|Failed|Expired
-         set: state "Expired" | response {status, headers {name: value}, body} replaces it | guidance "text" has the model write it again | delayMs 0-600000 | noise Tier1|Tier2|Tier3, 10-40 MB of zeros instead of the response, needs noiseEnabled
-         set without ids or filter creates one: method, host, path and a response, or guidance with requestHeaders and requestBody for the model to answer. For static files instead: static true and a response or guidance, nothing else; it is served once it is the staticEntryId in settings
+        entries: state "Expired" | response {status, headers {name: value}, body} replaces it | guidance "text" has the model write it again | delayMs 0-600000 | noise Tier1|Tier2|Tier3, 10-40 MB of zeros instead of the response, needs noiseEnabled
+         without a filter creates one: method, host, path and a response, or guidance with requestHeaders and requestBody for the model to answer. For static files instead: static true and a response or guidance, nothing else; it is served once it is the staticEntryId in settings
         """;
 
     private const int MaxFiltered = 200;
@@ -35,10 +36,12 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
     };
 
     public RecordKind Kind => RecordKind.Entries;
-    public string Reference => About;
+    public string ReadReference => Readable;
+    public string WriteReference => Writable;
 
     public async Task<object> GetAsync(RecordQuery query, CancellationToken cancellationToken)
     {
+        query.EnsureOnly(query.Id is null, sort: query.Id is null, page: query.Id is null);
         if (query.Id is not null)
             return await GetOneAsync(RecordJson.ReadId(query.Id), cancellationToken);
         var filter = RecordJson.Read<Filters>(query.Filter, "filter");
@@ -50,6 +53,11 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
         };
     }
 
+    public async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
+    {
+        return await RecordTable.FromAsync(ids, async id => await entriesService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details ? Row(details.Entry) : null);
+    }
+
     public async Task<object> SetAsync(RecordChange change, CancellationToken cancellationToken)
     {
         var values = RecordJson.Read<Values>(change.Values, "values");
@@ -59,6 +67,7 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
             throw new MalformedCallException("state can only be set to Expired, and on its own.");
         if (values.Response is { } response && (response.Status is null || response.Body is null))
             throw new MalformedCallException("A response needs status and body.");
+        await Serving.EnsureAllowedAsync(settingsService, values.DelayMs, values.Noise, cancellationToken);
 
         if (change.Ids.Length == 0 && change.Filter is null)
         {
@@ -69,25 +78,24 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
         }
 
         if (values.IsNew)
-            throw new MalformedCallException("method, host, path, static, requestHeaders and requestBody are only for a new entry, without ids or filter.");
-        if (change.Ids.Length > 0 && change.Filter is not null)
-            throw new MalformedCallException("Give ids or a filter, not both.");
+            throw new MalformedCallException("method, host, path, static, requestHeaders and requestBody are only for a new entry, without a filter.");
         if (change.Values.Count == 0)
             throw new MalformedCallException("There is nothing to set.");
         if (values.State is not null)
-            return new
-            {
-                Expired = change.Filter is null
-                    ? await entriesService.ExpireAsync(Ids(change), cancellationToken)
-                    : await entriesService.ExpireMatchingAsync(MatchingFilter(change.Filter), cancellationToken)
-            };
+            return await ExpireAsync(change, cancellationToken);
 
-        var ids = change.Filter is null ? Ids(change) : await FindAsync(MatchingFilter(change.Filter), cancellationToken);
-        var (before, done) = (new Dictionary<string, long>(), (string?)null);
+        var asked = change.Filter is null ? Ids(change) : await FindAsync(MatchingFilter(change.Filter), cancellationToken);
+        var (ids, before, done) = (asked, new Dictionary<string, long>(), (string?)null);
         if (values.Response is not null || values.Guidance.Given)
         {
             if (ids.Length <= MaxShown)
-                before = (await LoadAsync(ids, cancellationToken)).GroupBy(x => Convert.ToHexString(x.KeyHash)).ToDictionary(x => x.Key, x => x.First().Id);
+            {
+                var entries = await LoadAsync(ids, cancellationToken);
+                if (entries.Length == 0)
+                    throw new McpException($"There is no entry {string.Join(", ", ids)}.");
+                before = entries.GroupBy(x => Convert.ToHexString(x.KeyHash)).ToDictionary(x => x.Key, x => x.First().Id);
+            }
+
             var replaced = values.Response is not null
                 ? await entriesService.ReplaceAsync(ids, values.Response.ToDto(), cancellationToken)
                 : await entriesService.RegenerateAsync(ids, values.Guidance.Value, cancellationToken);
@@ -96,7 +104,7 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
         }
 
         ids = await SetServingAsync(ids, values, done, cancellationToken);
-        return await ShowAsync(ids, before, cancellationToken);
+        return await ShowAsync(ids, before, cancellationToken, asked);
     }
 
     internal static Dictionary<string, object?> Row(Entry entry)
@@ -119,6 +127,22 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
         };
     }
 
+    private async Task<object> ExpireAsync(RecordChange change, CancellationToken cancellationToken)
+    {
+        if (change.Filter is not null)
+            return new
+            {
+                Expired = await entriesService.ExpireMatchingAsync(MatchingFilter(change.Filter), cancellationToken)
+            };
+        var ids = Ids(change);
+        var expired = await entriesService.ExpireAsync(ids, cancellationToken);
+        return new
+        {
+            Expired = expired,
+            AlreadyExpiredOrUnknown = expired < ids.Length ? ids.Length - expired : (int?)null
+        };
+    }
+
     private Task<EntryChangeDto> CreateAsync(Values values, CancellationToken cancellationToken)
     {
         var addressed = values.Method is not null || values.Host is not null || values.Path is not null;
@@ -133,7 +157,7 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
         }
 
         if (values is not { Method: { } method, Host: { } host, Path: { } path })
-            throw new MalformedCallException("Give ids or a filter to change entries. A new entry needs method, host and path, or static true.");
+            throw new MalformedCallException("Give a filter to change entries. A new entry needs method, host and path, or static true.");
         if (values.Response is null)
             return entriesService.CreateAsync(new EntryRequestDto(method, host, path, Lines(values.RequestHeaders), RecordJson.Text(values.RequestBody)), values.Guidance.Value, cancellationToken);
         if (forModel)
@@ -143,7 +167,6 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
 
     private async Task<long[]> SetServingAsync(long[] ids, Values values, string? done, CancellationToken cancellationToken)
     {
-        // Noise comes first: it is the one the settings may refuse.
         if (values.Noise.Given)
         {
             var changed = await entriesService.SetNoiseAsync(ids, values.Noise.Value, cancellationToken);
@@ -172,15 +195,18 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
         };
     }
 
-    private async Task<object> ShowAsync(long[] ids, Dictionary<string, long> before, CancellationToken cancellationToken)
+    private async Task<object> ShowAsync(long[] ids, Dictionary<string, long> before, CancellationToken cancellationToken, long[]? asked = null)
     {
-        if (ids.Length > MaxShown)
+        if (ids.Length > MaxShown || asked?.Length > MaxShown)
             return new
             {
                 Changed = ids.Length,
+                Asked = asked?.Length,
                 Ids = ids
             };
         var entries = await LoadAsync(ids, cancellationToken);
+        var keys = entries.Select(x => Convert.ToHexString(x.KeyHash)).ToHashSet();
+        long[] skipped = [.. (asked ?? []).Except(ids).Except(before.Where(x => keys.Contains(x.Key)).Select(x => x.Value))];
         return RecordTable.From(
             [
                 .. entries.Select(x => new Dictionary<string, object?>(Row(x))
@@ -188,7 +214,10 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
                     ["replaces"] = before.TryGetValue(Convert.ToHexString(x.KeyHash), out var replaced) ? replaced : null
                 })
             ],
-            ids.Length);
+            ids.Length) with
+        {
+            Skipped = skipped.Length > 0 ? skipped : null
+        };
     }
 
     private async Task<Entry[]> LoadAsync(long[] ids, CancellationToken cancellationToken)
@@ -247,7 +276,7 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
 
     private static long[] Ids(RecordChange change)
     {
-        return [.. change.Ids.Select(RecordJson.ReadId)];
+        return [.. change.Ids.Select(RecordJson.ReadId).Distinct()];
     }
 
     private static EntryFilter MatchingFilter(JsonObject json)
@@ -255,7 +284,7 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
         var filters = RecordJson.Read<Filters>(json, "filter");
         var filter = filters.ToFilter();
         if (filter.IsEmpty != filters.All)
-            throw new MalformedCallException("Filter by host, path or state, or by {\"all\": true} alone for every entry.");
+            throw new MalformedCallException("Filter by host, path or state, by ids, or by {\"all\": true} alone for every entry.");
         return filter;
     }
 
