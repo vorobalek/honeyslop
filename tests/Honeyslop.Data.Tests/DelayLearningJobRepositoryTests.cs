@@ -5,14 +5,13 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-[DoNotParallelize]
-public sealed class DelayLearningJobRepositoryTests
+public sealed class DelayLearningJobRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task EnqueueAsync_KeepsOneWaitingJobPerClient_AndAnotherBesideTheOneInWork()
     {
         var now = DateTimeOffset.UtcNow;
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = Repository(scope);
         await repository.ClearAsync(CancellationToken.None);
 
@@ -33,7 +32,7 @@ public sealed class DelayLearningJobRepositoryTests
     public async Task TryClaimNextAsync_ClientInWork_WaitsUntilItsJobIsDone()
     {
         var now = DateTimeOffset.UtcNow;
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = Repository(scope);
         await repository.ClearAsync(CancellationToken.None);
         await repository.EnqueueAsync(["203.0.113.1"], now, CancellationToken.None);
@@ -55,7 +54,7 @@ public sealed class DelayLearningJobRepositoryTests
     public async Task TryClaimNextAsync_StaleClaim_IsTakenOver_AndTheOldWorkerCannotCompleteIt()
     {
         var now = DateTimeOffset.UtcNow;
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = Repository(scope);
         await repository.ClearAsync(CancellationToken.None);
         await repository.EnqueueAsync(["203.0.113.9"], now, CancellationToken.None);
@@ -75,7 +74,7 @@ public sealed class DelayLearningJobRepositoryTests
     public async Task TryClaimNextAsync_ConcurrentWorkers_NeverHoldOneClientTwice()
     {
         var now = DateTimeOffset.UtcNow;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await Repository(scope).ClearAsync(CancellationToken.None);
             await Repository(scope).EnqueueAsync([.. Enumerable.Range(0, 30).Select(x => $"203.0.113.{x}")], now, CancellationToken.None);
@@ -88,7 +87,7 @@ public sealed class DelayLearningJobRepositoryTests
             var mine = new List<string>();
             while (true)
             {
-                await using var scope = PostgresDatabase.CreateScope();
+                await using var scope = Database.CreateScope();
                 var job = await Repository(scope).TryClaimNextAsync($"worker-{worker}", now, now.AddMinutes(-1), CancellationToken.None);
                 if (job is null)
                     return mine;
@@ -113,7 +112,7 @@ public sealed class DelayLearningJobRepositoryTests
 
         Assert.AreEqual(0, overlaps);
         Assert.IsTrue(taken.Sum(x => x.Count) >= 30);
-        await using var check = PostgresDatabase.CreateScope();
+        await using var check = Database.CreateScope();
         await Repository(check).ClearAsync(CancellationToken.None);
     }
 

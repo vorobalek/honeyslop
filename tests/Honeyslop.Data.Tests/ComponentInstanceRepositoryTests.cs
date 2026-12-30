@@ -8,8 +8,7 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-[DoNotParallelize]
-public sealed class ComponentInstanceRepositoryTests
+public sealed class ComponentInstanceRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task ReportAsync_Again_ReplacesTheVersionOfTheReplica()
@@ -39,16 +38,16 @@ public sealed class ComponentInstanceRepositoryTests
         Assert.AreEqual(ComponentKind.Migrator, (await GetAsync(name)).Single().Component);
     }
 
-    private static async Task<ComponentInstance[]> GetAsync(string name)
+    private async Task<ComponentInstance[]> GetAsync(string name)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var instances = await scope.ServiceProvider.GetRequiredService<IComponentInstanceRepository>().GetAllAsync(CancellationToken.None);
         return [.. instances.Where(x => x.Name == name)];
     }
 
-    private static async Task RunAsync(Func<IComponentInstanceRepository, Task> action)
+    private async Task RunAsync(Func<IComponentInstanceRepository, Task> action)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         await action(scope.ServiceProvider.GetRequiredService<IComponentInstanceRepository>());
     }
 }

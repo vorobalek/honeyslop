@@ -9,14 +9,14 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class RequestRepositoryTests
+public sealed class RequestRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task AddRangeAsync_StoresTheBatchAndSummarizesTheClient()
     {
         var clientIp = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
         var now = DateTimeOffset.UtcNow;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IRequestRepository>().AddRangeAsync(
                 [
@@ -27,7 +27,7 @@ public sealed class RequestRepositoryTests
                 CancellationToken.None);
         }
 
-        await using var readScope = PostgresDatabase.CreateScope();
+        await using var readScope = Database.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IRequestRepository>();
         var page = await repository.GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.Id, SortDirection.Desc, 0, 10, CancellationToken.None);
         var hits = await repository.CountAsync(clientIp, null, null, RequestOutcome.Hit, null, null, null, null, null, null, CancellationToken.None);
@@ -65,12 +65,12 @@ public sealed class RequestRepositoryTests
             Record("::ffff:" + clientIp, "a.example.test", "/3", now.AddMinutes(-3), RequestOutcome.Abandoned), Record(clientIp, "a.example.test", "/4", now.AddMinutes(-2), RequestOutcome.Waiting),
             Record(clientIp + "0", "a.example.test", "/5", now.AddMinutes(-1), RequestOutcome.Generated), Record(clientIp, "a.example.test", "/6", now, RequestOutcome.Noise)
         };
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IRequestRepository>().AddRangeAsync(records, CancellationToken.None);
         }
 
-        await using var readScope = PostgresDatabase.CreateScope();
+        await using var readScope = Database.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IRequestRepository>();
         var all = await repository.GetTimingsAsync([clientIp, "::ffff:" + clientIp], 0, 10, CancellationToken.None);
         var afterFirst = await repository.GetTimingsAsync([clientIp, "::ffff:" + clientIp], all[0].Id, 1, CancellationToken.None);
@@ -93,7 +93,7 @@ public sealed class RequestRepositoryTests
     {
         var clientIp = $"192.0.2.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
         var now = DateTimeOffset.UtcNow;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IRequestRepository>().AddRangeAsync(
                 [
@@ -104,7 +104,7 @@ public sealed class RequestRepositoryTests
                 CancellationToken.None);
         }
 
-        await using var readScope = PostgresDatabase.CreateScope();
+        await using var readScope = Database.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IRequestRepository>();
         var client = await repository.GetClientOrDefaultAsync(clientIp, CancellationToken.None);
         var unknown = await repository.GetClientOrDefaultAsync(clientIp + "-unknown", CancellationToken.None);
@@ -124,7 +124,7 @@ public sealed class RequestRepositoryTests
     {
         var clientIp = $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
         var now = DateTimeOffset.UtcNow;
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             var repository = scope.ServiceProvider.GetRequiredService<IRequestRepository>();
             await repository.AddRangeAsync(
@@ -136,7 +136,7 @@ public sealed class RequestRepositoryTests
             await repository.DeleteReceivedBeforeAsync(now.AddYears(-10), CancellationToken.None);
         }
 
-        await using var readScope = PostgresDatabase.CreateScope();
+        await using var readScope = Database.CreateScope();
         var left = await readScope.ServiceProvider.GetRequiredService<IRequestRepository>()
             .GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.Id, SortDirection.Desc, 0, 10, CancellationToken.None);
         CollectionAssert.AreEqual(new[]
@@ -150,7 +150,7 @@ public sealed class RequestRepositoryTests
     {
         var clientIp = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
         var hour = new DateTimeOffset(2026, 11, 18, 10, 0, 0, TimeSpan.Zero);
-        await using (var scope = PostgresDatabase.CreateScope())
+        await using (var scope = Database.CreateScope())
         {
             await scope.ServiceProvider.GetRequiredService<IRequestRepository>().AddRangeAsync(
                 [
@@ -162,7 +162,7 @@ public sealed class RequestRepositoryTests
                 CancellationToken.None);
         }
 
-        await using var readScope = PostgresDatabase.CreateScope();
+        await using var readScope = Database.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IRequestRepository>();
         var byPath = await repository.GetBreakdownAsync(clientIp, null, null, null, null, null, null, null, null, RequestDimension.Path, 10, CancellationToken.None);
         var byHour = await repository.GetBreakdownAsync(clientIp, null, null, null, null, null, null, null, null, RequestDimension.Hour, 10, CancellationToken.None);

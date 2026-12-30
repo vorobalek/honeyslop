@@ -10,7 +10,7 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class MigrationTests
+public sealed class MigrationTests : DatabaseTests
 {
     [TestMethod]
     public async Task Migrate_CreatesTheDatabaseOwnedByTheServiceRole()
@@ -30,7 +30,7 @@ public sealed class MigrationTests
     [TestMethod]
     public async Task Migrate_SecondRun_HasNothingToApply()
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
 
         await database.MigrateAsync();

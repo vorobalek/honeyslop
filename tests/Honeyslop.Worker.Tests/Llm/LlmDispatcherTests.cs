@@ -64,7 +64,7 @@ public sealed class LlmDispatcherTests
         var generations = Enumerable.Range(0, 3)
             .Select(_ => sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None))
             .ToArray();
-        await sut.WaitForStartedAsync(3);
+        await sut.Started(3).WaitAsync(TimeSpan.FromSeconds(5));
         sut.Hold.SetResult();
         var completions = await Task.WhenAll(generations);
 
@@ -84,7 +84,7 @@ public sealed class LlmDispatcherTests
         sut.Idle[B] = 0;
 
         var generation = sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None);
-        await Task.Delay(100);
+        await sut.Probed(4).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.IsFalse(generation.IsCompleted);
         sut.Idle[B] = 1;
         var completion = await generation.WaitAsync(TimeSpan.FromSeconds(5));
@@ -121,7 +121,8 @@ public sealed class LlmDispatcherTests
 
     private sealed class Sut
     {
-        private int _started;
+        private readonly Counter _probed = new();
+        private readonly Counter _started = new();
 
         public Sut(params Uri[] endpoints)
         {
@@ -133,12 +134,17 @@ public sealed class LlmDispatcherTests
             var client = new Mock<ILlmClient>();
             client
                 .Setup(x => x.GetIdleSlotsAsync(It.IsAny<Uri>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((Uri endpoint, CancellationToken _) => Idle.GetValueOrDefault(endpoint));
+                .ReturnsAsync((Uri endpoint, CancellationToken _) =>
+                {
+                    var idle = Idle.GetValueOrDefault(endpoint);
+                    _probed.Add();
+                    return idle;
+                });
             client
                 .Setup(x => x.CompleteAsync(It.IsAny<Uri>(), Prompt, It.IsAny<TimeSpan>(), It.IsAny<IProgress<LlmProgress>?>(), It.IsAny<CancellationToken>()))
                 .Returns(async (Uri endpoint, LlmPrompt _, TimeSpan _, IProgress<LlmProgress>? _, CancellationToken _) =>
                 {
-                    Interlocked.Increment(ref _started);
+                    _started.Add();
                     if (Failing.Contains(endpoint))
                         throw new LlmUnavailableException("connection refused");
                     if (Hold is not null)
@@ -164,11 +170,44 @@ public sealed class LlmDispatcherTests
         public TaskCompletionSource? Hold { get; set; }
         public LlmDispatcher Dispatcher { get; }
 
-        public async Task WaitForStartedAsync(int count)
+        public Task Probed(int count)
         {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            while (Volatile.Read(ref _started) < count)
-                await Task.Delay(10, timeout.Token);
+            return _probed.Reached(count);
+        }
+
+        public Task Started(int count)
+        {
+            return _started.Reached(count);
+        }
+    }
+
+    private sealed class Counter
+    {
+        private readonly Lock _lock = new();
+        private readonly List<(int Count, TaskCompletionSource Reached)> _waiting = [];
+        private int _count;
+
+        public void Add()
+        {
+            lock (_lock)
+            {
+                _count++;
+                foreach (var (_, reached) in _waiting.Where(x => x.Count <= _count))
+                    reached.TrySetResult();
+            }
+        }
+
+        public Task Reached(int count)
+        {
+            lock (_lock)
+            {
+                var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                if (_count >= count)
+                    reached.SetResult();
+                else
+                    _waiting.Add((count, reached));
+                return reached.Task;
+            }
         }
     }
 }

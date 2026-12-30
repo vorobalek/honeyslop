@@ -26,9 +26,9 @@ internal sealed partial class HitFlushService(
         await FlushAsync(shutdown.Token);
     }
 
-    private async Task FlushAsync(CancellationToken cancellationToken)
+    internal async Task FlushAsync(CancellationToken cancellationToken)
     {
-        var batches = hitCounter.Drain();
+        var batches = new Queue<HitBatch>(hitCounter.Drain());
         if (batches.Count == 0)
             return;
 
@@ -36,19 +36,23 @@ internal sealed partial class HitFlushService(
         {
             await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
             var entryRepository = asyncScope.ServiceProvider.GetRequiredService<IEntryRepository>();
-            foreach (var batch in batches)
+            while (batches.TryPeek(out var batch))
+            {
                 await entryRepository.AddHitsAsync(
                     batch.EntryId,
                     batch.Count,
                     batch.LastHitAt,
                     cancellationToken);
+                batches.Dequeue();
+            }
         }
         catch (Exception exception)
         {
+            hitCounter.Return(batches);
             LogFlushFailed(logger, exception, batches.Count);
         }
     }
 
-    [LoggerMessage(LogLevel.Warning, "Failed to flush {count} hit batches")]
+    [LoggerMessage(LogLevel.Warning, "Failed to flush {count} hit batches, keeping them for the next time")]
     static partial void LogFlushFailed(ILogger<HitFlushService> logger, Exception exception, int count);
 }

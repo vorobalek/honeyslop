@@ -8,14 +8,14 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class ClientFavoriteRepositoryTests
+public sealed class ClientFavoriteRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task AddAsync_MarksOnceAndRemoveAsyncTakesTheMarkOff()
     {
         var ip = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
         var other = ip + "0";
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IClientFavoriteRepository>();
 
         await repository.AddAsync(ip, "operator", DateTimeOffset.UtcNow, CancellationToken.None);
@@ -38,7 +38,7 @@ public sealed class ClientFavoriteRepositoryTests
     {
         var ip = $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
         var now = DateTimeOffset.UtcNow;
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRequestRepository>();
         await repository.AddRangeAsync([Record(ip, now), Record(ip, now), Record(ip + "0", now)], CancellationToken.None);
 

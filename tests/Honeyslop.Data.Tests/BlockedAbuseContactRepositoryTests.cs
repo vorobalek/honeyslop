@@ -7,7 +7,7 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class BlockedAbuseContactRepositoryTests
+public sealed class BlockedAbuseContactRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task AddAsync_KeepsWhatIsBlockedAlreadyAndAddsTheRest()
@@ -24,7 +24,7 @@ public sealed class BlockedAbuseContactRepositoryTests
         {
             1, 1
         }, added);
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var stored = await Repository(scope).GetAnyOfAsync([$"abuse@{host}", $"@{host}", "abuse@other.example"], CancellationToken.None);
         CollectionAssert.AreEquivalent(new[]
         {
@@ -38,7 +38,7 @@ public sealed class BlockedAbuseContactRepositoryTests
     {
         var host = $"{Unique.String(8)}.example";
         await AddAsync([Contact($"abuse@{host}", null), Contact($"@mail.{host}", "answers with bounces"), Contact("@unrelated.example", null)]);
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = Repository(scope);
 
         var found = await repository.GetPageAsync(host, 0, 50, CancellationToken.None);
@@ -62,9 +62,9 @@ public sealed class BlockedAbuseContactRepositoryTests
         };
     }
 
-    private static async Task<int> AddAsync(BlockedAbuseContact[] contacts)
+    private async Task<int> AddAsync(BlockedAbuseContact[] contacts)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         return await Repository(scope).AddAsync(contacts, CancellationToken.None);
     }
 

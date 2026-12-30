@@ -96,8 +96,9 @@ public sealed class LiveSubscriptionsTests
         Assert.AreEqual(_groupOf["a"], message.Group);
         Assert.AreEqual(3, builds[0]);
         Assert.AreEqual(1, _subscriptions.Count);
-        await Task.Delay(200);
-        Assert.IsFalse(_sent.Reader.TryRead(out _));
+        // Every build has its own number, so one built in between would come first.
+        _subscriptions.Publish(new LiveChange(LiveTopic.Entries));
+        Assert.AreEqual(4, (await NextAsync()).Arguments[1]);
     }
 
     [TestMethod]
@@ -150,9 +151,8 @@ public sealed class LiveSubscriptionsTests
         release.SetResult();
 
         await NextAsync(2);
-        await Task.Delay(200);
-        Assert.AreEqual(2, builds);
-        Assert.IsFalse(_sent.Reader.TryRead(out _));
+        _subscriptions.Publish(new LiveChange(LiveTopic.Requests));
+        Assert.AreEqual(3, (await NextAsync()).Arguments[1]);
     }
 
     [TestMethod]
@@ -169,8 +169,8 @@ public sealed class LiveSubscriptionsTests
         _subscriptions.Publish(new LiveChange(LiveTopic.Reports));
 
         Assert.AreEqual(0, _subscriptions.Count);
-        await Task.Delay(200);
-        Assert.IsFalse(_sent.Reader.TryRead(out _));
+        await _subscriptions.WatchAsync(Watch("c", "reports again", Anonymous, LiveInterest.Nothing, (_, _) => Task.FromResult<object?>(3)), CancellationToken.None);
+        Assert.AreEqual("reports again", (await NextAsync()).Arguments[0]);
     }
 
     [TestMethod]

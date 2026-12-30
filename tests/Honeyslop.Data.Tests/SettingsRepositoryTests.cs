@@ -8,12 +8,12 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class SettingsRepositoryTests
+public sealed class SettingsRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task SaveAsync_ThenGetAsync_RoundTrips()
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<ISettingsRepository>();
         Assert.AreEqual(new Settings(), await repository.GetAsync(null, CancellationToken.None));
 
@@ -48,7 +48,7 @@ public sealed class SettingsRepositoryTests
             GenerationEnabled = true
         }, DateTimeOffset.UtcNow, CancellationToken.None);
 
-        await using var readScope = PostgresDatabase.CreateScope();
+        await using var readScope = Database.CreateScope();
         var loaded = await readScope.ServiceProvider.GetRequiredService<ISettingsRepository>().GetAsync(null, CancellationToken.None);
         Assert.AreEqual(saved with
         {
@@ -103,15 +103,15 @@ public sealed class SettingsRepositoryTests
         CollectionAssert.Contains(names, (await GetAsync(user)).User?.SenderName);
     }
 
-    private static async Task SaveAsync(UserSettings settings, DateTimeOffset now)
+    private async Task SaveAsync(UserSettings settings, DateTimeOffset now)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ISettingsRepository>().SaveAsync(settings, now, CancellationToken.None);
     }
 
-    private static async Task<Settings> GetAsync(string userId)
+    private async Task<Settings> GetAsync(string userId)
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<ISettingsRepository>().GetAsync(userId, CancellationToken.None);
     }
 }

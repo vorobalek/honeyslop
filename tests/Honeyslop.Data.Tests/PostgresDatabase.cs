@@ -1,8 +1,6 @@
 using Honeyslop.Data.Repositories;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -16,7 +14,6 @@ public static class PostgresDatabase
     private const string RolePassword = "honeyslop";
 
     private static PostgreSqlContainer? _container;
-    private static IHost? _host;
 
     public static string SuperuserConnectionString => _container!.GetConnectionString();
 
@@ -40,26 +37,30 @@ public static class PostgresDatabase
             await command.ExecuteNonQueryAsync();
         }
 
-        _host = new HostBuilder()
-            .ConfigureWebHost(builder => builder
-                .AddDatabase(RoleConnectionString)
-                .Configure(_ => { }))
-            .Build();
-        await using var scope = _host.Services.CreateAsyncScope();
+        await using var template = new TestDatabase(RoleConnectionString);
+        await using var scope = template.CreateScope();
         await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
     }
 
     [AssemblyCleanup]
     public static async Task CleanupAsync()
     {
-        _host?.Dispose();
         if (_container is not null)
             await _container.DisposeAsync();
     }
 
-    public static AsyncServiceScope CreateScope()
+    // A copy of the migrated database: what a test does to every record there touches no other test.
+    public static async Task<TestDatabase> CopyAsync()
     {
-        return _host!.Services.CreateAsyncScope();
+        var name = $"test_{Guid.NewGuid():N}";
+        await using var connection = new NpgsqlConnection(SuperuserConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand($"create database {name} with template {Database} owner {Role}", connection);
+        await command.ExecuteNonQueryAsync();
+        return new TestDatabase(new NpgsqlConnectionStringBuilder(RoleConnectionString)
+        {
+            Database = name
+        }.ConnectionString);
     }
 
     public static IEntryRepository Repository(this AsyncServiceScope scope)

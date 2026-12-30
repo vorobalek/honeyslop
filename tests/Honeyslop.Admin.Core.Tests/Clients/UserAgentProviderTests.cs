@@ -20,7 +20,9 @@ public sealed class UserAgentProviderTests
             Default = "default"
         }));
 
-        var userAgents = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => provider.GetAsync(CancellationToken.None)));
+        var asked = Enumerable.Range(0, 3).Select(_ => provider.GetAsync(CancellationToken.None)).ToArray();
+        settings.Release();
+        var userAgents = await Task.WhenAll(asked);
 
         Assert.AreEqual(1, settings.Reads);
         Assert.IsTrue(userAgents.All(x => x == "Honeyslop-test (+https://example.test)"));
@@ -29,7 +31,7 @@ public sealed class UserAgentProviderTests
     [TestMethod]
     public async Task GetAsync_NoSetting_UsesTheEnvironmentDefault()
     {
-        var provider = new UserAgentProvider(new SlowSettings(HoneyslopSettings.Default), Microsoft.Extensions.Options.Options.Create(new UserAgentOptions
+        var provider = new UserAgentProvider(Released(new SlowSettings(HoneyslopSettings.Default)), Microsoft.Extensions.Options.Options.Create(new UserAgentOptions
         {
             Default = "default"
         }));
@@ -37,18 +39,30 @@ public sealed class UserAgentProviderTests
         Assert.AreEqual("default", await provider.GetAsync(CancellationToken.None));
     }
 
+    private static SlowSettings Released(SlowSettings settings)
+    {
+        settings.Release();
+        return settings;
+    }
+
     private sealed class SlowSettings(HoneyslopSettings settings) : ISettingsRepository
     {
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _active;
 
         public int Reads { get; private set; }
+
+        public void Release()
+        {
+            _released.SetResult();
+        }
 
         public async Task<Settings> GetAsync(string? userId, CancellationToken cancellationToken)
         {
             if (Interlocked.Increment(ref _active) > 1)
                 throw new InvalidOperationException("A second operation was started on this context");
             Reads++;
-            await Task.Delay(20, cancellationToken);
+            await _released.Task;
             Interlocked.Decrement(ref _active);
             return new Settings
             {

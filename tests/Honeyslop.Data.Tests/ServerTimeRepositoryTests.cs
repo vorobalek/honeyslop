@@ -5,12 +5,12 @@ namespace Honeyslop.Data.Tests;
 
 [TestClass]
 [TestCategory("Integration")]
-public sealed class ServerTimeRepositoryTests
+public sealed class ServerTimeRepositoryTests : DatabaseTests
 {
     [TestMethod]
     public async Task GetNowAsync_ReadsTheDatabaseClock()
     {
-        await using var scope = PostgresDatabase.CreateScope();
+        await using var scope = Database.CreateScope();
 
         var now = await scope.ServiceProvider.GetRequiredService<IServerTimeRepository>().GetNowAsync(CancellationToken.None);
 
