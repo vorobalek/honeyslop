@@ -3,7 +3,6 @@ export type ComponentKindType = 'AdminStatic' | 'Admin' | 'Trap' | 'Worker' | 'G
 export interface ReplicaType {
     name: string;
     commit: string | null;
-    startedAt: string | null;
 }
 
 export interface ComponentType {

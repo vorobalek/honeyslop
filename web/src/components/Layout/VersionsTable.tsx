@@ -1,5 +1,4 @@
 import { useWatched } from '../../hooks/useWatched';
-import { display } from '../../lib/time';
 import { Watch } from '../../lib/watchStore';
 import { ComponentKindType, VersionsViewType } from '../../types/versionsViewType';
 import CommitLink from '../Common/CommitLink';
@@ -43,7 +42,7 @@ const VersionsTable: React.FC<VersionsTableProps> = ({ watch }) => {
                                 </td>
                             </tr>
                         )}
-                        {replicas.map(({ name, commit, startedAt }, index) => (
+                        {replicas.map(({ name, commit }, index) => (
                             <tr key={name}>
                                 {index === 0 && (
                                     <th
@@ -53,14 +52,7 @@ const VersionsTable: React.FC<VersionsTableProps> = ({ watch }) => {
                                         {LABELS[kind]}
                                     </th>
                                 )}
-                                <td className='mono'>
-                                    {name}
-                                    {startedAt && (
-                                        <span className='sub'>
-                                            {`${kind === 'Migrator' ? 'last run' : 'started'} ${display(startedAt)} UTC`}
-                                        </span>
-                                    )}
-                                </td>
+                                <td className='mono'>{name}</td>
                                 <td>
                                     {commit ? (
                                         <CommitLink

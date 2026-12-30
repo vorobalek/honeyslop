@@ -113,10 +113,6 @@ dialog.versions {
     overflow-wrap: normal;
 }
 
-.versions td .sub {
-    white-space: normal;
-}
-
 .versions tbody:not(:last-child) > tr:last-child > * {
     border-bottom: 1px solid var(--border);
 }
