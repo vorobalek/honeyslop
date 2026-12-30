@@ -11,23 +11,23 @@ COPY web/ ./
 ARG COMMIT
 RUN HONEYSLOP_COMMIT=$COMMIT npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS restore
+# Each image publishes only its own service; the tests run in CI before the images are built.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS source
 WORKDIR /src
 COPY . .
-RUN dotnet restore "Honeyslop.sln"
 
-FROM restore AS build
-RUN dotnet build "Honeyslop.sln" -c Release --no-restore
+FROM source AS publish-migrator
+RUN dotnet publish "src/Honeyslop.Migrator/Honeyslop.Migrator.csproj" -c Release -o /app/migrator /p:UseAppHost=false
 
-FROM build AS tested
-RUN dotnet test "Honeyslop.sln" -c Release --no-build --filter "TestCategory!=Integration"
+FROM source AS publish-trap
+RUN dotnet publish "src/Honeyslop.Trap/Honeyslop.Trap.csproj" -c Release -o /app/trap /p:UseAppHost=false
 
-FROM tested AS publish
+FROM source AS publish-admin
 COPY --from=web /repo/src/Honeyslop.Admin/wwwroot src/Honeyslop.Admin/wwwroot
-RUN dotnet publish "src/Honeyslop.Migrator/Honeyslop.Migrator.csproj" -c Release -o /app/migrator /p:UseAppHost=false --no-build
-RUN dotnet publish "src/Honeyslop.Trap/Honeyslop.Trap.csproj" -c Release -o /app/trap /p:UseAppHost=false --no-build
-RUN dotnet publish "src/Honeyslop.Admin/Honeyslop.Admin.csproj" -c Release -o /app/admin /p:UseAppHost=false --no-build
-RUN dotnet publish "src/Honeyslop.Worker/Honeyslop.Worker.csproj" -c Release -o /app/worker /p:UseAppHost=false --no-build
+RUN dotnet publish "src/Honeyslop.Admin/Honeyslop.Admin.csproj" -c Release -o /app/admin /p:UseAppHost=false /p:CompressionEnabled=false
+
+FROM source AS publish-worker
+RUN dotnet publish "src/Honeyslop.Worker/Honeyslop.Worker.csproj" -c Release -o /app/worker /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS geoip
 ARG USER_AGENT="Honeyslop (+https://github.com/vorobalek/honeyslop)"
@@ -51,25 +51,25 @@ CMD ["sh", "-c", "cp -n /noise/noise* /out/"]
 ### migrator
 FROM base AS migrator
 WORKDIR /app
-COPY --from=publish /app/migrator .
+COPY --from=publish-migrator /app/migrator .
 ENTRYPOINT ["dotnet", "Honeyslop.Migrator.dll"]
 
 ### trap
 FROM base AS trap
 WORKDIR /app
-COPY --from=publish /app/trap .
+COPY --from=publish-trap /app/trap .
 COPY --from=noise /noise /app/noise
 ENTRYPOINT ["dotnet", "Honeyslop.Trap.dll"]
 
 ### admin
 FROM base AS admin
 WORKDIR /app
-COPY --from=publish /app/admin .
+COPY --from=publish-admin /app/admin .
 COPY --from=geoip /geoip/country.mmdb /geoip/NOTICE /app/geoip/
 ENTRYPOINT ["dotnet", "Honeyslop.Admin.dll"]
 
 ### worker
 FROM base AS worker
 WORKDIR /app
-COPY --from=publish /app/worker .
+COPY --from=publish-worker /app/worker .
 ENTRYPOINT ["dotnet", "Honeyslop.Worker.dll"]
