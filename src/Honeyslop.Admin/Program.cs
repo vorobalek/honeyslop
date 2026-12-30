@@ -16,6 +16,7 @@ using Honeyslop.Admin.Views.Internals;
 using Honeyslop.Common;
 using Honeyslop.Data;
 using Honeyslop.Data.Entities;
+using Honeyslop.Data.Enums;
 using Honeyslop.Data.Requests;
 using Honeyslop.Llm;
 using Microsoft.AspNetCore.SignalR;
@@ -26,6 +27,11 @@ await Host
         .AddGlobalCancellationToken()
         .AddJsonConsoleLogging()
         .AddDatabase(AppConfiguration.DbConnectionString)
+        .AddPresence(AppConfiguration.InstanceName, serviceProvider => new Dictionary<ComponentKind, string?>
+        {
+            [ComponentKind.AdminStatic] = StaticFilesCommit.Read(serviceProvider.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider),
+            [ComponentKind.Admin] = BuildInfo.Commit
+        })
         .AddAccess()
         .AddMcp()
         .ConfigureKestrel(options => options.AddServerHeader = false)

@@ -82,7 +82,7 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build image
-        run: docker build -t "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest" . --pull --target "${{ matrix.service }}"
+        run: docker build -t "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest" . --pull --build-arg "COMMIT=${{ github.sha }}" --target "${{ matrix.service }}"
 
       - name: Push image
         run: docker push "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest"

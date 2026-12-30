@@ -1,3 +1,5 @@
+using Honeyslop.Data.Enums;
+using Honeyslop.Data.Presence;
 using Honeyslop.Data.Providers;
 using Honeyslop.Data.Providers.Internals;
 using Honeyslop.Data.Repositories;
@@ -30,12 +32,28 @@ public static class WebHostBuilderExtensions
                     .AddScoped<IClientNoiseRepository, ClientNoiseRepository>()
                     .AddScoped<IClientProbeRepository, ClientProbeRepository>()
                     .AddScoped<IDelayLearningJobRepository, DelayLearningJobRepository>()
+                    .AddScoped<IComponentInstanceRepository, ComponentInstanceRepository>()
                     .AddScoped<IServerTimeRepository, ServerTimeRepository>()
                     .AddScoped<IDataProtectionKeyRepository, DataProtectionKeyRepository>()
                     .AddDbContext<ApplicationDbContext>(optionsBuilder => optionsBuilder
                         .UseNpgsql(
                             connectionString ?? context.Configuration.GetConnectionString("Default"),
                             options => options.MigrationsAssembly("Honeyslop.Migrator")));
+            });
+        }
+
+        public IWebHostBuilder AddPresence(string instanceName, Func<IServiceProvider, IReadOnlyDictionary<ComponentKind, string?>> commits)
+        {
+            return builder.ConfigureServices(services =>
+            {
+                services
+                    .AddHostedService<PresenceService>()
+                    .AddOptions<PresenceOptions>()
+                    .Configure<IServiceProvider>((options, serviceProvider) =>
+                    {
+                        options.InstanceName = instanceName;
+                        options.Commits = commits(serviceProvider);
+                    });
             });
         }
 

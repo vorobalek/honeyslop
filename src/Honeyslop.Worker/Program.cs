@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Honeyslop.Common;
 using Honeyslop.Data;
+using Honeyslop.Data.Enums;
 using Honeyslop.Llm;
 using Honeyslop.Reports;
 using Honeyslop.Worker;
@@ -29,6 +30,10 @@ await Host
         .AddJsonConsoleLogging()
         .AddDatabase(AppConfiguration.DbConnectionString)
         .AddSettingsCache()
+        .AddPresence(AppConfiguration.InstanceName, _ => new Dictionary<ComponentKind, string?>
+        {
+            [ComponentKind.Worker] = BuildInfo.Commit
+        })
         .ConfigureKestrel(options => options.AddServerHeader = false)
         .ConfigureServices(services =>
         {

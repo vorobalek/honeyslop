@@ -15,6 +15,7 @@ import { RequestDetailsType } from './requestDetailsType';
 import { RequestsQueryType } from './requestsQueryType';
 import { RequestsViewType } from './requestsViewType';
 import { SettingsViewType } from './settingsViewType';
+import { VersionsViewType } from './versionsViewType';
 
 interface WatchViewsType {
     entries: { request: { query: EntriesQueryType }; view: EntriesViewType };
@@ -27,6 +28,7 @@ interface WatchViewsType {
     reports: { request: { query: ReportsQueryType }; view: ReportsViewType };
     report: { request: { id: number }; view: ReportDetailsType };
     generators: { request: Record<never, never>; view: GeneratorsViewType };
+    versions: { request: Record<never, never>; view: VersionsViewType };
     settings: { request: Record<never, never>; view: SettingsViewType };
     blockedContacts: { request: { query: BlockedContactsQueryType }; view: BlockedContactsViewType };
 }

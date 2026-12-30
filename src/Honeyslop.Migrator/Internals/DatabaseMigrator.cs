@@ -1,11 +1,15 @@
 using Honeyslop.Common;
 using Honeyslop.Data;
+using Honeyslop.Data.Enums;
+using Honeyslop.Data.Repositories;
+using Honeyslop.Migrator.Configuration;
 using Microsoft.EntityFrameworkCore;
 
 namespace Honeyslop.Migrator.Internals;
 
 internal sealed partial class DatabaseMigrator(
     ApplicationDbContext dbContext,
+    IComponentInstanceRepository instanceRepository,
     IGlobalCancellationTokenSource globalCancellationTokenSource,
     ILogger<DatabaseMigrator> logger) : IMigrator
 {
@@ -19,6 +23,8 @@ internal sealed partial class DatabaseMigrator(
         LogApplying(logger, pending.Length, string.Join(", ", pending));
         await dbContext.Database.MigrateAsync(cancellationToken);
         LogUpToDate(logger);
+        await instanceRepository.ReportAsync(ComponentKind.Migrator, AppConfiguration.InstanceName, BuildInfo.Commit, DateTimeOffset.UtcNow, cancellationToken);
+        await instanceRepository.DeleteOthersAsync(ComponentKind.Migrator, AppConfiguration.InstanceName, cancellationToken);
     }
 
     [LoggerMessage(LogLevel.Information, "Applying {count} pending migrations: {migrations}")]

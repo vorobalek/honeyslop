@@ -53,6 +53,10 @@ public static class ServiceCollectionExtensions
                     WatchAudience.Shared,
                     _ => new LiveInterest([LiveTopic.Entries], Periodic: true),
                     async (views, _, cancellationToken) => await views.GetGeneratorsAsync(cancellationToken))
+                .AddWatch<VersionsWatch, object>(
+                    WatchAudience.Shared,
+                    _ => new LiveInterest([], Periodic: true),
+                    async (views, _, cancellationToken) => await views.GetVersionsAsync(cancellationToken))
                 .AddWatch<SettingsWatch, object>(
                     WatchAudience.Personal,
                     _ => LiveInterest.Nothing,

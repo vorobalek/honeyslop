@@ -17,7 +17,7 @@ namespace Honeyslop.Migrator.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -356,6 +356,36 @@ namespace Honeyslop.Migrator.Migrations
                         .HasName("pk_client_whois");
 
                     b.ToTable("client_whois", "public");
+                });
+
+            modelBuilder.Entity("Honeyslop.Data.Entities.ComponentInstance", b =>
+                {
+                    b.Property<int>("Component")
+                        .HasColumnType("integer")
+                        .HasColumnName("component");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Commit")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("commit");
+
+                    b.Property<DateTimeOffset>("SeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("seen_at");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("Component", "Name")
+                        .HasName("pk_component_instance");
+
+                    b.ToTable("component_instance", "public");
                 });
 
             modelBuilder.Entity("Honeyslop.Data.Entities.DataProtectionKey", b =>

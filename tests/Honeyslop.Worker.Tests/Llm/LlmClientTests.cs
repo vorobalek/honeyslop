@@ -138,6 +138,19 @@ public sealed class LlmClientTests
             sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), null, CancellationToken.None));
     }
 
+    [TestMethod]
+    [DataRow("[\"commit:51FAEBB\"]", "51faebb")]
+    [DataRow("[\"commit:\"]", null)]
+    [DataRow("[\"commit:../../x\"]", null)]
+    [DataRow("[\"\"]", null)]
+    [DataRow("null", null)]
+    public async Task GetCommitAsync_ReadsTheTagOfTheImage(string tags, string? expected)
+    {
+        var sut = Create($$"""{"data":[{"id":"honeyslop","tags":{{tags}}}]}""");
+
+        Assert.AreEqual(expected, await sut.GetCommitAsync(Endpoint, CancellationToken.None));
+    }
+
     private static LlmClient Create(string stream, HttpStatusCode statusCode = HttpStatusCode.OK, List<string>? requests = null)
     {
         var httpClientFactory = new Mock<IHttpClientFactory>();
@@ -148,7 +161,8 @@ public sealed class LlmClientTests
         {
             Model = "honeyslop",
             Temperature = 0.7,
-            MaxTokens = 1024
+            MaxTokens = 1024,
+            ProbeTimeout = TimeSpan.FromSeconds(2)
         }));
     }
 
@@ -158,7 +172,8 @@ public sealed class LlmClientTests
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            requests.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+            if (request.Content is not null)
+                requests.Add(await request.Content.ReadAsStringAsync(cancellationToken));
             return new HttpResponseMessage(statusCode)
             {
                 Content = new StringContent(stream, Encoding.UTF8, "text/event-stream")

@@ -16,6 +16,7 @@ internal sealed class LlmClient(
     IOptions<LlmOptions> options) : ILlmClient
 {
     public const string HttpClientName = "llm";
+    private const string CommitTagPrefix = "commit:";
 
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
@@ -90,6 +91,27 @@ internal sealed class LlmClient(
                 Rate("llamacpp:tokens_predicted_total", "llamacpp:tokens_predicted_seconds_total"),
                 (int)metrics.GetValueOrDefault("llamacpp:requests_processing"),
                 (int)metrics.GetValueOrDefault("llamacpp:requests_deferred"));
+        }
+        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    public async Task<string?> GetCommitAsync(Uri endpoint, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(options.Value.ProbeTimeout);
+        try
+        {
+            var models = await httpClientFactory
+                .CreateClient(HttpClientName)
+                .GetFromJsonAsync<ModelList>(new Uri(endpoint, "v1/models"), SerializerOptions, timeout.Token);
+            var tag = models?.Data?
+                .FirstOrDefault()?
+                .Tags?
+                .FirstOrDefault(x => x.StartsWith(CommitTagPrefix, StringComparison.Ordinal));
+            return BuildInfo.Normalize(tag?[CommitTagPrefix.Length..]);
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
@@ -247,7 +269,8 @@ internal sealed class LlmClient(
     private sealed record ModelList(IReadOnlyList<ModelInfo>? Data);
 
     private sealed record ModelInfo(string? Id,
-        ModelMeta? Meta);
+        ModelMeta? Meta,
+        IReadOnlyList<string>? Tags);
 
     private sealed record ModelMeta(long? NParams,
         long? Size);

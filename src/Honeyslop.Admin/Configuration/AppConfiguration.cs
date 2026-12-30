@@ -11,6 +11,9 @@ public static class AppConfiguration
     public static readonly string DbConnectionString = "DB_CONNECTION_STRING"
         .RequiredEnvironmentValue;
 
+    public static readonly string InstanceName = "POD_NAME"
+        .GetEnvironmentValueWithFallback(Environment.MachineName);
+
     public static readonly int MaintenanceIntervalSeconds = "MAINTENANCE_INTERVAL_SECONDS"
         .GetEnvironmentValueWithFallback(60);
 

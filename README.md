@@ -69,12 +69,17 @@ range, noise defence and the abuse addresses that never get reports are edited i
 ### Development
 
 ```bash
-docker compose up -d --build
+HONEYSLOP_COMMIT=$(git rev-parse HEAD) docker compose up -d --build
 ```
 
 The admin is on `:8090` (sign in with any user name), the trap on `:8080`, Mailpit on `:8025`; `--profile llm` adds the
 model server on `:18080`. `npm run dev` in `web` serves the app with hot reload against the admin at
 `HONEYSLOP_ADMIN_URL`.
+
+The header links to the commit the admin was built from, and the `?` next to it lists the replicas of every component with
+theirs. Images take it as the `COMMIT` build argument. The trap, the worker and the admin report it to the database every
+15 seconds under `POD_NAME` (the host name by default), the migrator when it finishes, and the `llm/` image as a model
+tag.
 
 ### Tests
 
