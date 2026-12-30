@@ -1,7 +1,6 @@
 using System.Linq.Expressions;
 using Honeyslop.Common;
 using Honeyslop.Data.Entities;
-using Honeyslop.Data.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -16,39 +15,19 @@ internal sealed class DelayLearningJobRepository(ApplicationDbContext dbContext)
         if (clientIps.Count == 0)
             return;
 
-        var waiting = await dbContext
-            .DelayLearningJobs
-            .Where(x => !x.InWork && clientIps.Contains(x.ClientIp))
-            .Select(x => x.ClientIp)
-            .ToArrayAsync(cancellationToken);
-        DelayLearningJob[] missing =
-        [
-            .. clientIps
-                .Except(waiting, StringComparer.Ordinal)
-                .Select(x => new DelayLearningJob
-                {
-                    ClientIp = x,
-                    CreatedAt = now
-                })
-        ];
-        if (missing.Length == 0)
-            return;
-
-        try
-        {
-            await dbContext.DelayLearningJobs.AddRangeAsync(missing, cancellationToken);
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (exception.IsUniqueViolation)
-        {
-            dbContext.ChangeTracker.Clear();
-            foreach (var job in missing)
-                await TryAddAsync(job, cancellationToken);
-        }
-        finally
-        {
-            dbContext.ChangeTracker.Clear();
-        }
+        // Several traps queue one client at the same moment. The same order everywhere keeps them from waiting for each other in a circle.
+        string[] ordered = [.. clientIps.Order(StringComparer.Ordinal)];
+        await dbContext
+            .Database
+            .ExecuteSqlAsync(
+                $"""
+                 insert into public.delay_learning_job (client_ip, in_work, created_at)
+                 select client_ip, false, {now}
+                 from unnest({ordered}) with ordinality as client (client_ip, position)
+                 order by position
+                 on conflict (client_ip, in_work) do nothing
+                 """,
+                cancellationToken);
     }
 
     public async Task<DelayLearningJob?> TryClaimNextAsync(string claimedBy, DateTimeOffset now, DateTimeOffset staleBefore, CancellationToken cancellationToken)
@@ -110,21 +89,5 @@ internal sealed class DelayLearningJobRepository(ApplicationDbContext dbContext)
     public Task<int> ClearAsync(CancellationToken cancellationToken)
     {
         return dbContext.DelayLearningJobs.ExecuteDeleteAsync(cancellationToken);
-    }
-
-    private async Task TryAddAsync(DelayLearningJob job, CancellationToken cancellationToken)
-    {
-        await dbContext.DelayLearningJobs.AddAsync(job, cancellationToken);
-        try
-        {
-            await dbContext.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (exception.IsUniqueViolation)
-        {
-        }
-        finally
-        {
-            dbContext.Entry(job).State = EntityState.Detached;
-        }
     }
 }

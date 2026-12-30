@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Honeyslop.Data.Entities;
 using ModelContextProtocol;
 
 namespace Honeyslop.Admin.Mcp.Records;
@@ -61,11 +62,21 @@ internal static class RecordJson
         return node is JsonValue value && value.TryGetValue<string>(out var text) ? text : node?.ToJsonString(Options);
     }
 
-    public static void EnsureDone(IReadOnlyDictionary<string, string> errors, string? done = null)
+    public static void EnsureDone(IReadOnlyDictionary<string, string> errors)
     {
         if (errors.Count == 0)
             return;
-        var problems = string.Join(' ', errors.Select(x => $"{x.Key}: {x.Value}"));
-        throw new McpException(done is null ? problems : $"{done} The rest was not: {problems}");
+        throw new McpException(string.Join(' ', errors.Select(x => $"{NameOf(x.Key)}: {x.Value}")) + " Nothing was changed.");
+    }
+
+    // The services name what is wrong by their own fields, the caller knows the ones of the call.
+    private static string NameOf(string field)
+    {
+        return field switch
+        {
+            nameof(Entry.ResponseDelayMilliseconds) => "delayMs",
+            nameof(Entry.Noise) => "noise",
+            _ => field
+        };
     }
 }

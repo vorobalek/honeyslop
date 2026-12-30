@@ -88,7 +88,7 @@ public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyR
                     .. breakdown.Groups.Select(x => new Dictionary<string, object?>
                     {
                         [column] = x.Key,
-                        ["countryCode"] = x.Country?.Code,
+                        ["country"] = x.Country?.Name ?? (by == BreakdownDimension.Country ? x.Key : null),
                         ["requests"] = x.Requests,
                         ["clients"] = x.Clients,
                         ["firstSeen"] = RecordTable.Time(x.FirstSeenAt),

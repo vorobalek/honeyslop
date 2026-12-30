@@ -5,6 +5,7 @@ using Honeyslop.Admin.Core.Exceptions;
 using Honeyslop.Admin.Core.Options;
 using Honeyslop.Admin.Core.Services.Internals;
 using Honeyslop.Admin.Core.Text;
+using Honeyslop.Common;
 using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
@@ -171,91 +172,72 @@ public sealed class ClientsServiceTests
     }
 
     [TestMethod]
-    public async Task SetResponseDelayAsync_SavesTheDelayOfTheNormalizedAddress()
+    public async Task SetAsync_SavesEverythingGivenAtOnceForTheOneAddressOfTheClient()
     {
-        var setup = new Setup();
+        var setup = new Setup
+        {
+            NoiseEnabled = true
+        };
+        var serving = new ServingChange(new Optional<int?>(true, 1500), new Optional<NoiseTier?>(true, NoiseTier.Tier3));
 
-        var v6 = await setup.Service().SetResponseDelayAsync("2001:DB8::0:7", 1500, CancellationToken.None);
-        var mapped = await setup.Service().SetResponseDelayAsync("::ffff:198.51.100.4", null, CancellationToken.None);
+        var v6 = await setup.Service().SetAsync("2001:DB8::0:7", serving, null, CancellationToken.None);
+        var mapped = await setup.Service().SetAsync("::ffff:198.51.100.4", ServingChange.Delay(null), true, CancellationToken.None);
 
         Assert.IsTrue(v6.Changed && mapped.Changed);
-        setup.Delays.Verify(x => x.SetAsync("2001:db8::7", 1500, "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
-        setup.Delays.Verify(x => x.SetAsync("198.51.100.4", null, "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
+        setup.ClientSettings.Verify(x => x.SetAsync("2001:db8::7", serving.DelayMilliseconds, serving.Noise, null, "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
+        setup.ClientSettings.Verify(x => x.SetAsync("198.51.100.4", new Optional<int?>(true, null), default, true, "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
+        setup.ClientSettings.VerifyNoOtherCalls();
     }
 
     [TestMethod]
-    [DataRow("not-an-ip", 100, "Ip")]
-    [DataRow(Ip, -1, "ResponseDelayMilliseconds")]
-    [DataRow(Ip, 600_001, "ResponseDelayMilliseconds")]
-    public async Task SetResponseDelayAsync_WrongAddressOrDelay_IsRefused(string ip, int milliseconds, string field)
-    {
-        var setup = new Setup();
-
-        var change = await setup.Service().SetResponseDelayAsync(ip, milliseconds, CancellationToken.None);
-
-        CollectionAssert.AreEqual(new[]
-        {
-            field
-        }, change.Errors.Keys.ToArray());
-        setup.Delays.Verify(x => x.SetAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [TestMethod]
-    public async Task SetNoiseAsync_SavesTheTierOfTheNormalizedAddress()
+    [DataRow("not-an-ip", 100, 1, "Ip")]
+    [DataRow(Ip, -1, 1, "ResponseDelayMilliseconds")]
+    [DataRow(Ip, 600_001, 1, "ResponseDelayMilliseconds")]
+    [DataRow(Ip, 100, 4, "Noise")]
+    [DataRow(Ip, 100, 0, "Noise")]
+    [DataRow("not-an-ip", -1, 4, "Ip,ResponseDelayMilliseconds,Noise")]
+    public async Task SetAsync_AnythingWrong_ChangesNothing(string ip, int milliseconds, int tier, string fields)
     {
         var setup = new Setup
         {
             NoiseEnabled = true
         };
 
-        var v6 = await setup.Service().SetNoiseAsync("2001:DB8::0:7", NoiseTier.Tier3, CancellationToken.None);
-        var mapped = await setup.Service().SetNoiseAsync("::ffff:198.51.100.4", null, CancellationToken.None);
+        var change = await setup.Service().SetAsync(
+            ip,
+            new ServingChange(new Optional<int?>(true, milliseconds), new Optional<NoiseTier?>(true, (NoiseTier)tier)),
+            true,
+            CancellationToken.None);
 
-        Assert.IsTrue(v6.Changed && mapped.Changed);
-        Assert.AreEqual(NoiseTier.Tier3, v6.Noise);
-        setup.Noise.Verify(x => x.SetAsync("2001:db8::7", NoiseTier.Tier3, "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
-        setup.Noise.Verify(x => x.SetAsync("198.51.100.4", null, "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.AreEqual(fields, string.Join(',', change.Errors.Keys));
+        setup.ClientSettings.VerifyNoOtherCalls();
     }
 
     [TestMethod]
-    public async Task SetNoiseAsync_NoiseDefenceOff_RefusesATierButStillClearsOne()
+    public async Task SetAsync_NoiseDefenceOff_RefusesATierButStillClearsOne()
     {
         var setup = new Setup();
 
-        var set = await setup.Service().SetNoiseAsync(Ip, NoiseTier.Tier1, CancellationToken.None);
-        var cleared = await setup.Service().SetNoiseAsync(Ip, null, CancellationToken.None);
+        var set = await setup.Service().SetAsync(Ip, ServingChange.WithNoise(NoiseTier.Tier1), null, CancellationToken.None);
+        var cleared = await setup.Service().SetAsync(Ip, ServingChange.WithNoise(null), null, CancellationToken.None);
 
         Assert.AreEqual("Noise defence is off in the settings.", set.Errors["Noise"]);
         Assert.IsTrue(cleared.Changed);
-        setup.Noise.Verify(x => x.SetAsync(Ip, NoiseTier.Tier1, It.IsAny<string?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
-        setup.Noise.Verify(x => x.SetAsync(Ip, null, "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
+        setup.ClientSettings.Verify(x => x.SetAsync(Ip, default, new Optional<NoiseTier?>(true, null), null, "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
+        setup.ClientSettings.VerifyNoOtherCalls();
     }
 
     [TestMethod]
-    [DataRow("not-an-ip", 1, "Ip")]
-    [DataRow(Ip, 4, "Noise")]
-    [DataRow(Ip, 0, "Noise")]
-    public async Task SetNoiseAsync_WrongAddressOrTier_IsRefused(string ip, int tier, string field)
-    {
-        var setup = new Setup
-        {
-            NoiseEnabled = true
-        };
-
-        var change = await setup.Service().SetNoiseAsync(ip, (NoiseTier)tier, CancellationToken.None);
-
-        CollectionAssert.AreEqual(new[]
-        {
-            field
-        }, change.Errors.Keys.ToArray());
-        setup.Noise.Verify(x => x.SetAsync(It.IsAny<string>(), It.IsAny<NoiseTier?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    [TestMethod]
-    public async Task SetNoiseAsync_Anonymous_IsDenied()
+    public async Task SetAsync_Anonymous_IsDenied()
     {
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            new Setup().Service(ViewerDto.Anonymous).SetNoiseAsync(Ip, NoiseTier.Tier1, CancellationToken.None));
+            new Setup().Service(ViewerDto.Anonymous).SetAsync(Ip, ServingChange.Delay(100), true, CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task GetAsync_AnySpellingOfTheAddress_FindsTheClient()
+    {
+        Assert.AreEqual(Ip, (await new Setup().Service().GetAsync("::ffff:" + Ip, CancellationToken.None))!.Ip);
     }
 
     [TestMethod]
@@ -283,50 +265,25 @@ public sealed class ClientsServiceTests
     }
 
     [TestMethod]
-    public async Task SetFavoriteAsync_MarksTheNormalizedAddress()
+    public async Task GetPageAsync_FavoritesOnly_ListsOnlyTheFavorites()
     {
-        var setup = new Setup();
-
-        var added = await setup.Service().SetFavoriteAsync("::ffff:198.51.100.4", true, CancellationToken.None);
-        var removed = await setup.Service().SetFavoriteAsync("2001:DB8::0:7", false, CancellationToken.None);
-        var refused = await setup.Service().SetFavoriteAsync("not-an-ip", true, CancellationToken.None);
-
-        Assert.AreEqual((true, true), (added.Changed, added.Favorite));
-        Assert.AreEqual((true, false), (removed.Changed, removed.Favorite));
-        Assert.IsFalse(refused.Changed);
-        setup.Favorites.Verify(x => x.AddAsync("198.51.100.4", "operator", Now, It.IsAny<CancellationToken>()), Times.Once);
-        setup.Favorites.Verify(x => x.RemoveAsync("2001:db8::7", It.IsAny<CancellationToken>()), Times.Once);
-        setup.Favorites.VerifyNoOtherCalls();
-    }
-
-    [TestMethod]
-    public async Task SetFavoriteAsync_Anonymous_IsDenied()
-    {
-        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            new Setup().Service(ViewerDto.Anonymous).SetFavoriteAsync(Ip, true, CancellationToken.None));
-    }
-
-    [TestMethod]
-    public async Task GetPageAsync_FavoritesOnly_ListsTheFavoritesInEverySpelling()
-    {
-        const string mapped = "::ffff:192.0.2.1";
         var setup = new Setup();
         setup.Favorites.Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Ip]);
         setup.Favorites.Setup(x => x.GetAnyOfAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync([Ip]);
         setup.Requests
-            .Setup(x => x.CountClientsAsync(It.IsAny<DateTimeOffset>(), It.Is<IReadOnlyCollection<string>?>(y => y != null && y.Contains(Ip) && y.Contains(mapped)), It.IsAny<CancellationToken>()))
+            .Setup(x => x.CountClientsAsync(It.IsAny<DateTimeOffset>(), It.Is<IReadOnlyCollection<string>?>(y => y != null && y.Contains(Ip)), It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
         setup.Requests
-            .Setup(x => x.GetClientsAsync(It.IsAny<DateTimeOffset>(), It.Is<IReadOnlyCollection<string>?>(y => y != null && y.Contains(Ip) && y.Contains(mapped)), It.IsAny<ClientOrder>(), It.IsAny<SortDirection>(), 0,
+            .Setup(x => x.GetClientsAsync(It.IsAny<DateTimeOffset>(), It.Is<IReadOnlyCollection<string>?>(y => y != null && y.Contains(Ip)), It.IsAny<ClientOrder>(), It.IsAny<SortDirection>(), 0,
                 It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([setup.Summary! with { ClientIp = mapped }]);
+            .ReturnsAsync([setup.Summary!]);
 
         var page = await setup.Service().GetPageAsync(new ClientsQuery(FavoritesOnly: true), CancellationToken.None);
 
         Assert.AreEqual(1, page.Clients.Total);
         CollectionAssert.AreEqual(new[]
         {
-            mapped
+            Ip
         }, page.Favorites);
     }
 
@@ -355,7 +312,7 @@ public sealed class ClientsServiceTests
     {
         var setup = new Setup();
         setup.Probes.Setup(x => x.ClearAsync(It.IsAny<CancellationToken>())).ReturnsAsync(412);
-        setup.Requests.Setup(x => x.GetClientIpsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(["192.0.2.7", "::ffff:192.0.2.7", "2001:db8::1", ""]);
+        setup.Requests.Setup(x => x.GetClientIpsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(["192.0.2.7", "2001:db8::1", ""]);
         string[]? queued = null;
         setup.Jobs
             .Setup(x => x.EnqueueAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
@@ -378,13 +335,6 @@ public sealed class ClientsServiceTests
 
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() => setup.Service(ViewerDto.Anonymous).RelearnDelaysAsync(CancellationToken.None));
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() => setup.Service(ViewerDto.Anonymous).ResetResponseDelaysAsync(CancellationToken.None));
-    }
-
-    [TestMethod]
-    public async Task SetResponseDelayAsync_Anonymous_IsDenied()
-    {
-        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            new Setup().Service(ViewerDto.Anonymous).SetResponseDelayAsync(Ip, 100, CancellationToken.None));
     }
 
     [TestMethod]
@@ -478,6 +428,7 @@ public sealed class ClientsServiceTests
         public Mock<IClientNoiseRepository> Noise { get; } = new();
         public Mock<IClientFavoriteRepository> Favorites { get; } = new();
         public bool NoiseEnabled { get; init; }
+        public Mock<IClientSettingsRepository> ClientSettings { get; } = new();
         public Mock<IClientProbeRepository> Probes { get; } = new();
         public Mock<IDelayLearningJobRepository> Jobs { get; } = new();
         public Mock<IRequestRepository> Requests { get; } = new();
@@ -545,6 +496,7 @@ public sealed class ClientsServiceTests
                 Delays.Object,
                 Noise.Object,
                 Favorites.Object,
+                ClientSettings.Object,
                 Probes.Object,
                 Jobs.Object,
                 Mock.Of<IRequestArchiveBuilder>(),

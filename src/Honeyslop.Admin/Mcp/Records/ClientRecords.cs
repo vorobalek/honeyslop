@@ -3,12 +3,13 @@ using System.Text.Json;
 using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Enums;
 using Honeyslop.Admin.Core.Services;
+using Honeyslop.Common;
 using Honeyslop.Data.Enums;
 using ModelContextProtocol;
 
 namespace Honeyslop.Admin.Mcp.Records;
 
-public sealed class ClientRecords(IClientsService clientsService, ISettingsService settingsService) : IRecords
+public sealed class ClientRecords(IClientsService clientsService) : IRecords
 {
     internal const string Readable = "clients: addresses, id is the IP. filter days (7, 0 for all), favorite";
 
@@ -44,7 +45,7 @@ public sealed class ClientRecords(IClientsService clientsService, ISettingsServi
         return RecordTable.From(page.Clients, x => new Dictionary<string, object?>
         {
             ["client"] = x.ClientIp,
-            ["country"] = page.Countries.GetValueOrDefault(x.ClientIp)?.Code,
+            ["country"] = page.Countries.GetValueOrDefault(x.ClientIp)?.Name,
             ["requests"] = x.Requests,
             ["hosts"] = x.Hosts,
             ["paths"] = x.Targets,
@@ -69,7 +70,6 @@ public sealed class ClientRecords(IClientsService clientsService, ISettingsServi
             return await SetAllAsync(change, values, cancellationToken);
         if (change.Ids.Length == 0 || change.Values.Count == 0 || values.LearnedDelayMs.Given)
             throw new MalformedCallException("Give the IPs to change as filter ids, and delayMs, noise or favorite.");
-        await Serving.EnsureAllowedAsync(settingsService, values.DelayMs, values.Noise, cancellationToken);
         var changed = new List<object>();
         var failed = new Dictionary<string, string>();
         foreach (var ip in change.Ids.Distinct())
@@ -98,12 +98,7 @@ public sealed class ClientRecords(IClientsService clientsService, ISettingsServi
     {
         // A client that never came is refused before anything is written for it.
         await GetOneAsync(ip, cancellationToken);
-        if (values.Noise.Given)
-            RecordJson.EnsureDone((await clientsService.SetNoiseAsync(ip, values.Noise.Value, cancellationToken)).Errors);
-        if (values.DelayMs.Given)
-            RecordJson.EnsureDone((await clientsService.SetResponseDelayAsync(ip, values.DelayMs.Value, cancellationToken)).Errors, values.Noise.Given ? "The noise was set." : null);
-        if (values.Favorite is { } favorite)
-            RecordJson.EnsureDone((await clientsService.SetFavoriteAsync(ip, favorite, cancellationToken)).Errors, values.Noise.Given || values.DelayMs.Given ? "The delay and noise were set." : null);
+        RecordJson.EnsureDone((await clientsService.SetAsync(ip, new ServingChange(values.DelayMs, values.Noise), values.Favorite, cancellationToken)).Errors);
     }
 
     private async Task<object> SetAllAsync(RecordChange change, Values values, CancellationToken cancellationToken)

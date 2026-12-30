@@ -1,4 +1,5 @@
 using Honeyslop.Data.Enums;
+using Honeyslop.Data.Notifications;
 using Honeyslop.Data.Presence;
 using Honeyslop.Data.Providers;
 using Honeyslop.Data.Providers.Internals;
@@ -19,7 +20,9 @@ public static class WebHostBuilderExtensions
         {
             return builder.ConfigureServices((context, services) =>
             {
+                var database = connectionString ?? context.Configuration.GetConnectionString("Default");
                 services
+                    .AddSingleton(serviceProvider => new ChangeFeed(database!, serviceProvider.GetRequiredService<TimeProvider>()))
                     .AddScoped<IEntryRepository, EntryRepository>()
                     .AddScoped<ISettingsRepository, SettingsRepository>()
                     .AddScoped<IRequestRepository, RequestRepository>()
@@ -31,6 +34,7 @@ public static class WebHostBuilderExtensions
                     .AddScoped<IClientDelayRepository, ClientDelayRepository>()
                     .AddScoped<IClientNoiseRepository, ClientNoiseRepository>()
                     .AddScoped<IClientFavoriteRepository, ClientFavoriteRepository>()
+                    .AddScoped<IClientSettingsRepository, ClientSettingsRepository>()
                     .AddScoped<IClientProbeRepository, ClientProbeRepository>()
                     .AddScoped<IDelayLearningJobRepository, DelayLearningJobRepository>()
                     .AddScoped<IComponentInstanceRepository, ComponentInstanceRepository>()
@@ -38,7 +42,7 @@ public static class WebHostBuilderExtensions
                     .AddScoped<IDataProtectionKeyRepository, DataProtectionKeyRepository>()
                     .AddDbContext<ApplicationDbContext>(optionsBuilder => optionsBuilder
                         .UseNpgsql(
-                            connectionString ?? context.Configuration.GetConnectionString("Default"),
+                            database,
                             options => options.MigrationsAssembly("Honeyslop.Migrator")));
             });
         }

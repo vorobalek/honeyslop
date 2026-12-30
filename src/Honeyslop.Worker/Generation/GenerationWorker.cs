@@ -73,7 +73,6 @@ internal sealed partial class GenerationWorker(
                 now - settings.GenerationWait,
                 now - settings.ClaimTimeout,
                 now - settings.RetryFailedAfter,
-                options.Value.MaxAttempts,
                 cancellationToken);
         return (entryId, settings);
     }
@@ -152,6 +151,7 @@ internal sealed partial class GenerationWorker(
                 entryId,
                 instance,
                 exception.Message,
+                options.Value.MaxAttempts,
                 await serverTime.GetNowAsync(cancellationToken),
                 cancellationToken);
 
@@ -175,13 +175,12 @@ internal sealed partial class GenerationWorker(
         Func<string, CancellationToken, Task> dispatched,
         CancellationToken cancellationToken)
     {
-        var profile = RequestProfiler.Profile(entry);
-        var asked = entry.ForStatic || !string.IsNullOrWhiteSpace(entry.Guidance);
-        if (!asked && FixedResponses.Respond(entry.Host!, entry.Target!, profile, settings.AllowRefusals) is { } fixedResponse)
+        var policy = AnswerPolicy.For(entry, settings.AllowRefusals);
+        if (FixedResponses.Respond(entry.Host!, entry.Target!, policy) is { } fixedResponse)
             return (fixedResponse, null);
 
         var completion = await llmDispatcher.CompleteAsync(
-            promptBuilder.Build(entry, settings.AllowRefusals),
+            promptBuilder.Build(entry, policy),
             settings.GenerationTimeLimit,
             progress,
             dispatched,
@@ -190,11 +189,10 @@ internal sealed partial class GenerationWorker(
             throw new LlmException(Rejections.CutOff);
 
         var parsed = LlmResponseParser.Parse(completion.Content);
-        var mayRefuse = asked || settings.AllowRefusals && profile.Refusable;
-        if (!asked && mayRefuse && parsed.Status == StatusCodes.Status404NotFound && FixedResponses.NotFound(profile.Server, entry.Host!, entry.Target!) is { } notFound)
+        if (policy is { ByOwner: false, MayRefuse: true } && parsed.Status == StatusCodes.Status404NotFound && FixedResponses.NotFound(policy.Profile.Server, entry.Host!, entry.Target!) is { } notFound)
             return (notFound, completion);
 
-        return (responseSanitizer.Sanitize(parsed, entry.Host ?? string.Empty, profile, mayRefuse), completion);
+        return (responseSanitizer.Sanitize(parsed, entry, policy), completion);
     }
 
     private async Task StreamOutputAsync(long entryId, LatestProgress progress, CancellationToken cancellationToken)

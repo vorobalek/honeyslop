@@ -10,7 +10,7 @@ public sealed class FixedResponsesTests
     [TestMethod]
     public void Respond_GitHead_IsARefToABranch()
     {
-        var response = FixedResponses.Respond("shop.test", "/.git/HEAD", File("nginx/1.16.1"), true);
+        var response = Respond("shop.test", "/.git/HEAD", File("nginx/1.16.1"), true);
 
         Assert.IsNotNull(response);
         Assert.AreEqual(200, response.Status);
@@ -25,8 +25,8 @@ public sealed class FixedResponsesTests
     [DataRow("/.git/ORIG_HEAD")]
     public void Respond_GitRef_IsAStableCommitHash(string target)
     {
-        var first = FixedResponses.Respond("shop.test", target, File("Apache/2.4.29 (Ubuntu)"), true);
-        var second = FixedResponses.Respond("SHOP.test", target, File("Apache/2.4.29 (Ubuntu)"), true);
+        var first = Respond("shop.test", target, File("Apache/2.4.29 (Ubuntu)"), true);
+        var second = Respond("SHOP.test", target, File("Apache/2.4.29 (Ubuntu)"), true);
 
         Assert.IsNotNull(first);
         Assert.IsNotNull(second);
@@ -37,8 +37,8 @@ public sealed class FixedResponsesTests
     [TestMethod]
     public void Respond_GitRefsOfDifferentPaths_Differ()
     {
-        var live = FixedResponses.Respond("shop.test", "/.git/refs/heads/live", File("nginx/1.16.1"), true);
-        var main = FixedResponses.Respond("shop.test", "/.git/refs/heads/main", File("nginx/1.16.1"), true);
+        var live = Respond("shop.test", "/.git/refs/heads/live", File("nginx/1.16.1"), true);
+        var main = Respond("shop.test", "/.git/refs/heads/main", File("nginx/1.16.1"), true);
 
         Assert.AreNotEqual(live!.Body, main!.Body);
     }
@@ -59,7 +59,7 @@ public sealed class FixedResponsesTests
     [DataRow("/.env")]
     public void Respond_OtherServedFile_IsLeftToTheModel(string target)
     {
-        Assert.IsNull(FixedResponses.Respond("shop.test", target, File("nginx/1.16.1"), true));
+        Assert.IsNull(Respond("shop.test", target, File("nginx/1.16.1"), true));
     }
 
     [TestMethod]
@@ -68,7 +68,7 @@ public sealed class FixedResponsesTests
     [DataRow("/backup/site.sqlite")]
     public void Respond_BinaryFile_IsNotFound(string target)
     {
-        var response = FixedResponses.Respond("shop.test", target, new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true), true);
+        var response = Respond("shop.test", target, new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true), true);
 
         Assert.AreEqual(404, response!.Status);
         StringAssert.Contains(response.Body, "<center>nginx/1.16.1</center>");
@@ -77,13 +77,13 @@ public sealed class FixedResponsesTests
     [TestMethod]
     public void Respond_BinaryFileWithoutRefusals_IsLeftToTheModel()
     {
-        Assert.IsNull(FixedResponses.Respond("shop.test", "/.git/index", new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true), false));
+        Assert.IsNull(Respond("shop.test", "/.git/index", new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true), false));
     }
 
     [TestMethod]
     public void Respond_NotAFile_IsLeftToTheModel()
     {
-        Assert.IsNull(FixedResponses.Respond("shop.test", "/.git/HEAD", new RequestProfile(ResponseKind.Exploit, "x", "nginx/1.16.1"), true));
+        Assert.IsNull(Respond("shop.test", "/.git/HEAD", new RequestProfile(ResponseKind.Exploit, "x", "nginx/1.16.1"), true));
     }
 
     [TestMethod]
@@ -130,6 +130,20 @@ public sealed class FixedResponsesTests
     public void NotFound_UnknownServer_IsLeftToTheModel(string server)
     {
         Assert.IsNull(FixedResponses.NotFound(server, "shop.test", "/x"));
+    }
+
+    [TestMethod]
+    public void Respond_WhatTheOwnerDescribed_IsLeftToTheModel()
+    {
+        var profile = new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true);
+
+        Assert.IsNull(FixedResponses.Respond("shop.test", "/.git/HEAD", AnswerPolicy.For(profile, true, true)));
+        Assert.IsNull(FixedResponses.Respond("shop.test", "/.git/index", AnswerPolicy.For(profile, true, true)));
+    }
+
+    private static GeneratedResponse? Respond(string host, string target, RequestProfile profile, bool allowRefusals)
+    {
+        return FixedResponses.Respond(host, target, AnswerPolicy.For(profile, false, allowRefusals));
     }
 
     private static RequestProfile File(string server)

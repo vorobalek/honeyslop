@@ -530,6 +530,10 @@ namespace Honeyslop.Migrator.Migrations
                         .HasColumnType("character varying(4096)")
                         .HasColumnName("error");
 
+                    b.Property<bool>("Exhausted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("exhausted");
+
                     b.Property<bool>("ForStatic")
                         .HasColumnType("boolean")
                         .HasColumnName("for_static");

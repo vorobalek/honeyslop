@@ -16,7 +16,6 @@ namespace Honeyslop.Admin.Core.Tests.Services;
 public sealed class FavoritesTests
 {
     private const string Favorite = "192.0.2.1";
-    private const string Mapped = "::ffff:192.0.2.1";
     private const string Ordinary = "198.51.100.1";
     private readonly Mock<IClientFavoriteRepository> _favorites = new();
     private readonly Mock<ISettingsRepository> _settings = new();
@@ -36,7 +35,6 @@ public sealed class FavoritesTests
 
     [TestMethod]
     [DataRow(Favorite, true)]
-    [DataRow(Mapped, true)]
     [DataRow(Ordinary, false)]
     public async Task GetAsync_TellsWhetherTheClientOfARequestReportOrEntryIsAFavorite(string ip, bool favorite)
     {
@@ -65,7 +63,7 @@ public sealed class FavoritesTests
         requests
             .Setup(x => x.GetPageAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<RequestOutcome?>(), It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.IsAny<RequestOrder>(), It.IsAny<SortDirection>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([Request(Mapped), Request(Ordinary), Request(Mapped)]);
+            .ReturnsAsync([Request(Favorite), Request(Ordinary), Request(Favorite)]);
         var reports = new Mock<IAbuseReportRepository>();
         reports
             .Setup(x => x.GetPageAsync(It.IsAny<ReportOrder>(), It.IsAny<SortDirection>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
@@ -73,7 +71,7 @@ public sealed class FavoritesTests
 
         CollectionAssert.AreEqual(new[]
         {
-            Mapped
+            Favorite
         }, (await Requests(requests).GetPageAsync(new RequestsQuery(new RequestFilter()), CancellationToken.None)).Favorites);
         CollectionAssert.AreEqual(new[]
         {

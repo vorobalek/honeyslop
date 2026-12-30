@@ -15,6 +15,7 @@ using Honeyslop.Admin.Views;
 using Honeyslop.Admin.Views.Internals;
 using Honeyslop.Common;
 using Honeyslop.Data;
+using Honeyslop.Data.Configuration;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using Honeyslop.Data.Requests;
@@ -51,9 +52,7 @@ await Host
                 .AddSingleton<ILiveSubscriptions>(serviceProvider => serviceProvider.GetRequiredService<LiveSubscriptions>())
                 .AddHostedService(serviceProvider => serviceProvider.GetRequiredService<LiveSubscriptions>())
                 .AddLiveWatches()
-                .AddHostedService(serviceProvider => ActivatorUtilities.CreateInstance<PostgresNotificationListener>(
-                    serviceProvider,
-                    AppConfiguration.DbConnectionString))
+                .AddHostedService<PostgresNotificationListener>()
                 .AddHealthChecks();
             services
                 .AddOptions<CountryOptions>()
@@ -63,7 +62,7 @@ await Host
                 .Configure(x => x.Default = AppConfiguration.UserAgent);
             services
                 .AddOptions<ResponseDelayOptions>()
-                .Configure(x => x.DefaultMilliseconds = Math.Clamp(AppConfiguration.ResponseDelayMilliseconds, 0, Entry.ResponseDelayMaxMilliseconds));
+                .Configure(x => x.DefaultMilliseconds = ServingConfiguration.ResponseDelayMilliseconds);
             services
                 .AddOptions<AbuseReportOptions>()
                 .Configure(x =>
@@ -73,7 +72,7 @@ await Host
                 });
             services
                 .AddOptions<RequestRules>()
-                .Configure(x => x.Apply(AppConfiguration.MaxTargetLength, AppConfiguration.StaticExtensions, AppConfiguration.StaticPattern))
+                .Configure(ServingConfiguration.Apply)
                 .ValidateOnStart();
             services
                 .AddOptions<MaintenanceOptions>()

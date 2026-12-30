@@ -656,6 +656,7 @@ public sealed class TrapHandlerTests
         {
             TimeSpan.FromMilliseconds(750)
         }, time.Delays);
+        Assert.AreEqual("203.0.113.7", sut.LoggedRecord().ClientIp);
     }
 
     [TestMethod]
@@ -713,6 +714,7 @@ public sealed class TrapHandlerTests
             .ReturnsAsync(true);
 
         var context = Request("POST", "/api/login?next=%2F", "{\"login\":\"admin\"}");
+        context.Connection.RemoteIpAddress = IPAddress.Parse("::ffff:203.0.113.7");
         await sut.HandleAndCompleteAsync(context, 42, Generated(42, 201, "{\"ok\":false}"));
 
         Assert.AreEqual(201, context.Response.StatusCode);
@@ -801,7 +803,8 @@ public sealed class TrapHandlerTests
             {
                 Id = 9,
                 Status = EntryStatus.Failed,
-                Attempts = 3
+                Attempts = 1,
+                Exhausted = true
             });
 
         var context = Request("GET", "/panel");

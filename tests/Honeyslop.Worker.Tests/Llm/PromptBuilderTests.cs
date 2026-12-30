@@ -1,4 +1,5 @@
 using Honeyslop.Data.Entities;
+using Honeyslop.Llm.Contracts;
 using Honeyslop.Worker.Llm;
 using Honeyslop.Worker.Llm.Internals;
 
@@ -10,7 +11,7 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_NamesTheSoftwareAndRendersRequestAsHttp()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "POST",
             Host = "vps.example.test",
@@ -41,9 +42,9 @@ public sealed class PromptBuilderTests
             Guidance = "a blank page"
         };
 
-        var first = new PromptBuilder().Build(entry, false);
+        var first = Build(entry, false);
         (entry.Attempts, entry.Error) = (1, Rejections.CutOff);
-        var second = new PromptBuilder().Build(entry, false);
+        var second = Build(entry, false);
 
         Assert.AreEqual("The owner asks for: a blank page", first.User);
         Assert.IsNull(first.Statuses);
@@ -55,7 +56,7 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_LeavesOutAcceptLanguage()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -75,7 +76,7 @@ public sealed class PromptBuilderTests
     [DataRow("/?cmd=id", "Reply with the response described in \"Answer as\".")]
     public void Build_GivesTheRuleOfTheKind(string target, string rule)
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -102,7 +103,7 @@ public sealed class PromptBuilderTests
     [DataRow("/HNAP1/", false)]
     public void Build_AsksForRealLookingSecretsOnlyWhereTheSoftwareShowsThem(string target, bool asked)
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -116,13 +117,13 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_SameKind_KeepsTheSystemPromptTheSame()
     {
-        var first = new PromptBuilder().Build(new Entry
+        var first = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
             Target = "/.env"
         }, true);
-        var second = new PromptBuilder().Build(new Entry
+        var second = Build(new Entry
         {
             Method = "GET",
             Host = "b.test",
@@ -135,7 +136,7 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_RefusalsAllowed_LetsTheModelDenyAccess()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -149,7 +150,7 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_RefusalsForbidden_DemandsContentForEveryPath()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -165,7 +166,7 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_FileWithRefusals_StillServesIt()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -187,7 +188,7 @@ public sealed class PromptBuilderTests
     [DataRow("Model output was cut at the token limit.", "Keep the body well under 1500 characters.")]
     public void Build_AfterARejectedReply_SaysWhatToDoWithoutQuotingIt(string error, string hint)
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -206,7 +207,7 @@ public sealed class PromptBuilderTests
     [DataRow(1, null)]
     public void Build_WithoutARejectedReply_GivesNoHint(int attempts, string? error)
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -265,7 +266,7 @@ public sealed class PromptBuilderTests
     })]
     public void Build_LimitsTheStatusByKind(string target, bool refusals, int[] statuses)
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -278,7 +279,7 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_WithGuidance_LeavesTheStatusToTheOwner()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -287,12 +288,14 @@ public sealed class PromptBuilderTests
         }, true);
 
         Assert.IsNull(prompt.Statuses);
+        StringAssert.Contains(prompt.System, "- Reply with status 200 unless the owner asks for another one.\n");
+        Assert.DoesNotContain("- Reply with status 200.\n", prompt.System);
     }
 
     [TestMethod]
     public void Build_File_IsServed()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -306,7 +309,7 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_FileThatMayNotExist_MayGetANotFound()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -328,7 +331,7 @@ public sealed class PromptBuilderTests
     [DataRow("/HNAP1/", false)]
     public void Build_StatusRule_NamesExactlyTheStatusesTheSchemaAllows(string target, bool refusals)
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -346,7 +349,7 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_WithGuidance_PassesTheOwnersRequestOnOneLine()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -361,7 +364,7 @@ public sealed class PromptBuilderTests
     [TestMethod]
     public void Build_WithoutGuidance_LeavesNoPlaceholder()
     {
-        var prompt = new PromptBuilder().Build(new Entry
+        var prompt = Build(new Entry
         {
             Method = "GET",
             Host = "a.test",
@@ -370,5 +373,10 @@ public sealed class PromptBuilderTests
 
         Assert.DoesNotContain("{guidance}", prompt.System);
         Assert.DoesNotContain("owner of this server", prompt.System);
+    }
+
+    private static LlmPrompt Build(Entry entry, bool allowRefusals)
+    {
+        return new PromptBuilder().Build(entry, AnswerPolicy.For(entry, allowRefusals));
     }
 }

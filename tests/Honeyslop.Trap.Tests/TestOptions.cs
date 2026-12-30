@@ -11,7 +11,6 @@ internal static class TestOptions
         {
             InstanceName = "test",
             MaxWaiters = 10,
-            MaxAttempts = 3,
             MaxRequestBodyBytes = 2048,
             MemoryCacheDuration = TimeSpan.FromSeconds(60),
             MemoryCacheSizeLimit = 1024 * 1024,

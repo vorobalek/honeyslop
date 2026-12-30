@@ -4,6 +4,7 @@ using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using Honeyslop.Data.Extensions;
+using Honeyslop.Data.Notifications;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -70,9 +71,10 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
         return true;
     }
 
-    public async Task<long[]> SetResponseDelayAsync(
+    public async Task<long[]> SetServingAsync(
         IReadOnlyCollection<long> ids,
-        int? milliseconds,
+        Optional<int?> delayMilliseconds,
+        Optional<NoiseTier?> noise,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -86,32 +88,14 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
             .Entries
             .Where(x => active.Contains(x.Id) && x.Status != EntryStatus.Expired)
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(x => x.ResponseDelayMilliseconds, milliseconds)
-                    .SetProperty(x => x.UpdatedAt, now),
-                cancellationToken);
-        return active;
-    }
-
-    public async Task<long[]> SetNoiseAsync(
-        IReadOnlyCollection<long> ids,
-        NoiseTier? tier,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        var active = await dbContext
-            .Entries
-            .Where(x => ids.Contains(x.Id) && x.Status != EntryStatus.Expired)
-            .Select(x => x.Id)
-            .OrderBy(x => x)
-            .ToArrayAsync(cancellationToken);
-        await dbContext
-            .Entries
-            .Where(x => active.Contains(x.Id) && x.Status != EntryStatus.Expired)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(x => x.Noise, tier)
-                    .SetProperty(x => x.UpdatedAt, now),
+                setters =>
+                {
+                    setters.SetProperty(x => x.UpdatedAt, now);
+                    if (delayMilliseconds.Given)
+                        setters.SetProperty(x => x.ResponseDelayMilliseconds, delayMilliseconds.Value);
+                    if (noise.Given)
+                        setters.SetProperty(x => x.Noise, noise.Value);
+                },
                 cancellationToken);
         return active;
     }
@@ -145,12 +129,11 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
         DateTimeOffset waitingSince,
         DateTimeOffset staleBefore,
         DateTimeOffset retryBefore,
-        int maxAttempts,
         CancellationToken cancellationToken)
     {
         Expression<Func<Entry, bool>> claimable = x =>
             x.Status == EntryStatus.Pending && (x.ClaimedAt == null || x.ClaimedAt < staleBefore) ||
-            x.Status == EntryStatus.Failed && x.Attempts < maxAttempts && x.UpdatedAt < retryBefore;
+            x.Status == EntryStatus.Failed && !x.Exhausted && x.UpdatedAt < retryBefore;
         var candidates = await dbContext
             .Entries
             .Where(claimable)
@@ -261,7 +244,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
             .Database
             .ExecuteSqlRawAsync(
                 "select pg_notify(@channel, @payload)",
-                [new NpgsqlParameter("channel", "honeyslop_outputs"), new NpgsqlParameter("payload", payload)],
+                [new NpgsqlParameter("channel", Channels.Outputs), new NpgsqlParameter("payload", payload)],
                 cancellationToken);
     }
 
@@ -320,6 +303,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
         long id,
         string claimedBy,
         string error,
+        int maxAttempts,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
@@ -332,6 +316,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
                     .SetProperty(x => x.Status, EntryStatus.Failed)
                     .SetProperty(x => x.Error, truncatedError)
                     .SetProperty(x => x.Attempts, x => x.Attempts + 1)
+                    .SetProperty(x => x.Exhausted, x => x.Attempts + 1 >= maxAttempts)
                     .SetProperty(x => x.UpdatedAt, now),
                 cancellationToken);
     }
@@ -476,11 +461,8 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
     {
         return dbContext
             .Entries
-            .Where(x =>
-                (x.Status == EntryStatus.Ready || x.Status == EntryStatus.Failed) &&
-                !x.ForStatic &&
-                (x.LastHitAt ?? x.CreatedAt) < threshold &&
-                (x.RequestedAt == null || x.RequestedAt < threshold))
+            .Where(x => (x.Status == EntryStatus.Ready || x.Status == EntryStatus.Failed) && !x.ForStatic)
+            .UnusedSince(threshold)
             .ExpireAsync(now, cancellationToken);
     }
 

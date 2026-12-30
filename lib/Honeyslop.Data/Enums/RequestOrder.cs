@@ -2,7 +2,7 @@ namespace Honeyslop.Data.Enums;
 
 public enum RequestOrder
 {
-    Id,
+    ReceivedAt,
     ClientIp,
     Method,
     Host,

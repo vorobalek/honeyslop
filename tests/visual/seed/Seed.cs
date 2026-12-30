@@ -132,6 +132,7 @@ for (var index = 0; index < states.Length; index++)
             entry.Status = EntryStatus.Failed;
             entry.Error = "The generator answered 500: context length exceeded";
             entry.Attempts = 3;
+            entry.Exhausted = true;
             entry.ResponseStatus = null;
             entry.ResponseBody = null;
             entry.ResponseHeaders = [];

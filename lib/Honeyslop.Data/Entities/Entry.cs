@@ -50,6 +50,9 @@ public class Entry
 
     public int Attempts { get; set; }
 
+    // Set by the worker that ran out of attempts: nobody generates this entry any more.
+    public bool Exhausted { get; set; }
+
     [MaxLength(ClaimedByMaxLength)]
     public string? ClaimedBy { get; set; }
 

@@ -17,8 +17,8 @@ function queuedText(entry: EntryType, asOf: string): string {
     return `Queued for ${duration(secondsBetween(entry.createdAt, asOf))}${requested}. The page updates when a generator takes it.`;
 }
 
-function failedText(attempts: number): string {
-    const retries = attempts >= 3 ? ', no more retries until it is expired' : ', it will be retried';
+function failedText({ attempts, exhausted }: EntryType): string {
+    const retries = exhausted ? ', no more retries until it is expired' : ', it will be retried';
     return `Failed ${attempts} ${attempts === 1 ? 'time' : 'times'}${retries}`;
 }
 
@@ -49,7 +49,7 @@ const EntryStateNotice: React.FC<EntryStateNoticeProps> = ({ watch }) => {
             );
         }
         case 'Failed':
-            return <p className='notice'>{failedText(entry.attempts)}</p>;
+            return <p className='notice'>{failedText(entry)}</p>;
         case 'Expired':
             return (
                 <p className='notice'>

@@ -124,14 +124,14 @@ public sealed class DelayLearningWorkerTests
         public void History(long afterId, params RequestRecord[] timings)
         {
             Requests
-                .Setup(x => x.GetTimingsAsync(It.Is<IReadOnlyCollection<string>>(ips => ips.Contains(Ip)), afterId, It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .Setup(x => x.GetTimingsAsync(Ip, afterId, It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(timings);
         }
 
         public DelayLearningWorker Worker()
         {
             Requests
-                .Setup(x => x.GetTimingsAsync(It.IsAny<IReadOnlyCollection<string>>(), It.Is<long>(id => id > 500), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .Setup(x => x.GetTimingsAsync(It.IsAny<string>(), It.Is<long>(id => id > 500), It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync([]);
             Jobs
                 .Setup(x => x.TryClaimNextAsync("test", Now, Now.AddMinutes(-1), It.IsAny<CancellationToken>()))

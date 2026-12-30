@@ -1,3 +1,4 @@
+using Honeyslop.Common;
 using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
@@ -11,8 +12,7 @@ public interface IEntryRepository
     Task<bool> TryAddAsync(Entry entry, CancellationToken cancellationToken);
     Task<Entry[]> GetChangeableAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken);
     Task<bool> TryReplaceAsync(IReadOnlyCollection<Entry> replacements, DateTimeOffset now, CancellationToken cancellationToken);
-    Task<long[]> SetResponseDelayAsync(IReadOnlyCollection<long> ids, int? milliseconds, DateTimeOffset now, CancellationToken cancellationToken);
-    Task<long[]> SetNoiseAsync(IReadOnlyCollection<long> ids, NoiseTier? tier, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<long[]> SetServingAsync(IReadOnlyCollection<long> ids, Optional<int?> delayMilliseconds, Optional<NoiseTier?> noise, DateTimeOffset now, CancellationToken cancellationToken);
     Task<bool> AnyFromClientAsync(string clientIp, CancellationToken cancellationToken);
 
     Task<long?> TryClaimNextAsync(
@@ -21,7 +21,6 @@ public interface IEntryRepository
         DateTimeOffset waitingSince,
         DateTimeOffset staleBefore,
         DateTimeOffset retryBefore,
-        int maxAttempts,
         CancellationToken cancellationToken);
 
     Task<Entry[]> GetFinishedAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken);
@@ -60,6 +59,7 @@ public interface IEntryRepository
         long id,
         string claimedBy,
         string error,
+        int maxAttempts,
         DateTimeOffset now,
         CancellationToken cancellationToken);
 

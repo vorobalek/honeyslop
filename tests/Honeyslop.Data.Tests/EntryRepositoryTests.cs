@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Honeyslop.Common;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using Honeyslop.Data.Repositories;
@@ -36,7 +37,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
         var claimed = await Task.WhenAll(Enumerable.Range(0, 40).Select(async index =>
         {
             await using var scope = Database.CreateScope();
-            return await scope.Repository().TryClaimNextAsync($"worker-{index}", now, now.AddMinutes(-1), now.AddMinutes(-15), now.AddMinutes(-1), 3, CancellationToken.None);
+            return await scope.Repository().TryClaimNextAsync($"worker-{index}", now, now.AddMinutes(-1), now.AddMinutes(-15), now.AddMinutes(-1), CancellationToken.None);
         }));
 
         var ids = claimed.OfType<long>().ToArray();
@@ -62,7 +63,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
 
         var claimed = new List<long?>();
         for (var index = 0; index < 4; index++)
-            claimed.Add(await scope.Repository().TryClaimNextAsync("worker", future.AddMinutes(30), future.AddMinutes(29), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, 3, CancellationToken.None));
+            claimed.Add(await scope.Repository().TryClaimNextAsync("worker", future.AddMinutes(30), future.AddMinutes(29), DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, CancellationToken.None));
 
         CollectionAssert.AreEqual(new long?[]
         {
@@ -83,7 +84,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
         var claimed = new List<long>();
         await using (var scope = Database.CreateScope())
         {
-            while (await scope.Repository().TryClaimNextAsync("worker", future, future.AddMinutes(-1), future.AddMinutes(-15), future.AddMinutes(-1), 3, CancellationToken.None) is { } id)
+            while (await scope.Repository().TryClaimNextAsync("worker", future, future.AddMinutes(-1), future.AddMinutes(-15), future.AddMinutes(-1), CancellationToken.None) is { } id)
                 claimed.Add(id);
         }
 
@@ -175,7 +176,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
             ResponseBody = "late",
             GenerationMs = 1
         }, "someone-else", DateTimeOffset.UtcNow, CancellationToken.None);
-        await scope.Repository().FailAsync(entry.Id, "someone-else", "late", DateTimeOffset.UtcNow, CancellationToken.None);
+        await scope.Repository().FailAsync(entry.Id, "someone-else", "late", 3, DateTimeOffset.UtcNow, CancellationToken.None);
         await scope.Repository().RequeueAsync(entry.Id, "someone-else", "late", DateTimeOffset.UtcNow, CancellationToken.None);
 
         Assert.IsFalse(stored);
@@ -240,8 +241,8 @@ public sealed class EntryRepositoryTests : DatabaseTests
         var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
         await using (var scope = Database.CreateScope())
         {
-            await scope.Repository().FailAsync(entry.Id, "test", "boom", DateTimeOffset.UtcNow, CancellationToken.None);
-            await scope.Repository().FailAsync(entry.Id, "test", "again", DateTimeOffset.UtcNow, CancellationToken.None);
+            await scope.Repository().FailAsync(entry.Id, "test", "boom", 3, DateTimeOffset.UtcNow, CancellationToken.None);
+            await scope.Repository().FailAsync(entry.Id, "test", "again", 3, DateTimeOffset.UtcNow, CancellationToken.None);
         }
 
         var failed = await GetAsync(entry.Id);
@@ -579,27 +580,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
     }
 
     [TestMethod]
-    public async Task SetResponseDelayAsync_ChangesOnlyEntriesThatAreServed()
-    {
-        var ready = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
-        var expired = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Expired));
-
-        long[] changed;
-        await using (var scope = Database.CreateScope())
-        {
-            changed = await scope.Repository().SetResponseDelayAsync([ready.Id, expired.Id], 1200, DateTimeOffset.UtcNow, CancellationToken.None);
-        }
-
-        CollectionAssert.AreEqual(new[]
-        {
-            ready.Id
-        }, changed);
-        Assert.AreEqual(1200, (await GetAsync(ready.Id)).ResponseDelayMilliseconds);
-        Assert.IsNull((await GetAsync(expired.Id)).ResponseDelayMilliseconds);
-    }
-
-    [TestMethod]
-    public async Task SetNoiseAsync_ChangesOnlyEntriesThatAreServed()
+    public async Task SetServingAsync_ChangesOnlyWhatIsGiven_AndOnlyEntriesThatAreServed()
     {
         var ready = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready));
         var pending = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
@@ -608,16 +589,46 @@ public sealed class EntryRepositoryTests : DatabaseTests
         long[] changed;
         await using (var scope = Database.CreateScope())
         {
-            changed = await scope.Repository().SetNoiseAsync([ready.Id, pending.Id, expired.Id], NoiseTier.Tier2, DateTimeOffset.UtcNow, CancellationToken.None);
+            changed = await scope.Repository().SetServingAsync(
+                [ready.Id, pending.Id, expired.Id],
+                new Optional<int?>(true, 1200),
+                new Optional<NoiseTier?>(true, NoiseTier.Tier2),
+                DateTimeOffset.UtcNow,
+                CancellationToken.None);
+            await scope.Repository().SetServingAsync([pending.Id], default, new Optional<NoiseTier?>(true, null), DateTimeOffset.UtcNow, CancellationToken.None);
         }
 
         CollectionAssert.AreEqual(new[]
         {
             ready.Id, pending.Id
         }, changed);
-        Assert.AreEqual(NoiseTier.Tier2, (await GetAsync(ready.Id)).Noise);
-        Assert.AreEqual(NoiseTier.Tier2, (await GetAsync(pending.Id)).Noise);
-        Assert.IsNull((await GetAsync(expired.Id)).Noise);
+        var (first, second, last) = (await GetAsync(ready.Id), await GetAsync(pending.Id), await GetAsync(expired.Id));
+        Assert.AreEqual((1200, NoiseTier.Tier2), (first.ResponseDelayMilliseconds, first.Noise));
+        Assert.AreEqual((1200, (NoiseTier?)null), (second.ResponseDelayMilliseconds, second.Noise));
+        Assert.AreEqual(((int?)null, (NoiseTier?)null), (last.ResponseDelayMilliseconds, last.Noise));
+    }
+
+    [TestMethod]
+    public async Task FailAsync_LastAttempt_ExhaustsTheEntry()
+    {
+        var entry = await AddAsync(PendingEntry(RandomNumberGenerator.GetBytes(32)));
+        var exhausted = new List<bool>();
+        var now = DateTimeOffset.UtcNow;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            await using var scope = Database.CreateScope();
+            if (attempt > 0)
+                Assert.AreEqual(entry.Id, await scope.Repository().TryClaimNextAsync("test", now, now, now, now.AddMinutes(1), CancellationToken.None));
+            await scope.Repository().FailAsync(entry.Id, "test", "boom", 2, now, CancellationToken.None);
+            exhausted.Add((await GetAsync(entry.Id)).Exhausted);
+        }
+
+        CollectionAssert.AreEqual(new[]
+        {
+            false, true
+        }, exhausted);
+        await using var last = Database.CreateScope();
+        Assert.IsNull(await last.Repository().TryClaimNextAsync("test", now, now, now, now.AddMinutes(1), CancellationToken.None));
     }
 
     [TestMethod]
@@ -674,6 +685,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
     {
         var entry = PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Failed, createdAt: createdAt);
         entry.Attempts = attempts;
+        entry.Exhausted = attempts >= 3;
         entry.UpdatedAt = updatedAt;
         return entry;
     }

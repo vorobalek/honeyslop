@@ -6,6 +6,7 @@ using Honeyslop.Admin.Core.Enums;
 using Honeyslop.Admin.Core.Services;
 using Honeyslop.Admin.Mcp;
 using Honeyslop.Admin.Mcp.Records;
+using Honeyslop.Common;
 using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
@@ -132,30 +133,27 @@ public sealed class RecordToolsTests
     public async Task SetAsync_NewEntry_PassesTheRequestAndTheGuidance()
     {
         _entries
-            .Setup(x => x.CreateAsync(It.IsAny<EntryRequestDto>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new EntryChangeDto(NoErrors, [5]));
-        _entries
-            .Setup(x => x.SetResponseDelayAsync(It.IsAny<IReadOnlyCollection<long>>(), 1500, It.IsAny<CancellationToken>()))
+            .Setup(x => x.CreateAsync(It.IsAny<EntryRequestDto>(), It.IsAny<string?>(), It.IsAny<ServingChange>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EntryChangeDto(NoErrors, [5]));
 
         await SetAsync(RecordKind.Entries, """{"method": "POST", "host": "a.example", "path": "/login", "requestHeaders": {"Accept": "*/*"}, "requestBody": {"a": 1}, "guidance": "GitLab", "delayMs": 1500}""");
 
-        _entries.Verify(x => x.CreateAsync(new EntryRequestDto("POST", "a.example", "/login", "Accept: */*", """{"a":1}"""), "GitLab", It.IsAny<CancellationToken>()));
-        _entries.Verify(x => x.SetResponseDelayAsync(new long[] { 5 }, 1500, It.IsAny<CancellationToken>()));
+        _entries.Verify(x => x.CreateAsync(new EntryRequestDto("POST", "a.example", "/login", "Accept: */*", """{"a":1}"""), "GitLab", ServingChange.Delay(1500), It.IsAny<CancellationToken>()));
     }
 
     [TestMethod]
     public async Task SetAsync_NewEntryForStaticFiles_TakesAResponseOrGuidance()
     {
-        _entries.Setup(x => x.CreateForStaticAsync("404", It.IsAny<CancellationToken>())).ReturnsAsync(new EntryChangeDto(NoErrors, [5]));
-        _entries.Setup(x => x.CreateForStaticWithResponseAsync(It.IsAny<EntryResponseDto>(), It.IsAny<CancellationToken>())).ReturnsAsync(new EntryChangeDto(NoErrors, [6]));
+        _entries.Setup(x => x.CreateForStaticAsync("404", default, It.IsAny<CancellationToken>())).ReturnsAsync(new EntryChangeDto(NoErrors, [5]));
+        _entries.Setup(x => x.CreateForStaticWithResponseAsync(It.IsAny<EntryResponseDto>(), It.IsAny<ServingChange>(), It.IsAny<CancellationToken>())).ReturnsAsync(new EntryChangeDto(NoErrors, [6]));
 
         await SetAsync(RecordKind.Entries, """{"static": true, "guidance": "404"}""");
         await SetAsync(RecordKind.Entries, """{"static": true, "response": {"status": 403, "headers": {"X-Cache": "MISS"}, "body": "no"}}""");
 
-        _entries.Verify(x => x.CreateForStaticAsync("404", It.IsAny<CancellationToken>()));
+        _entries.Verify(x => x.CreateForStaticAsync("404", default, It.IsAny<CancellationToken>()));
         _entries.Verify(x => x.CreateForStaticWithResponseAsync(
             It.Is<EntryResponseDto>(y => y.Status == 403 && y.Body == "no" && y.Headers.Single().Name == "X-Cache" && y.Headers.Single().Value == "MISS"),
+            default,
             It.IsAny<CancellationToken>()));
     }
 
@@ -204,7 +202,7 @@ public sealed class RecordToolsTests
         Known(new Entry { Id = 3, KeyHash = [1], Status = EntryStatus.Ready });
         Known(new Entry { Id = 9, KeyHash = [1], Status = EntryStatus.Ready });
         _entries
-            .Setup(x => x.ReplaceAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<EntryResponseDto>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.ReplaceAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<EntryResponseDto>(), It.IsAny<ServingChange>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EntryChangeDto(NoErrors, [9]));
 
         var changed = await SetAsync(RecordKind.Entries, """{"response": {"status": 200, "body": "new"}}""", "[\"3\"]");
@@ -213,36 +211,19 @@ public sealed class RecordToolsTests
     }
 
     [TestMethod]
-    [DataRow("""{"response": {"status": 200, "body": "new"}, "noise": "Tier2"}""", "noiseEnabled")]
-    [DataRow("""{"response": {"status": 200, "body": "new"}, "delayMs": 600001}""", "delayMs")]
-    public async Task SetAsync_OneValueNotAllowed_ChangesNothing(string values, string name)
+    public async Task SetAsync_ResponseAndServing_GoInOneCall_AndARefusalNamesTheFieldsOfTheCall()
     {
-        Current(HoneyslopSettings.Default);
-
-        var exception = await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Entries, values, "[3]"));
-
-        Assert.Contains(name, exception.Message);
-        _entries.VerifyNoOtherCalls();
-    }
-
-    [TestMethod]
-    public async Task SetAsync_RefusedAfterAPart_SaysWhatWasDone()
-    {
-        Current(HoneyslopSettings.Default with
-        {
-            NoiseEnabled = true
-        });
         Known(new Entry { Id = 3, KeyHash = [1], Status = EntryStatus.Ready });
+        var serving = new ServingChange(new Optional<int?>(true, 600_001), new Optional<NoiseTier?>(true, NoiseTier.Tier2));
         _entries
-            .Setup(x => x.ReplaceAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<EntryResponseDto>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new EntryChangeDto(NoErrors, [9]));
-        _entries
-            .Setup(x => x.SetNoiseAsync(It.IsAny<IReadOnlyCollection<long>>(), NoiseTier.Tier2, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new EntryChangeDto(new Dictionary<string, string> { ["Noise"] = "Off." }, []));
+            .Setup(x => x.ReplaceAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<EntryResponseDto>(), serving, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new EntryChangeDto(new Dictionary<string, string> { ["ResponseDelayMilliseconds"] = "Too long.", ["Noise"] = "Off." }, []));
 
-        var exception = await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Entries, """{"response": {"status": 200, "body": "new"}, "noise": "Tier2"}""", "[3]"));
+        var exception = await Assert.ThrowsExactlyAsync<McpException>(() =>
+            SetAsync(RecordKind.Entries, """{"response": {"status": 200, "body": "new"}, "noise": "Tier2", "delayMs": 600001}""", "[3]"));
 
-        Assert.AreEqual("The responses were replaced by entries 9. The rest was not: Noise: Off.", exception.Message);
+        Assert.AreEqual("delayMs: Too long. noise: Off. Nothing was changed.", exception.Message);
+        _entries.Verify(x => x.SetServingAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<ServingChange>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [TestMethod]
@@ -287,11 +268,11 @@ public sealed class RecordToolsTests
     public async Task SetAsync_Client_ChangesOnlyWhatIsGivenAndNullClears()
     {
         _clients.Setup(x => x.GetAsync("192.0.2.1", It.IsAny<CancellationToken>())).ReturnsAsync(new ClientDto("192.0.2.1", null, null, null, null, null, false, null, false));
-        _clients.Setup(x => x.SetResponseDelayAsync("192.0.2.1", null, It.IsAny<CancellationToken>())).ReturnsAsync(new ClientDelayChangeDto(NoErrors, null));
+        _clients.Setup(x => x.SetAsync("192.0.2.1", ServingChange.Delay(null), null, It.IsAny<CancellationToken>())).ReturnsAsync(new ClientChangeDto(NoErrors));
 
         await SetAsync(RecordKind.Clients, """{"delayMs": null}""", "[\"192.0.2.1\"]");
 
-        _clients.Verify(x => x.SetResponseDelayAsync("192.0.2.1", null, It.IsAny<CancellationToken>()), Times.Once);
+        _clients.Verify(x => x.SetAsync("192.0.2.1", ServingChange.Delay(null), null, It.IsAny<CancellationToken>()), Times.Once);
         _clients.Verify(x => x.GetAsync("192.0.2.1", It.IsAny<CancellationToken>()));
         _clients.VerifyNoOtherCalls();
     }
@@ -300,13 +281,13 @@ public sealed class RecordToolsTests
     public async Task SetAsync_SomeClientsUnknown_SaysWhichAndWritesNothingForThem()
     {
         _clients.Setup(x => x.GetAsync("192.0.2.1", It.IsAny<CancellationToken>())).ReturnsAsync(new ClientDto("192.0.2.1", null, null, null, null, null, false, null, false));
-        _clients.Setup(x => x.SetResponseDelayAsync("192.0.2.1", 5, It.IsAny<CancellationToken>())).ReturnsAsync(new ClientDelayChangeDto(NoErrors, 5));
+        _clients.Setup(x => x.SetAsync("192.0.2.1", ServingChange.Delay(5), null, It.IsAny<CancellationToken>())).ReturnsAsync(new ClientChangeDto(NoErrors));
 
         var answer = await SetAsync(RecordKind.Clients, """{"delayMs": 5}""", "[\"192.0.2.1\", \"192.0.2.2\"]");
 
         Assert.AreEqual("192.0.2.1", (string)answer["changed"]![0]!["client"]!);
         Assert.AreEqual("192.0.2.2 never sent anything.", (string)answer["failed"]!["192.0.2.2"]!);
-        _clients.Verify(x => x.SetResponseDelayAsync("192.0.2.2", It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _clients.Verify(x => x.SetAsync("192.0.2.2", It.IsAny<ServingChange>(), It.IsAny<bool?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [TestMethod]
@@ -319,6 +300,53 @@ public sealed class RecordToolsTests
         await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Clients, values, filter: filter));
 
         _clients.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task GetAsync_Country_IsItsNameHoweverItIsAskedFor()
+    {
+        var country = new CountryDto("US", "United States");
+        var time = DateTimeOffset.UnixEpoch;
+        _clients
+            .Setup(x => x.GetAsync("192.0.2.1", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ClientDto("192.0.2.1", country, null, null, null, null, false, null, false));
+        _clients
+            .Setup(x => x.GetPageAsync(It.IsAny<ClientsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ClientsPageDto(
+                new PagedDto<ClientActivity>([new ClientActivity { ClientIp = "192.0.2.1" }], 1, 0, 20),
+                new Dictionary<string, CountryDto> { ["192.0.2.1"] = country },
+                new Dictionary<string, int>(),
+                new Dictionary<string, int>(),
+                [],
+                time));
+        _requests
+            .Setup(x => x.GetBreakdownAsync(It.IsAny<RequestsBreakdownQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((RequestsBreakdownQuery query, CancellationToken _) => new RequestsBreakdownDto(
+                query.By,
+                2,
+                query.By == BreakdownDimension.Country
+                    ? [new RequestGroupDto("US", country, 1, 1, time, time), new RequestGroupDto("unknown", null, 1, 1, time, time)]
+                    : [new RequestGroupDto("192.0.2.1", country, 2, 1, time, time)],
+                time));
+
+        var tools = Tools();
+        var one = JsonNode.Parse(await tools.GetAsync("clients", JsonElement.Parse("\"192.0.2.1\"")))!;
+        var byIds = JsonNode.Parse(await tools.GetAsync("clients", filter: JsonNode.Parse("""{"ids": ["192.0.2.1"]}""")!.AsObject()))!;
+        var listed = JsonNode.Parse(await tools.GetAsync("clients"))!;
+        var countries = JsonNode.Parse(await tools.GetAsync("requests", by: "country"))!["groups"]!;
+        var clients = JsonNode.Parse(await tools.GetAsync("requests", by: "client"))!["groups"]!;
+
+        Assert.AreEqual("United States", (string)one["country"]!);
+        Assert.AreEqual("United States", Column(byIds, "country"));
+        Assert.AreEqual("United States", Column(listed, "country"));
+        Assert.AreEqual("United States, unknown", Column(countries, "country"));
+        Assert.AreEqual("United States", Column(clients, "country"));
+    }
+
+    private static string Column(JsonNode table, string name)
+    {
+        var index = table["columns"]!.AsArray().Select(x => (string)x!).ToList().IndexOf(name);
+        return string.Join(", ", table["rows"]!.AsArray().Select(x => (string?)x![index]));
     }
 
     [TestMethod]
@@ -475,7 +503,7 @@ public sealed class RecordToolsTests
     {
         Known(new Entry { Id = 3, KeyHash = [1], Status = EntryStatus.Ready });
         _entries
-            .Setup(x => x.SetResponseDelayAsync(It.IsAny<IReadOnlyCollection<long>>(), 5, It.IsAny<CancellationToken>()))
+            .Setup(x => x.SetServingAsync(It.IsAny<IReadOnlyCollection<long>>(), ServingChange.Delay(5), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EntryChangeDto(NoErrors, [3]));
         _entries.Setup(x => x.ExpireAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
@@ -520,8 +548,8 @@ public sealed class RecordToolsTests
     {
         return new RecordTools(
         [
-            new EntryRecords(_entries.Object, _settings.Object),
-            new ClientRecords(_clients.Object, _settings.Object),
+            new EntryRecords(_entries.Object),
+            new ClientRecords(_clients.Object),
             new RequestRecords(_requests.Object),
             new ReportRecords(_reports.Object, _clients.Object),
             new ContactRecords(_contacts.Object, _reports.Object),

@@ -59,9 +59,10 @@ public static partial class FixedResponses
 
             """.ReplaceLineEndings("\r\n");
 
-    public static GeneratedResponse? Respond(string host, string target, RequestProfile profile, bool allowRefusals)
+    public static GeneratedResponse? Respond(string host, string target, AnswerPolicy policy)
     {
-        if (profile.Kind != ResponseKind.File)
+        var profile = policy.Profile;
+        if (policy.ByOwner || profile.Kind != ResponseKind.File)
             return null;
 
         var path = RequestProfiler.LocalPath(target);
@@ -73,7 +74,7 @@ public static partial class FixedResponses
                     ? $"ref: refs/heads/{(Hash(host.ToLowerInvariant())[0] < 0x80 ? "master" : "main")}\n"
                     : Convert.ToHexStringLower(Hash(host.ToLowerInvariant() + path)) + "\n");
 
-        return allowRefusals && profile.Refusable && RequestProfiler.IsBinaryFile(target)
+        return policy.MayRefuse && RequestProfiler.IsBinaryFile(target)
             ? NotFound(profile.Server, host, target)
             : null;
     }

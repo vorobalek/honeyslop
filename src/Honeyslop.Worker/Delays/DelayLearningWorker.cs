@@ -83,12 +83,11 @@ internal sealed partial class DelayLearningWorker(
     {
         var probes = services.GetRequiredService<IClientProbeRepository>();
         var requests = services.GetRequiredService<IRequestRepository>();
-        var spellings = ClientAddress.Spellings(clientIp);
         var (min, max) = (settings.AutoDelayMinMilliseconds, settings.AutoDelayMaxMilliseconds);
         var current = await probes.GetOrDefaultAsync(clientIp, cancellationToken);
         while (true)
         {
-            var timings = await requests.GetTimingsAsync(spellings, current?.LastRequestId ?? 0, Page, cancellationToken);
+            var timings = await requests.GetTimingsAsync(clientIp, current?.LastRequestId ?? 0, Page, cancellationToken);
             var next = current ?? DelayLearner.Start(clientIp, min, max, now);
             var observed = 0;
             var unfinished = false;

@@ -1,6 +1,6 @@
 import { useSession } from '../../hooks/useSession';
 import { invokeHub } from '../../lib/hubConnection';
-import { ClientDelayChangeType } from '../../types/clientDelayChangeType';
+import { ClientChangeType } from '../../types/clientChangeType';
 import DelayDialog from '../Common/DelayDialog';
 import React, { useState } from 'react';
 
@@ -40,7 +40,7 @@ const ClientDelayButton: React.FC<ClientDelayButtonProps> = ({ ip, milliseconds 
                             : `The address gets answers no sooner than ${value}ms after a request.`
                     }
                     save={async (value) => {
-                        const result = await invokeHub<ClientDelayChangeType>('setClientDelay', ip, value);
+                        const result = await invokeHub<ClientChangeType>('setClientDelay', ip, value);
                         return result.changed ? null : (Object.values(result.errors)[0] ?? 'Not changed.');
                     }}
                     onClose={() => setOpened(false)}

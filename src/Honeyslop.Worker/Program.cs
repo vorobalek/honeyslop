@@ -51,9 +51,7 @@ await Host
                 .AddHostedService<ReportStateMetrics>()
                 .AddHostedService<GenerationWorker>()
                 .AddHostedService<DelayLearningWorker>()
-                .AddHostedService(serviceProvider => ActivatorUtilities.CreateInstance<ChangeListener>(
-                    serviceProvider,
-                    AppConfiguration.DbConnectionString))
+                .AddHostedService<ChangeListener>()
                 .AddHealthChecks();
             services
                 .AddOptions<WorkerOptions>()

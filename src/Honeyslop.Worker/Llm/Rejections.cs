@@ -20,7 +20,7 @@ public static class Rejections
         (NotObject, "Reply with JSON in exactly the required shape."),
         (NoStatus, "Reply with JSON in exactly the required shape."),
         (NoBody, "Reply with JSON in exactly the required shape."),
-        (CutOff, "Keep the body well under 1500 characters.")
+        (CutOff, $"Keep the body well under {AnswerPolicy.BodyCharacters} characters.")
     ];
 
     public static string? HintFor(string? error)

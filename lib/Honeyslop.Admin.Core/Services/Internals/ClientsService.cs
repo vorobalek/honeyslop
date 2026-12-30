@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text.Json;
 using Honeyslop.Admin.Core.Access;
 using Honeyslop.Admin.Core.Clients;
@@ -28,6 +27,7 @@ internal sealed partial class ClientsService(
     IClientDelayRepository clientDelayRepository,
     IClientNoiseRepository clientNoiseRepository,
     IClientFavoriteRepository clientFavoriteRepository,
+    IClientSettingsRepository clientSettingsRepository,
     IClientProbeRepository clientProbeRepository,
     IDelayLearningJobRepository delayLearningJobRepository,
     IRequestArchiveBuilder archiveBuilder,
@@ -45,7 +45,7 @@ internal sealed partial class ClientsService(
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var since = query.Days > 0 ? asOf.AddDays(-query.Days) : DateTimeOffset.MinValue;
         string[]? only = query.FavoritesOnly
-            ? [.. (await clientFavoriteRepository.GetAllAsync(cancellationToken)).SelectMany(ClientAddress.Spellings)]
+            ? await clientFavoriteRepository.GetAllAsync(cancellationToken)
             : null;
         var total = await requestRepository.CountClientsAsync(since, only, cancellationToken);
         var (order, direction) = query.Sort.ToOrder();
@@ -65,14 +65,14 @@ internal sealed partial class ClientsService(
         await access.EnsureCanReadAsync(cancellationToken);
         if (await FindAsync(ip, cancellationToken) is not { } known)
             return null;
-        var key = ClientAddress.Key(IPAddress.Parse(ip));
+        ip = known.Ip;
         var settings = (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop;
-        var delay = await clientDelayRepository.GetOrDefaultAsync(key, cancellationToken);
+        var delay = await clientDelayRepository.GetOrDefaultAsync(ip, cancellationToken);
         var learned = settings.AutoDelayEnabled
-            ? await clientProbeRepository.GetOrDefaultAsync(key, cancellationToken)
+            ? await clientProbeRepository.GetOrDefaultAsync(ip, cancellationToken)
             : null;
         var noise = settings.NoiseEnabled
-            ? await clientNoiseRepository.GetOrDefaultAsync(key, cancellationToken)
+            ? await clientNoiseRepository.GetOrDefaultAsync(ip, cancellationToken)
             : null;
         return new ClientDto(
             ip,
@@ -89,8 +89,9 @@ internal sealed partial class ClientsService(
     public async Task<ClientAbuseDto?> GetAbuseAsync(string ip, CancellationToken cancellationToken)
     {
         await access.EnsureCanReadAsync(cancellationToken);
-        if (await FindAsync(ip, cancellationToken) is not { Summary: var summary })
+        if (await FindAsync(ip, cancellationToken) is not { } known)
             return null;
+        (ip, var summary) = known;
         var whois = await TryLookupAsync(ip, cancellationToken);
         var (reports, newSinceLastSent) = await LoadReportsAsync(ip, cancellationToken);
         AbuseDraftDto? draft = null;
@@ -122,16 +123,17 @@ internal sealed partial class ClientsService(
     public async Task<RequestLogArchive?> GetArchiveAsync(string ip, CancellationToken cancellationToken)
     {
         access.EnsureCanOperate();
-        if (await FindAsync(ip, cancellationToken) is null)
+        if (await FindAsync(ip, cancellationToken) is not { } known)
             return null;
-        return await archiveBuilder.BuildAsync(ip, AbuseLetters.MaxAttachedRequests, cancellationToken);
+        return await archiveBuilder.BuildAsync(known.Ip, AbuseLetters.MaxAttachedRequests, cancellationToken);
     }
 
     public async Task<ReportRequestDto> ReportAsync(string ip, string? senderName, CancellationToken cancellationToken)
     {
         access.EnsureCanOperate();
-        if (await FindAsync(ip, cancellationToken) is not { Summary: { } summary })
+        if (await FindAsync(ip, cancellationToken) is not { Ip: var client, Summary: { } summary })
             return new ReportRequestDto(ReportOutcome.NotFound);
+        ip = client;
 
         var (reports, newSinceLastSent) = await LoadReportsAsync(ip, cancellationToken);
         if (reports.FirstOrDefault(x => x.Status == AbuseReportStatus.Pending) is { } pending)
@@ -166,15 +168,24 @@ internal sealed partial class ClientsService(
             : new ReportRequestDto(ReportOutcome.AlreadyQueued);
     }
 
-    public async Task<ClientDelayChangeDto> SetResponseDelayAsync(string ip, int? milliseconds, CancellationToken cancellationToken)
+    public async Task<ClientChangeDto> SetAsync(string ip, ServingChange serving, bool? favorite, CancellationToken cancellationToken)
     {
         access.EnsureCanOperate();
-        if (!IPAddress.TryParse(ip, out var address))
-            return DelayRefused("Ip", "Must be an IP address.");
-        if (milliseconds is < 0 or > Entry.ResponseDelayMaxMilliseconds)
-            return DelayRefused(nameof(Entry.ResponseDelayMilliseconds), $"Must be from 0 to {Entry.ResponseDelayMaxMilliseconds} milliseconds.");
-        await clientDelayRepository.SetAsync(ClientAddress.Key(address), milliseconds, access.Viewer.Name, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
-        return new ClientDelayChangeDto(new Dictionary<string, string>(), milliseconds);
+        var errors = new Dictionary<string, string>();
+        var client = ClientAddress.ParseOrDefault(ip);
+        if (client is null)
+            errors["Ip"] = "Must be an IP address.";
+        await serving.CheckAsync(errors, settingsRepository, cancellationToken);
+        if (client is not null && errors.Count == 0)
+            await clientSettingsRepository.SetAsync(
+                client,
+                serving.DelayMilliseconds,
+                serving.Noise,
+                favorite,
+                access.Viewer.Name,
+                await serverTime.GetNowAsync(cancellationToken),
+                cancellationToken);
+        return new ClientChangeDto(errors);
     }
 
     public async Task<ClientDelaysChangeDto> ResetResponseDelaysAsync(CancellationToken cancellationToken)
@@ -188,69 +199,18 @@ internal sealed partial class ClientsService(
         access.EnsureCanOperate();
         await delayLearningJobRepository.ClearAsync(cancellationToken);
         var forgotten = await clientProbeRepository.ClearAsync(cancellationToken);
-        string[] clients =
-        [
-            .. (await requestRepository.GetClientIpsAsync(cancellationToken))
-            .Select(x => IPAddress.TryParse(x, out var address) ? ClientAddress.Key(address) : null)
-            .OfType<string>()
-            .Distinct(StringComparer.Ordinal)
-        ];
+        string[] clients = [.. (await requestRepository.GetClientIpsAsync(cancellationToken)).Where(x => x.Length > 0)];
         await delayLearningJobRepository.EnqueueAsync(clients, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
         return new ClientDelaysChangeDto(forgotten);
     }
 
-    public async Task<ClientNoiseChangeDto> SetNoiseAsync(string ip, NoiseTier? tier, CancellationToken cancellationToken)
-    {
-        access.EnsureCanOperate();
-        if (!IPAddress.TryParse(ip, out var address))
-            return NoiseRefused("Ip", "Must be an IP address.");
-        if (tier is { } chosen && !Enum.IsDefined(chosen))
-            return NoiseRefused("Noise", "Must be tier 1, 2 or 3.");
-        if (tier is not null && !(await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop.NoiseEnabled)
-            return NoiseRefused("Noise", "Noise defence is off in the settings.");
-        await clientNoiseRepository.SetAsync(ClientAddress.Key(address), tier, access.Viewer.Name, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
-        return new ClientNoiseChangeDto(new Dictionary<string, string>(), tier);
-    }
-
-    public async Task<ClientFavoriteChangeDto> SetFavoriteAsync(string ip, bool favorite, CancellationToken cancellationToken)
-    {
-        access.EnsureCanOperate();
-        if (!IPAddress.TryParse(ip, out var address))
-            return new ClientFavoriteChangeDto(new Dictionary<string, string>
-            {
-                ["Ip"] = "Must be an IP address."
-            }, false);
-        var key = ClientAddress.Key(address);
-        if (favorite)
-            await clientFavoriteRepository.AddAsync(key, access.Viewer.Name, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
-        else
-            await clientFavoriteRepository.RemoveAsync(key, cancellationToken);
-        return new ClientFavoriteChangeDto(new Dictionary<string, string>(), favorite);
-    }
-
-    private static ClientNoiseChangeDto NoiseRefused(string field, string message)
-    {
-        return new ClientNoiseChangeDto(new Dictionary<string, string>
-        {
-            [field] = message
-        }, null);
-    }
-
-    private static ClientDelayChangeDto DelayRefused(string field, string message)
-    {
-        return new ClientDelayChangeDto(new Dictionary<string, string>
-        {
-            [field] = message
-        }, null);
-    }
-
     private async Task<KnownClient?> FindAsync(string ip, CancellationToken cancellationToken)
     {
-        if (!IPAddress.TryParse(ip, out _))
+        if (ClientAddress.ParseOrDefault(ip) is not { } client)
             return null;
-        var summary = await requestRepository.GetClientOrDefaultAsync(ip, cancellationToken);
-        return summary is not null || await entryRepository.AnyFromClientAsync(ip, cancellationToken)
-            ? new KnownClient(summary)
+        var summary = await requestRepository.GetClientOrDefaultAsync(client, cancellationToken);
+        return summary is not null || await entryRepository.AnyFromClientAsync(client, cancellationToken)
+            ? new KnownClient(client, summary)
             : null;
     }
 
@@ -307,5 +267,5 @@ internal sealed partial class ClientsService(
     [LoggerMessage(LogLevel.Warning, "WHOIS lookup of {clientIp} failed")]
     static partial void LogLookupFailed(ILogger<ClientsService> logger, string clientIp, Exception exception);
 
-    private sealed record KnownClient(ClientActivity? Summary);
+    private sealed record KnownClient(string Ip, ClientActivity? Summary);
 }

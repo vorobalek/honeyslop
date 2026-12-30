@@ -116,6 +116,21 @@ public sealed class DelayLearningJobRepositoryTests : DatabaseTests
         await Repository(check).ClearAsync(CancellationToken.None);
     }
 
+    [TestMethod]
+    public async Task EnqueueAsync_SeveralTrapsAtOnce_QueueEachClientOnceWithoutAnError()
+    {
+        string[] clients = [.. Enumerable.Range(0, 100).Select(x => $"203.0.113.{x}")];
+
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(trap => Task.Run(async () =>
+        {
+            await using var scope = Database.CreateScope();
+            await Repository(scope).EnqueueAsync(trap % 2 == 0 ? clients : [.. clients.Reverse()], DateTimeOffset.UtcNow, CancellationToken.None);
+        })));
+
+        await using var check = Database.CreateScope();
+        Assert.AreEqual(clients.Length, await Repository(check).CountWaitingAsync(CancellationToken.None));
+    }
+
     private static IDelayLearningJobRepository Repository(AsyncServiceScope scope)
     {
         return scope.ServiceProvider.GetRequiredService<IDelayLearningJobRepository>();

@@ -29,7 +29,7 @@ public sealed class RequestRepositoryTests : DatabaseTests
 
         await using var readScope = Database.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IRequestRepository>();
-        var page = await repository.GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.Id, SortDirection.Desc, 0, 10, CancellationToken.None);
+        var page = await repository.GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.ReceivedAt, SortDirection.Desc, 0, 10, CancellationToken.None);
         var hits = await repository.CountAsync(clientIp, null, null, RequestOutcome.Hit, null, null, null, null, null, null, CancellationToken.None);
         var afterFirst = await repository.CountAsync(clientIp, null, null, null, null, null, null, null, null, page[^1].Id, CancellationToken.None);
         var client = (await repository.GetClientsAsync(now.AddHours(-1), null, ClientOrder.LastSeenAt, SortDirection.Desc, 0, 1000, CancellationToken.None))
@@ -55,6 +55,28 @@ public sealed class RequestRepositoryTests : DatabaseTests
     }
 
     [TestMethod]
+    public async Task GetPageAsync_ByTime_FollowsTheTimesRatherThanTheOrderOfLogging()
+    {
+        var clientIp = $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
+        var now = DateTimeOffset.UtcNow;
+        await using var scope = Database.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRequestRepository>();
+        var quick = Record(clientIp, "a.example.test", "/quick", now, RequestOutcome.Hit);
+        quick.UserAgent = "quick";
+        await repository.AddRangeAsync([quick], CancellationToken.None);
+        await repository.AddRangeAsync([Record(clientIp, "a.example.test", "/held", now.AddMinutes(-4), RequestOutcome.Generated)], CancellationToken.None);
+
+        var newest = await repository.GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.ReceivedAt, SortDirection.Desc, 0, 10, CancellationToken.None);
+        var oldest = await repository.GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.ReceivedAt, SortDirection.Asc, 0, 10, CancellationToken.None);
+
+        var held = await repository.GetClientOrDefaultAsync(clientIp, CancellationToken.None);
+
+        Assert.AreEqual("quick", held!.LastUserAgent);
+        Assert.AreEqual("/quick /held", string.Join(' ', newest.Select(x => x.Target)));
+        Assert.AreEqual("/held /quick", string.Join(' ', oldest.Select(x => x.Target)));
+    }
+
+    [TestMethod]
     public async Task GetTimingsAsync_ReturnsTheClientsAnswersDropsAndWaitsAfterTheCursor()
     {
         var clientIp = $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
@@ -62,7 +84,7 @@ public sealed class RequestRepositoryTests : DatabaseTests
         var records = new[]
         {
             Record(clientIp, "a.example.test", "/1", now.AddMinutes(-5), RequestOutcome.Hit), Record(clientIp, "a.example.test", "/2", now.AddMinutes(-4), RequestOutcome.Static),
-            Record("::ffff:" + clientIp, "a.example.test", "/3", now.AddMinutes(-3), RequestOutcome.Abandoned), Record(clientIp, "a.example.test", "/4", now.AddMinutes(-2), RequestOutcome.Waiting),
+            Record(clientIp, "a.example.test", "/3", now.AddMinutes(-3), RequestOutcome.Abandoned), Record(clientIp, "a.example.test", "/4", now.AddMinutes(-2), RequestOutcome.Waiting),
             Record(clientIp + "0", "a.example.test", "/5", now.AddMinutes(-1), RequestOutcome.Generated), Record(clientIp, "a.example.test", "/6", now, RequestOutcome.Noise)
         };
         await using (var scope = Database.CreateScope())
@@ -72,8 +94,8 @@ public sealed class RequestRepositoryTests : DatabaseTests
 
         await using var readScope = Database.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IRequestRepository>();
-        var all = await repository.GetTimingsAsync([clientIp, "::ffff:" + clientIp], 0, 10, CancellationToken.None);
-        var afterFirst = await repository.GetTimingsAsync([clientIp, "::ffff:" + clientIp], all[0].Id, 1, CancellationToken.None);
+        var all = await repository.GetTimingsAsync(clientIp, 0, 10, CancellationToken.None);
+        var afterFirst = await repository.GetTimingsAsync(clientIp, all[0].Id, 1, CancellationToken.None);
         var clients = await repository.GetClientIpsAsync(CancellationToken.None);
 
         CollectionAssert.AreEqual(new[]
@@ -84,7 +106,7 @@ public sealed class RequestRepositoryTests : DatabaseTests
         Assert.AreEqual((5, 200), (all[0].DurationMs, all[0].ResponseStatus));
         CollectionAssert.IsSubsetOf(new[]
         {
-            clientIp, "::ffff:" + clientIp
+            clientIp, clientIp + "0"
         }, clients);
     }
 
@@ -138,7 +160,7 @@ public sealed class RequestRepositoryTests : DatabaseTests
 
         await using var readScope = Database.CreateScope();
         var left = await readScope.ServiceProvider.GetRequiredService<IRequestRepository>()
-            .GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.Id, SortDirection.Desc, 0, 10, CancellationToken.None);
+            .GetPageAsync(clientIp, null, null, null, null, null, null, null, null, RequestOrder.ReceivedAt, SortDirection.Desc, 0, 10, CancellationToken.None);
         CollectionAssert.AreEqual(new[]
         {
             "new.example.test"

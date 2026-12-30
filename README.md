@@ -26,7 +26,6 @@ report with their request log attached; the reports that bounce show up next to 
 | `DB_CONNECTION_STRING`         |                | PostgreSQL                                                                    |
 | `TRAP_PORT`, `MANAGEMENT_PORT` | `8080`, `8081` | Catch-all; health and metrics                                                 |
 | `TRUSTED_NETWORKS`             | `10.0.0.0/8`   | Proxies trusted with `X-Forwarded-For`                                        |
-| `GENERATION_MAX_ATTEMPTS`      | `3`            | Broken answers before a path gets a 404                                       |
 | `STATIC_EXTENSIONS`            | built in       | Extensions of static files, unless set in the admin                           |
 | `STATIC_PATTERN`               |                | Regular expression for static files instead of the extensions                 |
 | `MAX_TARGET_LENGTH`            | `1024`         | Longer paths get a 414 without the model, at most 2048                        |
@@ -52,7 +51,7 @@ report with their request log attached; the reports that bounce show up next to 
 | `DB_CONNECTION_STRING`                        |                  | PostgreSQL                                                  |
 | `LLM_URL`                                     |                  | Model servers: a headless service or comma-separated URLs   |
 | `GENERATION_WORKERS`                          | `6`              | Concurrent generations per instance                         |
-| `GENERATION_MAX_ATTEMPTS`                     | `3`              | As for the trap                                             |
+| `GENERATION_MAX_ATTEMPTS`                     | `3`              | Broken answers before a path gets a 404                     |
 | `LLM_MAX_TOKENS`, `LLM_TEMPERATURE`           | `1024`, `0.7`    |                                                             |
 | `LLM_TOP_P`, `LLM_TOP_K`, `LLM_MIN_P`         | `0.8`, `20`, `0` | Sampling, as Qwen recommends for the model                  |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_STARTTLS`     | `587`, `true`    |                                                             |

@@ -49,7 +49,8 @@ public sealed class EntryWatcherTests
                 {
                     Id = 4,
                     Status = EntryStatus.Failed,
-                    Attempts = 3
+                    Attempts = 1,
+                    Exhausted = true
                 }
             ]);
         using var watcher = Create(repository.Object);
@@ -72,7 +73,7 @@ public sealed class EntryWatcherTests
                 {
                     Id = 4,
                     Status = EntryStatus.Failed,
-                    Attempts = 1
+                    Attempts = 5
                 }
             ]);
         using var watcher = Create(repository.Object);

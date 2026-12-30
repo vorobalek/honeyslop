@@ -106,9 +106,8 @@ internal sealed partial class RequestLogWriter(
             .. batch
                 .Where(x => x.Record.Outcome is RequestOutcome.Hit or RequestOutcome.Generated or RequestOutcome.Abandoned ||
                             x is { IsUpdate: true, Record.Outcome: RequestOutcome.Noise })
-                .Select(x => x.Record)
-                .Select(x => IPAddress.TryParse(x.ClientIp, out var address) ? ClientAddress.Key(address) : null)
-                .OfType<string>()
+                .Select(x => x.Record.ClientIp)
+                .Where(x => x.Length > 0)
                 .Distinct(StringComparer.Ordinal)
         ];
     }

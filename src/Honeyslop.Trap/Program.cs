@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using Honeyslop.Common;
 using Honeyslop.Data;
-using Honeyslop.Data.Entities;
+using Honeyslop.Data.Configuration;
 using Honeyslop.Data.Enums;
 using Honeyslop.Trap.Caching;
 using Honeyslop.Trap.Caching.Internals;
@@ -52,9 +52,7 @@ await Host
                 .AddHostedService<RequestLogWriter>()
                 .AddScoped<ITrapHandler, TrapHandler>()
                 .AddHostedService<HitFlushService>()
-                .AddHostedService(serviceProvider => ActivatorUtilities.CreateInstance<ChangeListener>(
-                    serviceProvider,
-                    AppConfiguration.DbConnectionString))
+                .AddHostedService<ChangeListener>()
                 .AddHealthChecks();
             services
                 .AddOptions<TrapOptions>()
@@ -62,13 +60,12 @@ await Host
                 {
                     x.InstanceName = AppConfiguration.InstanceName;
                     x.MaxWaiters = GenerationConfiguration.MaxWaiters;
-                    x.MaxAttempts = GenerationConfiguration.MaxAttempts;
                     x.MaxRequestBodyBytes = GenerationConfiguration.MaxRequestBodyBytes;
                     x.MemoryCacheDuration = TimeSpan.FromSeconds(GenerationConfiguration.MemoryCacheSeconds);
                     x.MemoryCacheSizeLimit = GenerationConfiguration.MemoryCacheMegabytes * 1024L * 1024L;
                     x.HitFlushInterval = TimeSpan.FromSeconds(GenerationConfiguration.HitFlushSeconds);
-                    x.Requests.Apply(GenerationConfiguration.MaxTargetLength, GenerationConfiguration.StaticExtensions, GenerationConfiguration.StaticPattern);
-                    x.ResponseDelay = TimeSpan.FromMilliseconds(Math.Clamp(GenerationConfiguration.ResponseDelayMilliseconds, 0, Entry.ResponseDelayMaxMilliseconds));
+                    ServingConfiguration.Apply(x.Requests);
+                    x.ResponseDelay = TimeSpan.FromMilliseconds(ServingConfiguration.ResponseDelayMilliseconds);
                     x.NoiseDirectory = AppConfiguration.NoiseDirectory;
                 });
             services

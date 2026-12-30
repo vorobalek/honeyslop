@@ -32,7 +32,7 @@ public static class OrderExtensions
         public (RequestOrder Order, SortDirection Direction) ToOrder()
         {
             return sort is null
-                ? (RequestOrder.Id, SortDirection.Desc)
+                ? (RequestOrder.ReceivedAt, SortDirection.Desc)
                 : (sort.Column switch
                 {
                     RequestColumn.Client => RequestOrder.ClientIp,
@@ -43,7 +43,7 @@ public static class OrderExtensions
                     RequestColumn.Code => RequestOrder.ResponseStatus,
                     RequestColumn.Duration => RequestOrder.DurationMs,
                     RequestColumn.UserAgent => RequestOrder.UserAgent,
-                    _ => RequestOrder.Id
+                    _ => RequestOrder.ReceivedAt
                 }, sort.Direction);
         }
     }

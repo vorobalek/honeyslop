@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Honeyslop.Admin.Mcp.Records;
+namespace Honeyslop.Common;
 
 // Tells a value given as null, which clears, from one that is not given at all, which keeps.
 [JsonConverter(typeof(OptionalConverterFactory))]

@@ -21,6 +21,8 @@ internal sealed partial class DatabaseMigrator(
 
         var pending = (await dbContext.Database.GetPendingMigrationsAsync(cancellationToken)).ToArray();
         LogApplying(logger, pending.Length, string.Join(", ", pending));
+        // A migration may rewrite a table of any size.
+        dbContext.Database.SetCommandTimeout(TimeSpan.FromHours(1));
         await dbContext.Database.MigrateAsync(cancellationToken);
         LogUpToDate(logger);
         await instanceRepository.ReportAsync(ComponentKind.Migrator, AppConfiguration.InstanceName, BuildInfo.Commit, DateTimeOffset.UtcNow, cancellationToken);

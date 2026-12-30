@@ -1,5 +1,6 @@
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
+using Honeyslop.Data.Requests;
 using Microsoft.EntityFrameworkCore;
 
 namespace Honeyslop.Data.Extensions;
@@ -63,7 +64,7 @@ internal static class EntryQueryableExtensions
         {
             if (!string.IsNullOrWhiteSpace(clientIp))
             {
-                var exactIp = clientIp.Trim();
+                var exactIp = ClientAddress.ParseOrDefault(clientIp) ?? clientIp.Trim();
                 query = query.Where(x => x.ClientIp == exactIp);
             }
 

@@ -4,79 +4,58 @@ using Honeyslop.Admin.Core.Services;
 using Honeyslop.Admin.Live.Contracts;
 using Honeyslop.Admin.Live.Enums;
 using Honeyslop.Common.Serializers;
+using Honeyslop.Data.Notifications;
 using Honeyslop.Llm.Contracts;
-using Npgsql;
 
 namespace Honeyslop.Admin.Live;
 
 internal sealed partial class PostgresNotificationListener(
-    string connectionString,
+    ChangeFeed feed,
     ILiveSubscriptions subscriptions,
     IJsonSerializer<GenerationOutputDto> outputSerializer,
     IGenerationOutputStore outputStore,
     IPublicView publicView,
-    TimeProvider timeProvider,
     ILogger<PostgresNotificationListener> logger) : BackgroundService
 {
-    private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(5);
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var builder = new NpgsqlConnectionStringBuilder(connectionString)
-        {
-            KeepAlive = 30,
-            Pooling = false
-        };
-        while (!stoppingToken.IsCancellationRequested)
-            try
-            {
-                await using var connection = new NpgsqlConnection(builder.ConnectionString);
-                connection.Notification += (_, notification) => Dispatch(notification.Channel, notification.Payload);
-                await connection.OpenAsync(stoppingToken);
-                await using (var command = new NpgsqlCommand("listen honeyslop_entries; listen honeyslop_requests; listen honeyslop_outputs; listen honeyslop_reports; listen honeyslop_settings; listen honeyslop_clients; listen honeyslop_favorites;",
-                                 connection))
-                {
-                    await command.ExecuteNonQueryAsync(stoppingToken);
-                }
+        return feed.ListenAsync(
+            [Channels.Entries, Channels.Requests, Channels.Outputs, Channels.Reports, Channels.Settings, Channels.Clients, Channels.Favorites],
+            OnConnected,
+            Dispatch,
+            exception => LogDisconnected(logger, exception),
+            stoppingToken);
+    }
 
-                LogListening(logger);
-                subscriptions.PublishEverything();
-                while (!stoppingToken.IsCancellationRequested)
-                    await connection.WaitAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-            }
-            catch (Exception exception)
-            {
-                LogDisconnected(logger, exception);
-                await Task.Delay(ReconnectDelay, timeProvider, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
-            }
+    private void OnConnected()
+    {
+        LogListening(logger);
+        subscriptions.PublishEverything();
     }
 
     private void Dispatch(string channel, string payload)
     {
-        if (channel == "honeyslop_settings")
+        if (channel == Channels.Settings)
         {
             publicView.Reset();
         }
-        else if (channel == "honeyslop_requests")
+        else if (channel == Channels.Requests)
         {
             subscriptions.Publish(new LiveChange(LiveTopic.Requests));
         }
-        else if (channel == "honeyslop_reports")
+        else if (channel == Channels.Reports)
         {
             subscriptions.Publish(new LiveChange(LiveTopic.Reports));
         }
-        else if (channel == "honeyslop_clients")
+        else if (channel == Channels.Clients)
         {
             subscriptions.Publish(new LiveChange(LiveTopic.Clients));
         }
-        else if (channel == "honeyslop_favorites")
+        else if (channel == Channels.Favorites)
         {
             subscriptions.Publish(new LiveChange(LiveTopic.Favorites));
         }
-        else if (channel == "honeyslop_outputs")
+        else if (channel == Channels.Outputs)
         {
             if (outputSerializer.Deserialize(payload) is not { } output)
                 return;

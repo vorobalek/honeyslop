@@ -65,7 +65,9 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
             RequestOrder.ResponseStatus => query.SortBy(x => x.ResponseStatus, direction).ThenByDescending(x => x.Id),
             RequestOrder.DurationMs => query.SortBy(x => x.DurationMs, direction).ThenByDescending(x => x.Id),
             RequestOrder.UserAgent => query.SortBy(x => x.UserAgent ?? string.Empty, direction).ThenByDescending(x => x.Id),
-            _ => query.SortBy(x => x.Id, direction)
+            // A request is logged once it is answered, so the ids do not follow the times.
+            _ when direction == SortDirection.Asc => query.OrderBy(x => x.ReceivedAt).ThenBy(x => x.Id),
+            _ => query.OrderByDescending(x => x.ReceivedAt).ThenByDescending(x => x.Id)
         };
         return query
             .Skip(pageNumber * pageSize)
@@ -207,12 +209,12 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
             .ToArrayAsync(cancellationToken);
     }
 
-    public Task<RequestRecord[]> GetTimingsAsync(IReadOnlyCollection<string> clientIps, long afterId, int limit, CancellationToken cancellationToken)
+    public Task<RequestRecord[]> GetTimingsAsync(string clientIp, long afterId, int limit, CancellationToken cancellationToken)
     {
         return dbContext
             .Requests
             .AsNoTracking()
-            .Where(x => clientIps.Contains(x.ClientIp) && x.Id > afterId)
+            .Where(x => x.ClientIp == clientIp && x.Id > afterId)
             .Where(x => x.Outcome == RequestOutcome.Hit ||
                         x.Outcome == RequestOutcome.Generated ||
                         x.Outcome == RequestOutcome.Abandoned ||
@@ -269,7 +271,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
                 Targets = x.Select(y => y.Target).Distinct().Count(),
                 FirstSeenAt = x.Min(y => y.ReceivedAt),
                 LastSeenAt = x.Max(y => y.ReceivedAt),
-                LastUserAgent = x.OrderByDescending(y => y.Id).Select(y => y.UserAgent).FirstOrDefault()
+                LastUserAgent = x.OrderByDescending(y => y.ReceivedAt).ThenByDescending(y => y.Id).Select(y => y.UserAgent).FirstOrDefault()
             });
     }
 
