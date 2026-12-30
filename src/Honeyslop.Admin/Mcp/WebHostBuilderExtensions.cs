@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Honeyslop.Admin.Configuration;
 using Honeyslop.Admin.Core.Exceptions;
-using Honeyslop.Admin.Mcp.Tools;
+using Honeyslop.Admin.Mcp.Records;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using ModelContextProtocol;
 using ModelContextProtocol.AspNetCore.Authentication;
@@ -16,10 +16,12 @@ public static class WebHostBuilderExtensions
     public const string Path = "/mcp";
     private const string Policy = "mcp";
 
-    // Preserve the pre-2.4.1 tool response format for optional DTO fields.
     internal static JsonSerializerOptions ToolJsonOptions { get; } = new(McpJsonUtilities.DefaultOptions)
     {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        Converters =
+        {
+            new JsonStringEnumConverter<RecordKind>()
+        }
     };
 
     extension(IWebHostBuilder builder)
@@ -60,27 +62,28 @@ public static class WebHostBuilderExtensions
                         .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
                         .RequireAuthenticatedUser());
                 services
+                    .AddTransient<IRecords, EntryRecords>()
+                    .AddTransient<IRecords, ClientRecords>()
+                    .AddTransient<IRecords, RequestRecords>()
+                    .AddTransient<IRecords, ReportRecords>()
+                    .AddTransient<IRecords, ContactRecords>()
+                    .AddTransient<IRecords, SettingRecords>()
+                    .AddTransient<IRecords, GeneratorRecords>()
+                    .AddTransient<IRecords, VersionRecords>()
                     .AddMcpServer(options => options.ServerInfo = new Implementation
                     {
                         Name = "honeyslop",
                         Version = "1.0"
                     })
                     .WithHttpTransport(options => options.Stateless = true)
-                    .WithTools<Entries>(serializerOptions: ToolJsonOptions)
-                    .WithTools<Requests>(serializerOptions: ToolJsonOptions)
-                    .WithTools<Clients>(serializerOptions: ToolJsonOptions)
-                    .WithTools<Tools.Reports>(serializerOptions: ToolJsonOptions)
-                    .WithTools<BlockedContacts>(serializerOptions: ToolJsonOptions)
-                    .WithTools<Generators>(serializerOptions: ToolJsonOptions)
-                    .WithTools<Settings>(serializerOptions: ToolJsonOptions)
-                    .WithTools<Versions>(serializerOptions: ToolJsonOptions)
+                    .WithTools<RecordTools>(serializerOptions: ToolJsonOptions)
                     .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
                     {
                         try
                         {
                             return await next(context, cancellationToken);
                         }
-                        catch (Exception exception) when (exception is AccessDeniedException or McpException)
+                        catch (Exception exception) when (exception is AccessDeniedException or McpException or JsonException or ArgumentException)
                         {
                             return new CallToolResult
                             {

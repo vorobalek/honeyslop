@@ -17,7 +17,7 @@ internal sealed class BlockedContactsService(
     {
         await access.EnsureCanReadAsync(cancellationToken);
         var page = Math.Max(0, query.Page);
-        var items = await repository.GetPageAsync(query.Search, page, IBlockedContactsService.PageSize, cancellationToken);
+        var items = await repository.GetPageAsync(query.Search, page, query.PageSize, cancellationToken);
         var total = await repository.CountAsync(query.Search, cancellationToken);
         var canOperate = access.Viewer.CanOperate;
         return new BlockedContactsPageDto(
@@ -25,7 +25,7 @@ internal sealed class BlockedContactsService(
                 [.. items.Select(x => new BlockedContactDto(x.Contact, x.Note, canOperate ? x.CreatedBy : null, x.CreatedAt))],
                 total,
                 page,
-                IBlockedContactsService.PageSize),
+                query.PageSize),
             await serverTime.GetNowAsync(cancellationToken));
     }
 

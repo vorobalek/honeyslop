@@ -49,10 +49,10 @@ internal sealed partial class ClientsService(
             : null;
         var total = await requestRepository.CountClientsAsync(since, only, cancellationToken);
         var (order, direction) = query.Sort.ToOrder();
-        var clients = await requestRepository.GetClientsAsync(since, only, order, direction, page, IClientsService.PageSize, cancellationToken);
+        var clients = await requestRepository.GetClientsAsync(since, only, order, direction, page, query.PageSize, cancellationToken);
         var learning = (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop.AutoDelayEnabled;
         return new ClientsPageDto(
-            new PagedDto<ClientActivity>(clients, total, page, IClientsService.PageSize),
+            new PagedDto<ClientActivity>(clients, total, page, query.PageSize),
             countryLookup.FindAll(clients.Select(x => x.ClientIp)),
             await clientDelayRepository.FindAllAsync(clients.Select(x => x.ClientIp), cancellationToken),
             learning ? await clientProbeRepository.FindAllAsync(clients.Select(x => x.ClientIp), cancellationToken) : new Dictionary<string, int>(),

@@ -26,9 +26,9 @@ internal sealed class RequestsService(
         var page = Math.Max(0, query.Page);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var total = await requestRepository.CountAsync(query.Filter, cancellationToken);
-        var requests = await requestRepository.GetPageAsync(query.Filter, query.Sort, page, IRequestsService.PageSize, cancellationToken);
+        var requests = await requestRepository.GetPageAsync(query.Filter, query.Sort, page, query.PageSize, cancellationToken);
         return new RequestsPageDto(
-            new PagedDto<RequestRecord>(requests, total, page, IRequestsService.PageSize),
+            new PagedDto<RequestRecord>(requests, total, page, query.PageSize),
             countryLookup.FindAll(requests.Select(x => x.ClientIp)),
             await clientDelayRepository.FindAllAsync(requests.Select(x => x.ClientIp), cancellationToken),
             (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop.AutoDelayEnabled

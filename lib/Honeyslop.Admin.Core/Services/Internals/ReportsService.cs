@@ -26,9 +26,9 @@ internal sealed class ReportsService(
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var total = await abuseReportRepository.CountAsync(cancellationToken);
         var (order, direction) = query.Sort.ToOrder();
-        var reports = await abuseReportRepository.GetPageAsync(order, direction, page, IReportsService.PageSize, cancellationToken);
+        var reports = await abuseReportRepository.GetPageAsync(order, direction, page, query.PageSize, cancellationToken);
         return new ReportsPageDto(
-            new PagedDto<ReportDto>([.. reports.Select(x => x.ToRow(access.Viewer))], total, page, IReportsService.PageSize),
+            new PagedDto<ReportDto>([.. reports.Select(x => x.ToRow(access.Viewer))], total, page, query.PageSize),
             countryLookup.FindAll(reports.Select(x => x.ClientIp)),
             await clientFavoriteRepository.FindAllAsync(reports.Select(x => x.ClientIp), cancellationToken),
             asOf);
@@ -60,7 +60,7 @@ internal sealed class ReportsService(
         var page = Math.Max(0, query.Page);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var since = query.Days > 0 ? asOf.AddDays(-query.Days) : DateTimeOffset.MinValue;
-        var contacts = await bounceRepository.GetContactsPageAsync(since, query.Search, page, IReportsService.PageSize, cancellationToken);
+        var contacts = await bounceRepository.GetContactsPageAsync(since, query.Search, page, query.PageSize, cancellationToken);
         var total = await bounceRepository.CountContactsAsync(since, query.Search, cancellationToken);
         string[] blocked =
         [
@@ -68,7 +68,7 @@ internal sealed class ReportsService(
             .Select(x => x.Contact)
         ];
         return new BouncedContactsPageDto(
-            new PagedDto<BouncedContactDto>([.. contacts.Select(x => x.ToDto(blocked))], total, page, IReportsService.PageSize),
+            new PagedDto<BouncedContactDto>([.. contacts.Select(x => x.ToDto(blocked))], total, page, query.PageSize),
             asOf);
     }
 }
