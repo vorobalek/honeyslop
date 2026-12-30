@@ -66,8 +66,66 @@ jobs:
   render-audit:
     uses: ./.github/workflows/render-audit.yml
 
+  noise-lookup:
+    runs-on: ubuntu-latest
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+      hit: ${{ steps.lookup.outputs.cache-hit }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Derive the cache key from the noise stage
+        id: key
+        run: |
+          stage=$(sed -n '/^FROM .* AS noise$/,/^$/p' Dockerfile)
+          test -n "$stage"
+          echo "key=noise-$(echo "$stage" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Look for the noise files
+        id: lookup
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/noise-context
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+  # Takes about 8 minutes, so the environment makes an operator approve it.
+  noise-generate:
+    needs: [noise-lookup, test, web, render-audit]
+    if: needs.noise-lookup.outputs.hit != 'true'
+    runs-on: ubuntu-latest
+    environment: noise-generation
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # Another run may have saved the files while this one waited. Saves them when the job ends.
+      - name: Cache the noise files
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/noise-context
+          key: ${{ needs.noise-lookup.outputs.key }}
+
+      - name: Generate the noise files
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/noise-context"
+          docker build -t noise . --pull --target noise
+          docker create --name noise-files noise
+          docker cp noise-files:/noise "$RUNNER_TEMP/noise-context/noise"
+          for tier in 1 2 3; do test -s "$RUNNER_TEMP/noise-context/noise/noise$tier"; done
+
   build-and-push:
-    needs: [test, web, render-audit]
+    needs: [test, web, render-audit, noise-lookup, noise-generate]
+    if: >-
+      !cancelled()
+      && needs.test.result == 'success'
+      && needs.web.result == 'success'
+      && needs.render-audit.result == 'success'
+      && needs.noise-lookup.result == 'success'
+      && (needs.noise-generate.result == 'success' || needs.noise-lookup.outputs.hit == 'true')
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -84,29 +142,16 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@v4
-
-      - name: Build the noise files or take them from the cache
+      - name: Take the noise files from the cache
         if: matrix.service == 'trap'
-        uses: docker/build-push-action@v7
+        uses: actions/cache/restore@v6
         with:
-          context: .
-          target: noise
-          pull: true
-          cache-from: type=gha,scope=noise
-          cache-to: type=gha,scope=noise
+          path: ${{ runner.temp }}/noise-context
+          key: ${{ needs.noise-lookup.outputs.key }}
+          fail-on-cache-miss: true
 
       - name: Build image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          target: ${{ matrix.service }}
-          pull: true
-          load: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest
-          build-args: COMMIT=${{ github.sha }}
-          cache-from: type=gha,scope=noise
+        run: docker build -t "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest" . --pull --build-arg "COMMIT=${{ github.sha }}" --target "${{ matrix.service }}" ${{ matrix.service == 'trap' && '--build-context "noise=$RUNNER_TEMP/noise-context"' || '' }}
 
       - name: Push image
         run: docker push "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest"
