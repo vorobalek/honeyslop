@@ -80,7 +80,7 @@ public sealed class TrapHandlerTests
         };
         var chosen = ReadyEntry(3);
         (chosen.Method, chosen.Host, chosen.Target, chosen.Status) = ("GET", "static.example.test", "/file", EntryStatus.Expired);
-        var hash = EntryKey.Create("GET", "static.example.test", "/file").Hash;
+        var hash = RequestKey.Create("GET", "static.example.test", "/file").Hash;
         chosen.KeyHash = hash;
         sut.Repository.Setup(x => x.GetByIdOrDefaultAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(chosen);
         sut.Repository
@@ -98,6 +98,35 @@ public sealed class TrapHandlerTests
         Assert.AreEqual((RequestOutcome.Hit, 7L, "/favicon.ico"), (record.Outcome, record.EntryId, record.Target));
         sut.Repository.Verify(x => x.GetByIdOrDefaultAsync(3, It.IsAny<CancellationToken>()), Times.Once);
         sut.Repository.Verify(x => x.GetByKeyHashOrDefaultAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_EntryForStatic_AnswersStaticFilesUntilItExpiresAndIsNeverGenerated()
+    {
+        using var sut = new Sut();
+        sut.CurrentSettings = sut.CurrentSettings with
+        {
+            StaticAnswer = StaticAnswer.Entry,
+            StaticEntryId = 3,
+            StaticStatus = 410
+        };
+        var written = ReadyEntry(3);
+        (written.ForStatic, written.KeyHash) = (true, EntryKey.ForStatic().Hash);
+        sut.Repository.Setup(x => x.GetByIdOrDefaultAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(written);
+        sut.Repository
+            .SetupSequence(x => x.GetByKeyHashOrDefaultAsync(written.KeyHash, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Entry?)null)
+            .ReturnsAsync(written);
+
+        var gone = Request("GET", "/favicon.ico");
+        await sut.Handler.HandleAsync(gone);
+        var served = Request("GET", "/logo.png");
+        await sut.Handler.HandleAsync(served);
+
+        Assert.AreEqual(410, gone.Response.StatusCode);
+        Assert.AreEqual(RequestOutcome.Static, sut.LoggedRecord().Outcome);
+        Assert.AreEqual("APP_KEY=base64:fake", Body(served));
+        sut.Repository.Verify(x => x.TryAddAsync(It.IsAny<Entry>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [TestMethod]
@@ -435,7 +464,7 @@ public sealed class TrapHandlerTests
         using var sut = new Sut();
         sut.Repository
             .Setup(x => x.GetByKeyHashOrDefaultAsync(
-                It.Is<byte[]>(hash => hash.SequenceEqual(EntryKey.Create("GET", "kms.example.test", "/.env").Hash)),
+                It.Is<byte[]>(hash => hash.SequenceEqual(RequestKey.Create("GET", "kms.example.test", "/.env").Hash)),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(ReadyEntry(7));
 
@@ -709,7 +738,7 @@ public sealed class TrapHandlerTests
         Assert.AreEqual("zgrab/0.x", queued.UserAgent);
         Assert.AreEqual("{\"login\":\"admin\"}", queued.RequestBody);
         StringAssert.Contains(queued.RequestHeaders, "User-Agent: zgrab/0.x\n");
-        CollectionAssert.AreEqual(EntryKey.Create("POST", "kms.example.test", "/api/login?next=%2F").Hash, queued.KeyHash);
+        CollectionAssert.AreEqual(RequestKey.Create("POST", "kms.example.test", "/api/login?next=%2F").Hash, queued.KeyHash);
         var record = sut.LoggedRecord();
         Assert.AreEqual(RequestOutcome.Generated, record.Outcome);
         Assert.AreEqual(42, record.EntryId);

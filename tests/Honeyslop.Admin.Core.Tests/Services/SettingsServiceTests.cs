@@ -166,6 +166,15 @@ public sealed class SettingsServiceTests
     }
 
     [TestMethod]
+    public async Task SaveAsync_Anonymous_IsDenied()
+    {
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
+            Service(ViewerDto.Anonymous).SaveAsync(HoneyslopSettings.Default, CancellationToken.None));
+
+        _settings.Verify(x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [TestMethod]
     public async Task SavePersonalAsync_Anonymous_IsDenied()
     {
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>

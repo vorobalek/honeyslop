@@ -175,9 +175,9 @@ internal sealed partial class GenerationWorker(
         Func<string, CancellationToken, Task> dispatched,
         CancellationToken cancellationToken)
     {
-        var profile = RequestProfiler.Profile(entry.Host, entry.Target, entry.RequestBody);
-        var asked = !string.IsNullOrWhiteSpace(entry.Guidance);
-        if (!asked && FixedResponses.Respond(entry.Host, entry.Target, profile, settings.AllowRefusals) is { } fixedResponse)
+        var profile = RequestProfiler.Profile(entry);
+        var asked = entry.ForStatic || !string.IsNullOrWhiteSpace(entry.Guidance);
+        if (!asked && FixedResponses.Respond(entry.Host!, entry.Target!, profile, settings.AllowRefusals) is { } fixedResponse)
             return (fixedResponse, null);
 
         var completion = await llmDispatcher.CompleteAsync(
@@ -191,10 +191,10 @@ internal sealed partial class GenerationWorker(
 
         var parsed = LlmResponseParser.Parse(completion.Content);
         var mayRefuse = asked || settings.AllowRefusals && profile.Refusable;
-        if (!asked && mayRefuse && parsed.Status == StatusCodes.Status404NotFound && FixedResponses.NotFound(profile.Server, entry.Host, entry.Target) is { } notFound)
+        if (!asked && mayRefuse && parsed.Status == StatusCodes.Status404NotFound && FixedResponses.NotFound(profile.Server, entry.Host!, entry.Target!) is { } notFound)
             return (notFound, completion);
 
-        return (responseSanitizer.Sanitize(parsed, entry.Host, profile, mayRefuse), completion);
+        return (responseSanitizer.Sanitize(parsed, entry.Host ?? string.Empty, profile, mayRefuse), completion);
     }
 
     private async Task StreamOutputAsync(long entryId, LatestProgress progress, CancellationToken cancellationToken)
@@ -266,9 +266,9 @@ internal sealed partial class GenerationWorker(
     static partial void LogGenerated(
         ILogger<GenerationWorker> logger,
         long entryId,
-        string method,
-        string host,
-        string target,
+        string? method,
+        string? host,
+        string? target,
         int status,
         int elapsedMs,
         int? completionTokens);
@@ -277,18 +277,18 @@ internal sealed partial class GenerationWorker(
     static partial void LogRequeued(
         ILogger<GenerationWorker> logger,
         long entryId,
-        string method,
-        string host,
-        string target,
+        string? method,
+        string? host,
+        string? target,
         string reason);
 
     [LoggerMessage(LogLevel.Warning, "Generation of entry {entryId} {method} {host}{target} failed on attempt {attempt} after {elapsedMs}ms: {error}")]
     static partial void LogFailed(
         ILogger<GenerationWorker> logger,
         long entryId,
-        string method,
-        string host,
-        string target,
+        string? method,
+        string? host,
+        string? target,
         int attempt,
         int elapsedMs,
         string error);

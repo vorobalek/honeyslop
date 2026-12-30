@@ -69,9 +69,9 @@ const BUDGETS: Record<string, Budget> = {
         max: { ChangeSelectedButton: 1 },
     },
     'open a new entry': {
-        renders: 6,
+        renders: 7,
         forbidden: [...STILL, ...ENTRY_LIST, 'ChangeSelectedButton', 'ExpireSelectedButton', 'RowCheckbox'],
-        max: { NewEntryButton: 1, ResponseChangeDialog: 1, RequestFields: 1 },
+        max: { NewEntryButton: 1, ResponseChangeDialog: 1, RequestFields: 1, RequestContextFields: 1 },
     },
     'close the new entry': {
         renders: 1,

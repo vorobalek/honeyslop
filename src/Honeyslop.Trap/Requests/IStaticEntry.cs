@@ -4,5 +4,5 @@ namespace Honeyslop.Trap.Requests;
 
 public interface IStaticEntry
 {
-    ValueTask<EntryKey?> FindRequestAsync(long entryId, CancellationToken cancellationToken);
+    ValueTask<EntryKey?> FindKeyAsync(long entryId, CancellationToken cancellationToken);
 }

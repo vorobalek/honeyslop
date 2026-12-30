@@ -66,7 +66,7 @@ public sealed class Entries(IEntriesService entriesService)
 
     [McpServerTool(Name = "regenerate_entries", Title = "Regenerate cached responses", Destructive = true, Idempotent = false)]
     [Description(
-        "Expires these cached responses and queues each path to be generated again, optionally with guidance for the model such as the software to answer as. An expired entry is changed only when its path has no newer entry. Returns the ids of the new entries, or what was wrong.")]
+        "Expires these cached responses and queues each path to be generated again, optionally with guidance for the model such as the software to answer as. Entries for static files have no request, so they need the guidance and are left alone without it. An expired entry is changed only when its path has no newer entry. Returns the ids of the new entries, or what was wrong.")]
     public Task<EntryChangeDto> RegenerateAsync(
         [Description("Entry ids.")] long[] ids,
         [Description("Guidance for the model, at most 2048 characters.")]
@@ -93,7 +93,7 @@ public sealed class Entries(IEntriesService entriesService)
 
     [McpServerTool(Name = "create_entry", Title = "Create an entry for generation", Destructive = false, Idempotent = false)]
     [Description(
-        "Creates an entry for a request nobody has made yet and queues it for the model, optionally with guidance such as the software to answer as. Method, host and path make the cache key; headers and body only help the model. Refused when the request already has an entry. Returns the id of the new entry, or what was wrong.")]
+        "Creates an entry for a request nobody has made yet and queues it for the model, optionally with guidance such as the software to answer as. Method, host and path make the cache key; headers and body only help the model. For a response to static files use create_static_entry instead. Refused when the request already has an entry. Returns the id of the new entry, or what was wrong.")]
     public Task<EntryChangeDto> CreateAsync(
         [Description("GET, HEAD, POST, PUT, PATCH or DELETE; HEAD is cached as GET.")]
         string method,
@@ -106,16 +106,14 @@ public sealed class Entries(IEntriesService entriesService)
         [Description("Request body.")] string? requestBody = null,
         [Description("Guidance for the model, at most 2048 characters.")]
         string? guidance = null,
-        [Description("Allow a path the settings treat as a static file, for an entry that answers static files.")]
-        bool forStatic = false,
         CancellationToken cancellationToken = default)
     {
-        return entriesService.CreateAsync(new EntryRequestDto(method, host, path, requestHeaders, requestBody, forStatic), guidance, cancellationToken);
+        return entriesService.CreateAsync(new EntryRequestDto(method, host, path, requestHeaders, requestBody), guidance, cancellationToken);
     }
 
     [McpServerTool(Name = "create_entry_with_response", Title = "Create an entry with a written response", Destructive = false, Idempotent = false)]
     [Description(
-        "Creates an entry for a request nobody has made yet and serves the given response for it. Method, host and path make the cache key. Headers the server sets itself, such as Content-Length, are refused; Content-Type defaults to text/html. Refused when the request already has an entry. Returns the id of the new entry, or what was wrong.")]
+        "Creates an entry for a request nobody has made yet and serves the given response for it. Method, host and path make the cache key; nothing else about the request matters to a written response. For a response to static files use create_static_entry_with_response instead. Headers the server sets itself, such as Content-Length, are refused; Content-Type defaults to text/html. Refused when the request already has an entry. Returns the id of the new entry, or what was wrong.")]
     public Task<EntryChangeDto> CreateWithResponseAsync(
         [Description("GET, HEAD, POST, PUT, PATCH or DELETE; HEAD is cached as GET.")]
         string method,
@@ -128,17 +126,37 @@ public sealed class Entries(IEntriesService entriesService)
         [Description("Response body.")] string body,
         [Description("Response headers by name.")]
         Dictionary<string, string>? headers = null,
-        [Description("Request headers, one Name: value per line.")]
-        string? requestHeaders = null,
-        [Description("Request body.")] string? requestBody = null,
-        [Description("Allow a path the settings treat as a static file, for an entry that answers static files.")]
-        bool forStatic = false,
         CancellationToken cancellationToken = default)
     {
         return entriesService.CreateWithResponseAsync(
-            new EntryRequestDto(method, host, path, requestHeaders, requestBody, forStatic),
+            new EntryAddressDto(method, host, path),
             new EntryResponseDto(status, Headers(headers), body),
             cancellationToken);
+    }
+
+    [McpServerTool(Name = "create_static_entry", Title = "Create an entry for static files for generation", Destructive = false, Idempotent = false)]
+    [Description(
+        "Creates an entry for static files and queues it for the model, which writes the response from the guidance alone. It has no method, host or path, so no request finds it by itself: it is served only once update_settings makes it the staticEntryId with staticAnswer Entry. It never expires on its own. Returns the id of the new entry, or what was wrong.")]
+    public Task<EntryChangeDto> CreateStaticAsync(
+        [Description("What the model should write, at most 2048 characters.")]
+        string guidance,
+        CancellationToken cancellationToken = default)
+    {
+        return entriesService.CreateForStaticAsync(guidance, cancellationToken);
+    }
+
+    [McpServerTool(Name = "create_static_entry_with_response", Title = "Create an entry with a written response for static files", Destructive = false, Idempotent = false)]
+    [Description(
+        "Creates an entry with the given response for static files. It has no method, host or path, so no request finds it by itself: it is served only once update_settings makes it the staticEntryId with staticAnswer Entry. It never expires on its own. To have the model write the response use create_static_entry. Headers the server sets itself, such as Content-Length, are refused; Content-Type defaults to text/html. Returns the id of the new entry, or what was wrong.")]
+    public Task<EntryChangeDto> CreateStaticWithResponseAsync(
+        [Description("HTTP status, 200 to 599.")]
+        int status,
+        [Description("Response body.")] string body,
+        [Description("Response headers by name.")]
+        Dictionary<string, string>? headers = null,
+        CancellationToken cancellationToken = default)
+    {
+        return entriesService.CreateForStaticWithResponseAsync(new EntryResponseDto(status, Headers(headers), body), cancellationToken);
     }
 
     [McpServerTool(Name = "set_entry_delay", Title = "Delay the responses of entries", Destructive = false, Idempotent = true)]

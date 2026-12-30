@@ -14,9 +14,9 @@ type QueueTableProps = {
 
 const COLUMNS: readonly SortableColumn<EntryRowType, string>[] = [
     { label: 'Entry', value: (entry) => String(entry.id) },
-    { label: 'Method', value: (entry) => entry.method },
-    { label: 'Host', value: (entry) => entry.host },
-    { label: 'Path', value: (entry) => entry.target },
+    { label: 'Method', value: (entry) => entry.method ?? '' },
+    { label: 'Host', value: (entry) => entry.host ?? '' },
+    { label: 'Path', value: (entry) => entry.target ?? '' },
     { label: 'Queued for', className: 'number', value: (entry, asOf) => String(queuedFor(entry, asOf)) },
     { label: 'Last requested', className: 'number', value: (entry, asOf) => String(requestedAgo(entry, asOf) ?? '') },
 ];

@@ -22,6 +22,18 @@ internal sealed class PromptBuilder : IPromptBuilder
         Reply with JSON: {"status": <integer>, "headers": {"<Header-Name>": "<value>"}, "body": "<response body>"}, including the Content-Type header.
         """;
 
+    private const string StaticTemplate =
+        """
+        You are a web server. Reply with the HTTP response the owner of this server asks for.
+
+        Rules:
+        - Write all human-readable text in English.
+        - Reply with status 200 unless the owner asks for another one.
+        - The body holds at most 1500 characters.{retry}
+
+        Reply with JSON: {"status": <integer>, "headers": {"<Header-Name>": "<value>"}, "body": "<response body>"}, including the Content-Type header.
+        """;
+
     private const string GuidancePrefix = "\n- The owner of this server asks for this response: ";
 
     private const string RetryPrefix = "\n- The last reply to this request was turned down. ";
@@ -54,7 +66,11 @@ internal sealed class PromptBuilder : IPromptBuilder
 
     public LlmPrompt Build(Entry entry, bool allowRefusals)
     {
-        var profile = RequestProfiler.Profile(entry.Host, entry.Target, entry.RequestBody);
+        var retry = entry.Attempts > 0 && Rejections.HintFor(entry.Error) is { } hint ? RetryPrefix + hint : string.Empty;
+        if (entry.ForStatic)
+            return new LlmPrompt(StaticTemplate.Replace("{retry}", retry, StringComparison.Ordinal), "The owner asks for: " + entry.Guidance);
+
+        var profile = RequestProfiler.Profile(entry);
         var builder = new StringBuilder()
             .Append("Answer as: ").Append(profile.Subject).Append('\n')
             .Append(entry.Method).Append(' ').Append(entry.Target).Append(" HTTP/1.1\n")
@@ -73,9 +89,7 @@ internal sealed class PromptBuilder : IPromptBuilder
         var guidance = string.IsNullOrWhiteSpace(entry.Guidance)
             ? string.Empty
             : GuidancePrefix + string.Join(' ', entry.Guidance.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        if (entry.Attempts > 0 && Rejections.HintFor(entry.Error) is { } hint)
-            guidance += RetryPrefix + hint;
-        var system = Systems[(profile.Kind, profile.Refusable, allowRefusals)].Replace("{guidance}", guidance, StringComparison.Ordinal);
+        var system = Systems[(profile.Kind, profile.Refusable, allowRefusals)].Replace("{guidance}", guidance + retry, StringComparison.Ordinal);
         return new LlmPrompt(system, builder.ToString(), string.IsNullOrWhiteSpace(entry.Guidance) ? Statuses(profile.Kind, profile.Refusable, allowRefusals) : null);
     }
 

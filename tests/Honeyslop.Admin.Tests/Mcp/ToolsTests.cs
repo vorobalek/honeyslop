@@ -50,6 +50,24 @@ public sealed class ToolsTests
     }
 
     [TestMethod]
+    public async Task CreateWithAResponse_TakesARequestOnlyWhenTheEntryAnswersOne()
+    {
+        var entries = new Mock<IEntriesService>();
+        var tools = new Entries(entries.Object);
+
+        await tools.CreateWithResponseAsync("GET", "camera.example", "/SDK/webLanguage", 200, "page");
+        await tools.CreateStaticWithResponseAsync(203, "file");
+        await tools.CreateStaticAsync("a blank page");
+
+        entries.Verify(x => x.CreateWithResponseAsync(
+            new EntryAddressDto("GET", "camera.example", "/SDK/webLanguage"),
+            It.Is<EntryResponseDto>(y => y.Status == 200 && y.Body == "page"),
+            It.IsAny<CancellationToken>()));
+        entries.Verify(x => x.CreateForStaticAsync("a blank page", It.IsAny<CancellationToken>()));
+        entries.Verify(x => x.CreateForStaticWithResponseAsync(It.Is<EntryResponseDto>(y => y.Status == 203 && y.Body == "file"), It.IsAny<CancellationToken>()));
+    }
+
+    [TestMethod]
     public async Task ReplaceAsync_PassesTheHeadersAsNamedPairs()
     {
         var entries = new Mock<IEntriesService>();

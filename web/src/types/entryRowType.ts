@@ -3,9 +3,10 @@ import { EntryStateType } from './entryStateType';
 export interface EntryRowType {
     id: number;
     state: EntryStateType;
-    method: string;
-    host: string;
-    target: string;
+    forStatic: boolean;
+    method: string | null;
+    host: string | null;
+    target: string | null;
     responseStatus: number | null;
     bodyLength: number;
     hits: number;

@@ -32,6 +32,11 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
             .IsUnique()
             .HasFilter($"status <> {(int)EntryStatus.Expired}");
         modelBuilder
+            .Entity<Entry>()
+            .ToTable(x => x.HasCheckConstraint(
+                "ck_entry_request",
+                "num_nulls(method, host, target) = case when for_static then 3 else 0 end"));
+        modelBuilder
             .Entity<AbuseReport>()
             .HasIndex(x => x.ClientIp, "ix_abuse_report_client_ip_pending")
             .HasDatabaseName("ix_abuse_report_client_ip_pending")

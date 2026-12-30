@@ -530,6 +530,10 @@ namespace Honeyslop.Migrator.Migrations
                         .HasColumnType("character varying(4096)")
                         .HasColumnName("error");
 
+                    b.Property<bool>("ForStatic")
+                        .HasColumnType("boolean")
+                        .HasColumnName("for_static");
+
                     b.Property<DateTimeOffset?>("GeneratedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("generated_at");
@@ -553,7 +557,6 @@ namespace Honeyslop.Migrator.Migrations
                         .HasColumnName("hits");
 
                     b.Property<string>("Host")
-                        .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)")
                         .HasColumnName("host");
@@ -568,7 +571,6 @@ namespace Honeyslop.Migrator.Migrations
                         .HasColumnName("last_hit_at");
 
                     b.Property<string>("Method")
-                        .IsRequired()
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)")
                         .HasColumnName("method");
@@ -618,7 +620,6 @@ namespace Honeyslop.Migrator.Migrations
                         .HasColumnName("status");
 
                     b.Property<string>("Target")
-                        .IsRequired()
                         .HasMaxLength(2048)
                         .HasColumnType("character varying(2048)")
                         .HasColumnName("target");
@@ -652,7 +653,10 @@ namespace Honeyslop.Migrator.Migrations
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_entry_status");
 
-                    b.ToTable("entry", "public");
+                    b.ToTable("entry", "public", t =>
+                        {
+                            t.HasCheckConstraint("ck_entry_request", "num_nulls(method, host, target) = case when for_static then 3 else 0 end");
+                        });
                 });
 
             modelBuilder.Entity("Honeyslop.Data.Entities.MailboxCursor", b =>

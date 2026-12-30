@@ -12,8 +12,8 @@ namespace Honeyslop.Trap.Tests.Caching;
 [TestClass]
 public sealed class ResponseCacheTests
 {
-    private static readonly EntryKey Key = EntryKey.Create("GET", "camera.example", "/SDK/webLanguage");
-    private static readonly EntryKey OtherKey = EntryKey.Create("GET", "camera.example", "/ISAPI/System/deviceInfo");
+    private static readonly EntryKey Key = RequestKey.Create("GET", "camera.example", "/SDK/webLanguage");
+    private static readonly EntryKey OtherKey = RequestKey.Create("GET", "camera.example", "/ISAPI/System/deviceInfo");
 
     [TestMethod]
     public void Evict_DropsTheResponseOfThatEntryOnly()

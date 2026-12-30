@@ -188,7 +188,7 @@ public sealed class EntriesServiceTests
         }, change.Ids);
         Assert.AreEqual("GET", entry.Method);
         Assert.AreEqual("camera.example", entry.Host);
-        CollectionAssert.AreEqual(EntryKey.Create("GET", "camera.example", "/SDK/webLanguage").Hash, entry.KeyHash);
+        CollectionAssert.AreEqual(RequestKey.Create("GET", "camera.example", "/SDK/webLanguage").Hash, entry.KeyHash);
         Assert.AreEqual(EntryStatus.Pending, entry.Status);
         Assert.AreEqual("Answer as a Hikvision camera", entry.Guidance);
         Assert.AreEqual("Go-http-client/1.1", entry.UserAgent);
@@ -197,11 +197,10 @@ public sealed class EntriesServiceTests
     }
 
     [TestMethod]
-    [DataRow("/logo.png", false, null, false)]
-    [DataRow("/logo.png", true, null, true)]
-    [DataRow("/assets/app", false, "^/assets/", false)]
-    [DataRow("/logo.png", false, "^/assets/", true)]
-    public async Task CreateAsync_StaticPath_NeedsToBeMeantForStaticFiles(string target, bool forStatic, string? pattern, bool changed)
+    [DataRow("/logo.png", null, false)]
+    [DataRow("/assets/app", "^/assets/", false)]
+    [DataRow("/logo.png", "^/assets/", true)]
+    public async Task CreateAsync_StaticPath_IsRefused(string target, string? pattern, bool changed)
     {
         Adding(true);
         _settings.Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Settings
@@ -213,7 +212,7 @@ public sealed class EntriesServiceTests
         });
 
         var change = await Service(Viewers.Operator).CreateAsync(
-            new EntryRequestDto("GET", "camera.example", target, null, null, forStatic),
+            new EntryRequestDto("GET", "camera.example", target, null, null),
             null,
             CancellationToken.None);
 
@@ -226,7 +225,7 @@ public sealed class EntriesServiceTests
         var added = Adding(true);
 
         var change = await Service(Viewers.Operator).CreateWithResponseAsync(
-            new EntryRequestDto("GET", "camera.example", "/SDK/webLanguage", null, null),
+            new EntryAddressDto("GET", "camera.example", "/SDK/webLanguage"),
             new EntryResponseDto(200, [], "<Language><type>English</type></Language>"),
             CancellationToken.None);
 
@@ -236,6 +235,76 @@ public sealed class EntriesServiceTests
         Assert.AreEqual("<Language><type>English</type></Language>", entry.ResponseBody);
         Assert.AreEqual("Content-Type", entry.ResponseHeaders.Single().Name);
         Assert.IsNull(entry.RequestHeaders);
+    }
+
+    [TestMethod]
+    public async Task CreateForStaticWithResponseAsync_StoresAResponseNoRequestFinds()
+    {
+        var added = Adding(true);
+
+        var change = await Service(Viewers.Operator).CreateForStaticWithResponseAsync(new EntryResponseDto(200, [], "file"), CancellationToken.None);
+        var first = added();
+        await Service(Viewers.Operator).CreateForStaticWithResponseAsync(new EntryResponseDto(200, [], "file"), CancellationToken.None);
+
+        Assert.IsTrue(change.Changed);
+        Assert.AreEqual((EntryStatus.Ready, "file"), (first.Status, first.ResponseBody));
+        Assert.IsTrue(first.ForStatic);
+        Assert.IsNull(first.Method ?? first.Host ?? first.Target);
+        Assert.HasCount(32, first.KeyHash);
+        CollectionAssert.AreNotEqual(first.KeyHash, added().KeyHash);
+    }
+
+    [TestMethod]
+    public async Task CreateForStaticAsync_QueuesTheCommentAlone()
+    {
+        var added = Adding(true);
+
+        var change = await Service(Viewers.Operator).CreateForStaticAsync(" a blank page ", CancellationToken.None);
+
+        Assert.IsTrue(change.Changed);
+        Assert.AreEqual((true, EntryStatus.Pending, "a blank page"), (added().ForStatic, added().Status, added().Guidance));
+        Assert.IsNull(added().Method ?? added().Host ?? added().Target ?? added().RequestHeaders ?? added().RequestBody);
+    }
+
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("  ")]
+    public async Task CreateForStaticAsync_WithoutAComment_IsRefused(string? guidance)
+    {
+        var change = await Service(Viewers.Operator).CreateForStaticAsync(guidance, CancellationToken.None);
+
+        Assert.IsFalse(change.Changed);
+        Assert.IsTrue(change.Errors.ContainsKey("Guidance"));
+    }
+
+    [TestMethod]
+    public async Task CreateForStaticAsync_Anonymous_IsDenied()
+    {
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
+            Service(ViewerDto.Anonymous).CreateForStaticWithResponseAsync(new EntryResponseDto(200, [], "file"), CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
+            Service(ViewerDto.Anonymous).CreateForStaticAsync("a blank page", CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task RegenerateAsync_EntryForStatic_NeedsAComment()
+    {
+        var key = EntryKey.ForStatic();
+        _entries
+            .Setup(x => x.GetChangeableAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new Entry { Id = 4, KeyHash = key.Hash, ForStatic = true, Status = EntryStatus.Ready }]);
+
+        var regenerated = await Service(Viewers.Operator).RegenerateAsync([4], null, CancellationToken.None);
+        Assert.IsFalse(regenerated.Changed);
+        Assert.IsEmpty(_replacements);
+
+        await Service(Viewers.Operator).RegenerateAsync([4], "a blank page", CancellationToken.None);
+        Assert.AreEqual((true, "a blank page"), (_replacements.Single().ForStatic, _replacements.Single().Guidance));
+        _replacements = [];
+
+        await Service(Viewers.Operator).ReplaceAsync([4], new EntryResponseDto(200, [], "new"), CancellationToken.None);
+        Assert.AreSame(key.Hash, _replacements.Single().KeyHash);
+        Assert.IsTrue(_replacements.Single().ForStatic);
     }
 
     [TestMethod]

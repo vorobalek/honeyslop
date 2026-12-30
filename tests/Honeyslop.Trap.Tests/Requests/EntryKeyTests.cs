@@ -8,8 +8,8 @@ public sealed class EntryKeyTests
     [TestMethod]
     public void Create_SameRequest_ReturnsSameHash()
     {
-        var first = EntryKey.Create("GET", "kms.example.test", "/.env");
-        var second = EntryKey.Create("GET", "kms.example.test", "/.env");
+        var first = RequestKey.Create("GET", "kms.example.test", "/.env");
+        var second = RequestKey.Create("GET", "kms.example.test", "/.env");
 
         CollectionAssert.AreEqual(first.Hash, second.Hash);
     }
@@ -20,8 +20,8 @@ public sealed class EntryKeyTests
     [DataRow("GET", "kms.example.test", "/.env?x=1")]
     public void Create_DifferentMethodHostOrTarget_ReturnsDifferentHash(string method, string host, string target)
     {
-        var baseline = EntryKey.Create("GET", "kms.example.test", "/.env");
-        var other = EntryKey.Create(method, host, target);
+        var baseline = RequestKey.Create("GET", "kms.example.test", "/.env");
+        var other = RequestKey.Create(method, host, target);
 
         CollectionAssert.AreNotEqual(baseline.Hash, other.Hash);
     }

@@ -13,13 +13,13 @@ internal static class EntryQueryableExtensions
             if (!string.IsNullOrWhiteSpace(host))
             {
                 var pattern = host.Trim().ContainsPattern;
-                query = query.Where(x => EF.Functions.ILike(x.Host, pattern, LikePatterns.Escape));
+                query = query.Where(x => EF.Functions.ILike(x.Host!, pattern, LikePatterns.Escape));
             }
 
             if (!string.IsNullOrWhiteSpace(target))
             {
                 var pattern = target.Trim().ContainsPattern;
-                query = query.Where(x => EF.Functions.ILike(x.Target, pattern, LikePatterns.Escape));
+                query = query.Where(x => EF.Functions.ILike(x.Target!, pattern, LikePatterns.Escape));
             }
 
             query = state switch
@@ -70,13 +70,13 @@ internal static class EntryQueryableExtensions
             if (!string.IsNullOrWhiteSpace(host))
             {
                 var pattern = host.Trim().ContainsPattern;
-                query = query.Where(x => EF.Functions.ILike(x.Host, pattern, LikePatterns.Escape));
+                query = query.Where(x => EF.Functions.ILike(x.Host!, pattern, LikePatterns.Escape));
             }
 
             if (!string.IsNullOrWhiteSpace(target))
             {
                 var pattern = target.Trim().ContainsPattern;
-                query = query.Where(x => EF.Functions.ILike(x.Target, pattern, LikePatterns.Escape));
+                query = query.Where(x => EF.Functions.ILike(x.Target!, pattern, LikePatterns.Escape));
             }
 
             if (outcome is not null)

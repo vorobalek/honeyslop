@@ -5,9 +5,10 @@ namespace Honeyslop.Admin.Views.Contracts;
 public sealed record EntryRowDto(
     long Id,
     EntryState State,
-    string Method,
-    string Host,
-    string Target,
+    bool ForStatic,
+    string? Method,
+    string? Host,
+    string? Target,
     int? ResponseStatus,
     int BodyLength,
     long Hits,
