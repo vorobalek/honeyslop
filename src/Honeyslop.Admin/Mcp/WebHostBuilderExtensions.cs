@@ -73,6 +73,7 @@ public static class WebHostBuilderExtensions
                     .WithTools<BlockedContacts>(serializerOptions: ToolJsonOptions)
                     .WithTools<Generators>(serializerOptions: ToolJsonOptions)
                     .WithTools<Settings>(serializerOptions: ToolJsonOptions)
+                    .WithTools<Versions>(serializerOptions: ToolJsonOptions)
                     .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
                     {
                         try

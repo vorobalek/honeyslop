@@ -1,3 +1,6 @@
+import { NoiseTierType } from './noiseTierType';
+import { StaticAnswerType } from './staticAnswerType';
+
 export interface SettingsFormType {
     cacheTtlSeconds: number;
     keepUnusedSeconds: number;
@@ -15,4 +18,10 @@ export interface SettingsFormType {
     autoDelayMinMilliseconds: number;
     autoDelayMaxMilliseconds: number;
     noiseEnabled: boolean;
+    staticExtensions: string | null;
+    staticPattern: string | null;
+    staticAnswer: StaticAnswerType;
+    staticStatus: number;
+    staticEntryId: number | null;
+    staticNoise: NoiseTierType;
 }

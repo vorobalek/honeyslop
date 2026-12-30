@@ -18,6 +18,7 @@ type ResponseChangeDialogProps = {
     ids: readonly number[];
     current: EntryType | null;
     creating?: boolean;
+    forStatic?: boolean;
     onChanged: (mode: ResponseChangeModeType, ids: number[]) => void;
     onClose: () => void;
 };
@@ -28,6 +29,7 @@ const ResponseChangeDialog: React.FC<ResponseChangeDialogProps> = ({
     ids,
     current,
     creating = false,
+    forStatic = false,
     onChanged,
     onClose,
 }) => {
@@ -49,7 +51,7 @@ const ResponseChangeDialog: React.FC<ResponseChangeDialogProps> = ({
         }
         if (creating) {
             if (!(await confirmAction(createConfirmation(mode)))) return null;
-            const request = readRequest(data);
+            const request = readRequest(data, forStatic);
             return read === null
                 ? invokeHub<EntryChangeType>('createEntry', request, readGuidance(data))
                 : invokeHub<EntryChangeType>('createEntryWithResponse', request, read.response);
@@ -135,7 +137,9 @@ const ResponseChangeDialog: React.FC<ResponseChangeDialogProps> = ({
                 )}
                 <p className='hint'>
                     {creating
-                        ? 'A new entry answers this request from now on.'
+                        ? forStatic
+                            ? 'Once the settings are saved, every static file gets the response of this entry, whatever its own host and path are.'
+                            : 'A new entry answers this request from now on.'
                         : single
                           ? current?.status === 'Expired'
                               ? 'A new entry answers this path from now on.'

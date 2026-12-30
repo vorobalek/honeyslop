@@ -73,7 +73,8 @@ await Host
                 });
             services
                 .AddOptions<RequestRules>()
-                .Configure(x => x.Apply(AppConfiguration.MaxTargetLength, AppConfiguration.StaticExtensions));
+                .Configure(x => x.Apply(AppConfiguration.MaxTargetLength, AppConfiguration.StaticExtensions, AppConfiguration.StaticPattern))
+                .ValidateOnStart();
             services
                 .AddOptions<MaintenanceOptions>()
                 .Configure(x => x.Interval = TimeSpan.FromSeconds(AppConfiguration.MaintenanceIntervalSeconds));

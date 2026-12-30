@@ -5,6 +5,7 @@ using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Extensions;
 using Honeyslop.Admin.Core.Options;
 using Honeyslop.Common;
+using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using Honeyslop.Data.Repositories;
@@ -128,7 +129,7 @@ internal sealed partial class EntriesService(
     {
         access.EnsureCanOperate();
         var errors = new Dictionary<string, string>();
-        var template = ReadRequest(request, errors);
+        var template = await ReadRequestAsync(request, errors, cancellationToken);
         var note = string.IsNullOrWhiteSpace(guidance) ? null : guidance.Trim();
         if (note?.Length > Entry.GuidanceMaxLength)
             errors[nameof(Entry.Guidance)] = $"Must be at most {Entry.GuidanceMaxLength} characters.";
@@ -144,7 +145,7 @@ internal sealed partial class EntriesService(
     {
         access.EnsureCanOperate();
         var errors = Validate(response);
-        var template = ReadRequest(request, errors);
+        var template = await ReadRequestAsync(request, errors, cancellationToken);
         if (template is null || errors.Count > 0)
             return new EntryChangeDto(errors, []);
         var headers = WithContentType(response.Headers);
@@ -207,7 +208,7 @@ internal sealed partial class EntriesService(
                 [existing.Id]);
     }
 
-    private Entry? ReadRequest(EntryRequestDto request, Dictionary<string, string> errors)
+    private async Task<Entry?> ReadRequestAsync(EntryRequestDto request, Dictionary<string, string> errors, CancellationToken cancellationToken)
     {
         var method = RequestRules.NormalizeMethod(request.Method.Trim());
         if (method is null)
@@ -220,7 +221,8 @@ internal sealed partial class EntriesService(
             errors[nameof(request.Host)] = "A host name or address, without a scheme, port or path.";
 
         var target = request.Target.Trim();
-        if (TargetProblem(method, target) is { } targetProblem)
+        var settings = (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop;
+        if (TargetProblem(method, target, settings, request.ForStatic) is { } targetProblem)
             errors[nameof(request.Target)] = targetProblem;
 
         var headers = RequestHeaders(request.Headers, out var headersProblem);
@@ -246,7 +248,7 @@ internal sealed partial class EntriesService(
         };
     }
 
-    private string? TargetProblem(string? method, string target)
+    private string? TargetProblem(string? method, string target, HoneyslopSettings settings, bool forStatic)
     {
         if (target.Length == 0)
             return "Required.";
@@ -254,11 +256,11 @@ internal sealed partial class EntriesService(
             return "Must not contain spaces or control characters, encode them as %20 and the like.";
         if (method is null)
             return null;
-        return requestRules.Value.Classify(method, target).Kind switch
+        return requestRules.Value.Classify(method, target, settings).Kind switch
         {
             ClassificationKind.BadRequest => "Must start with /.",
             ClassificationKind.UriTooLong => $"Must be at most {requestRules.Value.MaxTargetLength} characters.",
-            ClassificationKind.StaticFile => "The trap answers this extension without an entry, so the entry would never be served.",
+            ClassificationKind.StaticFile when !forStatic => "The settings treat this path as a static file, so the entry would never be served.",
             _ => null
         };
     }

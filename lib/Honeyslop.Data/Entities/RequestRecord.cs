@@ -15,6 +15,7 @@ public class RequestRecord
 {
     public const int HeadersMaxLength = 8192;
     public const int BodyMaxLength = 65536;
+    public const int ClientClosedRequest = 499;
 
     [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
     public long Id { get; set; }

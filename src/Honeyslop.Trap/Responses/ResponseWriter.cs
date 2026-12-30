@@ -5,9 +5,7 @@ internal static class ResponseWriter
     private const string ContentSecurityPolicy =
         "sandbox; default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:";
 
-    private static readonly TimeSpan LongestPause = TimeSpan.FromSeconds(1);
-
-    public static async Task TrickleAsync(
+    public static Task TrickleAsync(
         HttpContext httpContext,
         CachedResponse response,
         TimeSpan remaining,
@@ -15,36 +13,14 @@ internal static class ResponseWriter
         CancellationToken cancellationToken)
     {
         var body = HasBody(httpContext, response) ? response.Body : [];
-        var pauses = (int)Math.Min(body.Length, Math.Ceiling(remaining / LongestPause));
-        if (pauses <= 0)
-        {
-            if (remaining > TimeSpan.Zero)
-                await Task.Delay(remaining, timeProvider, cancellationToken);
-            await WriteAsync(httpContext, response, cancellationToken);
-            return;
-        }
-
-        var pause = remaining / pauses;
-        if (pause > LongestPause)
-        {
-            await Task.Delay(remaining - LongestPause * pauses, timeProvider, cancellationToken);
-            pause = LongestPause;
-        }
-
-        WriteHead(httpContext, response);
-        await httpContext.Response.StartAsync(cancellationToken);
-        await httpContext.Response.Body.FlushAsync(cancellationToken);
-        var started = timeProvider.GetTimestamp();
-        for (var part = 0; part < pauses; part++)
-        {
-            var wait = pause * (part + 1) - timeProvider.GetElapsedTime(started);
-            if (wait > TimeSpan.Zero)
-                await Task.Delay(wait, timeProvider, cancellationToken);
-            var from = body.Length * part / pauses;
-            var to = body.Length * (part + 1) / pauses;
-            await httpContext.Response.Body.WriteAsync(body.AsMemory(from, to - from), cancellationToken);
-            await httpContext.Response.Body.FlushAsync(cancellationToken);
-        }
+        return Trickle.WriteAsync(
+            httpContext.Response,
+            body.Length,
+            () => WriteHead(httpContext, response),
+            (from, count) => httpContext.Response.Body.WriteAsync(body.AsMemory((int)from, (int)count), cancellationToken).AsTask(),
+            remaining,
+            timeProvider,
+            cancellationToken);
     }
 
     public static async Task WriteAsync(

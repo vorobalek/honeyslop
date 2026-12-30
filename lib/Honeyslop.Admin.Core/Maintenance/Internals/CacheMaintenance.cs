@@ -25,7 +25,7 @@ internal sealed partial class CacheMaintenance(
         var pruned = settings.RequestRetention > TimeSpan.Zero
             ? await requestRepository.DeleteReceivedBeforeAsync(now - settings.RequestRetention, cancellationToken)
             : 0;
-        var deleted = await entryRepository.DeleteExpiredUnreferencedAsync(now - IGeneratorsService.ProductionWindow, cancellationToken);
+        var deleted = await entryRepository.DeleteExpiredUnreferencedAsync(now - IGeneratorsService.ProductionWindow, settings.StaticEntryId, cancellationToken);
         await instanceRepository.DeleteUnseenSinceAsync(now - PresenceOptions.Expiration, cancellationToken);
 
         if (expired + unused + pruned + deleted > 0)

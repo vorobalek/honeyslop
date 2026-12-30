@@ -1,5 +1,6 @@
 using System.Globalization;
 using Honeyslop.Data.Contracts;
+using Honeyslop.Data.Enums;
 
 namespace Honeyslop.Data.Converters;
 
@@ -21,6 +22,12 @@ internal static class SettingsConverter
     private const string AutoDelayMinMilliseconds = "auto_delay_min_milliseconds";
     private const string AutoDelayMaxMilliseconds = "auto_delay_max_milliseconds";
     private const string NoiseEnabled = "noise_enabled";
+    private const string StaticExtensions = "static_extensions";
+    private const string StaticPattern = "static_pattern";
+    private const string StaticAnswerKind = "static_answer";
+    private const string StaticStatus = "static_status";
+    private const string StaticEntryId = "static_entry_id";
+    private const string StaticNoise = "static_noise";
     private const string SenderName = "sender_name";
 
     public static HoneyslopSettings ToSettings(IReadOnlyDictionary<string, string> values)
@@ -43,7 +50,13 @@ internal static class SettingsConverter
             AutoDelayEnabled = ReadFlag(values, AutoDelayEnabled, defaults.AutoDelayEnabled),
             AutoDelayMinMilliseconds = ReadOptionalInteger(values, AutoDelayMinMilliseconds) ?? defaults.AutoDelayMinMilliseconds,
             AutoDelayMaxMilliseconds = ReadOptionalInteger(values, AutoDelayMaxMilliseconds) ?? defaults.AutoDelayMaxMilliseconds,
-            NoiseEnabled = ReadFlag(values, NoiseEnabled, defaults.NoiseEnabled)
+            NoiseEnabled = ReadFlag(values, NoiseEnabled, defaults.NoiseEnabled),
+            StaticExtensions = values.GetValueOrDefault(StaticExtensions),
+            StaticPattern = values.GetValueOrDefault(StaticPattern),
+            StaticAnswer = ReadEnum(values, StaticAnswerKind, defaults.StaticAnswer),
+            StaticStatus = ReadOptionalInteger(values, StaticStatus) ?? defaults.StaticStatus,
+            StaticEntryId = ReadId(values, StaticEntryId),
+            StaticNoise = ReadEnum(values, StaticNoise, defaults.StaticNoise)
         };
     }
 
@@ -66,7 +79,13 @@ internal static class SettingsConverter
             [AutoDelayEnabled] = settings.AutoDelayEnabled.ToString(CultureInfo.InvariantCulture),
             [AutoDelayMinMilliseconds] = settings.AutoDelayMinMilliseconds.ToString(CultureInfo.InvariantCulture),
             [AutoDelayMaxMilliseconds] = settings.AutoDelayMaxMilliseconds.ToString(CultureInfo.InvariantCulture),
-            [NoiseEnabled] = settings.NoiseEnabled.ToString(CultureInfo.InvariantCulture)
+            [NoiseEnabled] = settings.NoiseEnabled.ToString(CultureInfo.InvariantCulture),
+            [StaticExtensions] = settings.StaticExtensions,
+            [StaticPattern] = settings.StaticPattern,
+            [StaticAnswerKind] = settings.StaticAnswer.ToString(),
+            [StaticStatus] = settings.StaticStatus.ToString(CultureInfo.InvariantCulture),
+            [StaticEntryId] = settings.StaticEntryId?.ToString(CultureInfo.InvariantCulture),
+            [StaticNoise] = settings.StaticNoise.ToString()
         };
     }
 
@@ -106,6 +125,21 @@ internal static class SettingsConverter
                seconds >= 0
             ? TimeSpan.FromSeconds(seconds)
             : fallback;
+    }
+
+    private static T ReadEnum<T>(IReadOnlyDictionary<string, string> values, string key, T fallback)
+        where T : struct, Enum
+    {
+        return values.TryGetValue(key, out var value) && Enum.TryParse<T>(value, out var parsed) && Enum.IsDefined(parsed)
+            ? parsed
+            : fallback;
+    }
+
+    private static long? ReadId(IReadOnlyDictionary<string, string> values, string key)
+    {
+        return values.TryGetValue(key, out var value) && long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            ? id
+            : null;
     }
 
     private static int? ReadOptionalInteger(IReadOnlyDictionary<string, string> values, string key)

@@ -123,7 +123,7 @@ public sealed class ToolsTests
         };
         settings
             .Setup(x => x.GetAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SettingsDto(current, "default", 0, null, null));
+            .ReturnsAsync(new SettingsDto(current, "default", 0, "x", null, null, null));
         HoneyslopSettings? saved = null;
         settings
             .Setup(x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<CancellationToken>()))
@@ -141,5 +141,27 @@ public sealed class ToolsTests
         }, kept);
         Assert.IsNull(saved?.ResponseDelayMilliseconds);
         Assert.AreEqual((true, 0, 45_000), (saved!.AutoDelayEnabled, saved.AutoDelayMinMilliseconds, saved.AutoDelayMaxMilliseconds));
+    }
+
+    [TestMethod]
+    public async Task UpdateAsync_StaticFiles_ChangesTheAnswerAndKeepsThePattern()
+    {
+        var settings = new Mock<ISettingsService>();
+        var current = HoneyslopSettings.Default with
+        {
+            StaticPattern = "^/assets/"
+        };
+        settings
+            .Setup(x => x.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SettingsDto(current, "default", 0, "x", null, null, null));
+
+        await new Settings(settings.Object).UpdateAsync(staticAnswer: StaticAnswer.Entry, staticEntryId: 7);
+
+        var expected = current with
+        {
+            StaticAnswer = StaticAnswer.Entry,
+            StaticEntryId = 7
+        };
+        settings.Verify(x => x.SaveAsync(expected, It.IsAny<CancellationToken>()));
     }
 }

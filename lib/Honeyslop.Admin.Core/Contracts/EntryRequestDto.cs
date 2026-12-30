@@ -4,4 +4,5 @@ public sealed record EntryRequestDto(string Method,
     string Host,
     string Target,
     string? Headers,
-    string? Body);
+    string? Body,
+    bool ForStatic = false);

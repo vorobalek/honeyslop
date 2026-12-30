@@ -42,6 +42,7 @@ await Host
             services
                 .AddSingleton(TimeProvider.System)
                 .AddSingleton<IRequestClassifier, RequestClassifier>()
+                .AddSingleton<IStaticEntry, StaticEntry>()
                 .AddSingleton<IResponseCache, ResponseCache>()
                 .AddSingleton<IEntryWatcher, EntryWatcher>()
                 .AddSingleton<IHostedService>(serviceProvider => (IHostedService)serviceProvider.GetRequiredService<IEntryWatcher>())
@@ -66,7 +67,7 @@ await Host
                     x.MemoryCacheDuration = TimeSpan.FromSeconds(GenerationConfiguration.MemoryCacheSeconds);
                     x.MemoryCacheSizeLimit = GenerationConfiguration.MemoryCacheMegabytes * 1024L * 1024L;
                     x.HitFlushInterval = TimeSpan.FromSeconds(GenerationConfiguration.HitFlushSeconds);
-                    x.Requests.Apply(GenerationConfiguration.MaxTargetLength, GenerationConfiguration.StaticExtensions);
+                    x.Requests.Apply(GenerationConfiguration.MaxTargetLength, GenerationConfiguration.StaticExtensions, GenerationConfiguration.StaticPattern);
                     x.ResponseDelay = TimeSpan.FromMilliseconds(Math.Clamp(GenerationConfiguration.ResponseDelayMilliseconds, 0, Entry.ResponseDelayMaxMilliseconds));
                     x.NoiseDirectory = AppConfiguration.NoiseDirectory;
                 });

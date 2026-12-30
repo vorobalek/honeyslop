@@ -1,5 +1,6 @@
 using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Delays;
+using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using Honeyslop.Data.Providers;
 using Honeyslop.Data.Repositories;
@@ -93,7 +94,7 @@ internal sealed partial class DelayLearningWorker(
             var unfinished = false;
             foreach (var request in timings)
             {
-                if (request.Outcome == RequestOutcome.Waiting)
+                if (IsUnfinished(request))
                 {
                     if (request.ReceivedAt > now - Unfinished)
                     {
@@ -103,7 +104,7 @@ internal sealed partial class DelayLearningWorker(
                 }
                 else
                 {
-                    next = DelayLearner.Observe(next, request.Outcome != RequestOutcome.Abandoned, request.DurationMs, min, max, now);
+                    next = DelayLearner.Observe(next, !IsDropped(request), request.DurationMs, min, max, now);
                     observed++;
                 }
 
@@ -121,6 +122,19 @@ internal sealed partial class DelayLearningWorker(
             next.Version = current is null ? next.Version : current.Version + 1;
             current = next;
         }
+    }
+
+    // Noise is logged as it starts, with no duration until it ends.
+    private static bool IsUnfinished(RequestRecord request)
+    {
+        return request.Outcome == RequestOutcome.Waiting ||
+               request is { Outcome: RequestOutcome.Noise, DurationMs: 0 } && !IsDropped(request);
+    }
+
+    private static bool IsDropped(RequestRecord request)
+    {
+        return request.Outcome == RequestOutcome.Abandoned ||
+               request is { Outcome: RequestOutcome.Noise, ResponseStatus: RequestRecord.ClientClosedRequest };
     }
 
     [LoggerMessage(LogLevel.Warning, "Learning response delays failed, retrying")]

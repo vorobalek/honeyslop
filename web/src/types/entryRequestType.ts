@@ -4,4 +4,5 @@ export interface EntryRequestType {
     target: string;
     headers: string | null;
     body: string | null;
+    forStatic: boolean;
 }

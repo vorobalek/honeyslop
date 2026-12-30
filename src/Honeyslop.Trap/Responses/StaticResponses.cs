@@ -1,6 +1,7 @@
 using System.Text;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Requests;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace Honeyslop.Trap.Responses;
 
@@ -22,10 +23,23 @@ public static class StaticResponses
         };
     }
 
+    public static CachedResponse WithStatus(int status)
+    {
+        return status switch
+        {
+            StatusCodes.Status400BadRequest => BadRequest,
+            StatusCodes.Status404NotFound => NotFound,
+            StatusCodes.Status405MethodNotAllowed => MethodNotAllowed,
+            StatusCodes.Status414UriTooLong => UriTooLong,
+            _ => Create(status, $"{status} {ReasonPhrases.GetReasonPhrase(status)}".TrimEnd())
+        };
+    }
+
     private static CachedResponse Create(int status, string title)
     {
-        var body =
-            $"<html>\r\n<head><title>{title}</title></head>\r\n<body>\r\n" +
+        var body = status < StatusCodes.Status300MultipleChoices
+            ? string.Empty
+            : $"<html>\r\n<head><title>{title}</title></head>\r\n<body>\r\n" +
             $"<center><h1>{title}</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n";
         return new CachedResponse(
             0,

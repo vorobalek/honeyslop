@@ -57,7 +57,7 @@ public sealed class Clients(IClientsService clientsService)
 
     [McpServerTool(Name = "set_client_noise", Title = "Answer a client with noise", Destructive = false, Idempotent = true)]
     [Description(
-        "While noise defence is on in the settings, the trap answers every request of the address with a file of zero bytes instead of a response: 10 MB for Tier1, 20 MB for Tier2, 40 MB for Tier3, as fast as the connection takes it and without generating anything. For the worst offenders that ignore abuse reports. Without a tier the address gets ordinary answers again. Returns the tier as saved, or what was wrong.")]
+        "While noise defence is on in the settings, the trap answers every request of the address with a file of zero bytes instead of a response: 10 MB for Tier1, 20 MB for Tier2, 40 MB for Tier3, held and trickled by the same delay as any response and without generating anything. For the worst offenders that ignore abuse reports. Without a tier the address gets ordinary answers again. Returns the tier as saved, or what was wrong.")]
     public Task<ClientNoiseChangeDto> SetNoiseAsync(
         [Description("Client address.")] string ip,
         [Description("Tier1, Tier2 or Tier3; leave out to stop the noise.")]

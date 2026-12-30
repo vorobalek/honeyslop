@@ -27,24 +27,25 @@ report with their request log attached; the reports that bounce show up next to 
 | `TRAP_PORT`, `MANAGEMENT_PORT` | `8080`, `8081` | Catch-all; health and metrics                                                 |
 | `TRUSTED_NETWORKS`             | `10.0.0.0/8`   | Proxies trusted with `X-Forwarded-For`                                        |
 | `GENERATION_MAX_ATTEMPTS`      | `3`            | Broken answers before a path gets a 404                                       |
-| `STATIC_EXTENSIONS`            | built in       | Extensions answered without the model                                         |
+| `STATIC_EXTENSIONS`            | built in       | Extensions of static files, unless set in the admin                           |
+| `STATIC_PATTERN`               |                | Regular expression for static files instead of the extensions                 |
 | `MAX_TARGET_LENGTH`            | `1024`         | Longer paths get a 414 without the model, at most 2048                        |
 | `RESPONSE_DELAY_MILLISECONDS`  | `0`            | Least time from a request to an answer from an entry, unless set in the admin |
 | `NOISE_DIRECTORY`              | `noise`        | `noise1`–`noise3` served to noisy clients and entries; the image builds them  |
 
-| Admin                                                                   | Default                                               |                                                                              |
-| ----------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `DB_CONNECTION_STRING`                                                  |                                                       | PostgreSQL                                                                   |
-| `PORT`                                                                  | `8080`                                                |                                                                              |
-| `LLM_URL`                                                               |                                                       | Model servers for the Generators page                                        |
-| `OIDC_AUTHORITY`                                                        |                                                       | Sign-in issuer; without it, an authenticating proxy goes in front            |
-| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                  | `honeyslop`                                           |                                                                              |
-| `MCP_RESOURCE`                                                          |                                                       | Public URL of `/mcp`; turns MCP on when sign-in is on                        |
-| `GEOIP_DATABASE`                                                        | `/app/geoip/country.mmdb`                             | DB-IP country database                                                       |
-| `USER_AGENT`                                                            | `Honeyslop (+https://github.com/vorobalek/honeyslop)` | For RIPEstat lookups                                                         |
-| `ABUSE_REPORT_SENDER_NAME`, `SMTP_FROM`                                 |                                                       | Shown on a report before it is sent                                          |
-| `MAINTENANCE_INTERVAL_SECONDS`                                          | `60`                                                  | Expiration and pruning                                                       |
-| `STATIC_EXTENSIONS`, `MAX_TARGET_LENGTH`, `RESPONSE_DELAY_MILLISECONDS` | as for the trap                                       | Set like the trap's: they check hand-made entries and show the default delay |
+| Admin                                                                                     | Default                                               |                                                                              |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `DB_CONNECTION_STRING`                                                                    |                                                       | PostgreSQL                                                                   |
+| `PORT`                                                                                    | `8080`                                                |                                                                              |
+| `LLM_URL`                                                                                 |                                                       | Model servers for the Generators page                                        |
+| `OIDC_AUTHORITY`                                                                          |                                                       | Sign-in issuer; without it, an authenticating proxy goes in front            |
+| `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`                                                    | `honeyslop`                                           |                                                                              |
+| `MCP_RESOURCE`                                                                            |                                                       | Public URL of `/mcp`; turns MCP on when sign-in is on                        |
+| `GEOIP_DATABASE`                                                                          | `/app/geoip/country.mmdb`                             | DB-IP country database                                                       |
+| `USER_AGENT`                                                                              | `Honeyslop (+https://github.com/vorobalek/honeyslop)` | For RIPEstat lookups                                                         |
+| `ABUSE_REPORT_SENDER_NAME`, `SMTP_FROM`                                                   |                                                       | Shown on a report before it is sent                                          |
+| `MAINTENANCE_INTERVAL_SECONDS`                                                            | `60`                                                  | Expiration and pruning                                                       |
+| `STATIC_EXTENSIONS`, `STATIC_PATTERN`, `MAX_TARGET_LENGTH`, `RESPONSE_DELAY_MILLISECONDS` | as for the trap                                       | Set like the trap's: they check hand-made entries and show the default delay |
 
 | Worker                                        | Default          |                                                             |
 | --------------------------------------------- | ---------------- | ----------------------------------------------------------- |
@@ -63,8 +64,9 @@ report with their request log attached; the reports that bounce show up next to 
 | `IMAP_POLL_SECONDS`                           | `300`            |                                                             |
 | `MANAGEMENT_PORT`                             | `8081`           | Health and metrics                                          |
 
-Cache lifetimes, generation limits, request retention, the public view, the default response delay, Auto-Delay with its
-range, noise defence and the abuse addresses that never get reports are edited in the admin or over MCP.
+Cache lifetimes, generation limits, request retention, the public view, the default response delay, what counts as a
+static file and how it is answered, Auto-Delay with its range, noise defence and the abuse addresses that never get
+reports are edited in the admin or over MCP.
 
 ### Development
 

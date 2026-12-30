@@ -1,3 +1,6 @@
+import { NoiseTierType } from './noiseTierType';
+import { StaticAnswerType } from './staticAnswerType';
+
 export interface HoneyslopSettingsType {
     cacheTtl: string;
     keepUnused: string;
@@ -15,4 +18,10 @@ export interface HoneyslopSettingsType {
     autoDelayMinMilliseconds: number;
     autoDelayMaxMilliseconds: number;
     noiseEnabled: boolean;
+    staticExtensions: string | null;
+    staticPattern: string | null;
+    staticAnswer: StaticAnswerType;
+    staticStatus: number;
+    staticEntryId: number | null;
+    staticNoise: NoiseTierType;
 }

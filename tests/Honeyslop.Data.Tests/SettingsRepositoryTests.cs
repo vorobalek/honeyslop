@@ -1,4 +1,5 @@
 using Honeyslop.Data.Contracts;
+using Honeyslop.Data.Enums;
 using Honeyslop.Data.Repositories;
 using Honeyslop.Tests;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,7 +34,13 @@ public sealed class SettingsRepositoryTests
             AutoDelayEnabled = true,
             AutoDelayMinMilliseconds = 500,
             AutoDelayMaxMilliseconds = 45_000,
-            NoiseEnabled = true
+            NoiseEnabled = true,
+            StaticExtensions = "png, ico",
+            StaticPattern = "^/assets/",
+            StaticAnswer = StaticAnswer.Noise,
+            StaticStatus = 403,
+            StaticEntryId = 12,
+            StaticNoise = NoiseTier.Tier3
         };
         await repository.SaveAsync(saved, DateTimeOffset.UtcNow, CancellationToken.None);
         await repository.SaveAsync(saved with

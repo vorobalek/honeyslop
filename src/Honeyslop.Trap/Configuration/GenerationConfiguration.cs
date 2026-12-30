@@ -26,6 +26,9 @@ public static class GenerationConfiguration
     public static readonly int HitFlushSeconds = "HIT_FLUSH_SECONDS"
         .GetEnvironmentValueWithFallback(15);
 
+    public static readonly string? StaticPattern = "STATIC_PATTERN"
+        .EnvironmentValue;
+
     public static readonly string? StaticExtensions = "STATIC_EXTENSIONS"
         .EnvironmentValue;
 

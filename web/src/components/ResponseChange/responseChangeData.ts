@@ -24,7 +24,7 @@ export function readResponse(data: FormData): ResponseRead {
     return { response: { status: Number(data.get('Status')), headers, body: String(data.get('Body') ?? '') } };
 }
 
-export function readRequest(data: FormData): EntryRequestType {
+export function readRequest(data: FormData, forStatic: boolean): EntryRequestType {
     const optional = (name: string) => {
         const value = String(data.get(name) ?? '');
         return value.trim() === '' ? null : value;
@@ -35,5 +35,6 @@ export function readRequest(data: FormData): EntryRequestType {
         target: String(data.get('Target') ?? ''),
         headers: optional('RequestHeaders'),
         body: optional('RequestBody'),
+        forStatic,
     };
 }
