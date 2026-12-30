@@ -47,6 +47,25 @@ export class AdminApp {
         await this.page.locator(selector).pressSequentially(text);
     }
 
+    async holdTimer(delay: number): Promise<() => Promise<void>> {
+        const timer = await this.page.evaluateHandle((held) => {
+            const setTimeout = window.setTimeout;
+            let latest: () => void = () => {};
+            window.setTimeout = ((handler: () => void, timeout?: number) => {
+                if (timeout !== held) return setTimeout(handler, timeout);
+                latest = handler;
+                return 0;
+            }) as typeof window.setTimeout;
+            return {
+                fire: () => {
+                    window.setTimeout = setTimeout;
+                    latest();
+                },
+            };
+        }, delay);
+        return () => timer.evaluate(({ fire }) => fire());
+    }
+
     async waitForQuery(name: string, value: string | null): Promise<void> {
         await this.page.waitForURL((url) => url.searchParams.get(name) === value);
         await this.ready();

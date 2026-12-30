@@ -1,4 +1,5 @@
 import { AUDIT_URL } from '../playwright.config';
+import { FILTER_DELAY } from '../src/lib/constants';
 import { AdminApp } from './support/adminApp';
 import { hitEntry, recordRequest, sql, startReplica, streamOutput } from './support/database';
 import {
@@ -214,6 +215,8 @@ test('render audit', async ({ browser }, testInfo) => {
         await assertProfilerAttached(page);
         await record(testInfo, 'cold load of the entries', await collectRenders(page));
 
+        // The filter applies itself FILTER_DELAY after the typing stops: hold it back until the step that measures it.
+        const applyFilter = await app.holdTimer(FILTER_DELAY);
         await step(
             testInfo,
             page,
@@ -226,7 +229,7 @@ test('render audit', async ({ browser }, testInfo) => {
             page,
             'apply the host filter',
             async () => {
-                await page.locator('form.filters input[name=Host]').press('Enter');
+                await applyFilter();
                 await app.waitForQuery('Host', 'ap');
             },
             TYPING,
@@ -299,6 +302,10 @@ test('render audit', async ({ browser }, testInfo) => {
         });
 
         await step(testInfo, page, 'go to the generators', () => app.navigateTo('Generators', '/generators'));
+        // The generators refresh every 5 seconds: leave right after a refresh, so that none lands in the next step.
+        const updated = page.locator('.actions', { hasText: 'live, updated' });
+        const updatedBefore = await updated.innerText();
+        await expect(updated).not.toHaveText(updatedBefore);
         await step(testInfo, page, 'open an entry being generated', () =>
             app.followLink(String(generating), (url) => url.pathname === `/entries/${generating}`),
         );
