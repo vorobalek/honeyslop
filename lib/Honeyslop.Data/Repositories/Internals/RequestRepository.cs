@@ -216,7 +216,8 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
             .Where(x => x.Outcome == RequestOutcome.Hit ||
                         x.Outcome == RequestOutcome.Generated ||
                         x.Outcome == RequestOutcome.Abandoned ||
-                        x.Outcome == RequestOutcome.Waiting)
+                        x.Outcome == RequestOutcome.Waiting ||
+                        x.Outcome == RequestOutcome.Noise)
             .OrderBy(x => x.Id)
             .Take(limit)
             .Select(x => new RequestRecord
@@ -225,6 +226,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
                 ReceivedAt = x.ReceivedAt,
                 ClientIp = x.ClientIp,
                 Outcome = x.Outcome,
+                ResponseStatus = x.ResponseStatus,
                 DurationMs = x.DurationMs
             })
             .ToArrayAsync(cancellationToken);

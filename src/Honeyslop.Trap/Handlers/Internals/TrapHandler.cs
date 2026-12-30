@@ -34,7 +34,6 @@ internal sealed partial class TrapHandler(
     TimeProvider timeProvider,
     ILogger<TrapHandler> logger) : ITrapHandler
 {
-    private const int ClientClosedRequest = 499;
     private const int MaxHeaderValueLength = 512;
     private const int MaxLoggedHeaderValueLength = 1024;
 
@@ -84,21 +83,27 @@ internal sealed partial class TrapHandler(
             };
         }
 
-        async Task ServeNoiseAsync(string file, long? noisyEntryId)
+        async Task ServeNoiseAsync(string file, CachedResponse? replaced)
         {
             outcome = RequestOutcome.Noise;
             status = StatusCodes.Status200OK;
-            entryId = noisyEntryId;
+            entryId = replaced?.EntryId;
             var logged = record is not null;
             var started = Record();
             started.Outcome = RequestOutcome.Noise;
             started.ResponseStatus = status;
-            started.EntryId = noisyEntryId;
+            started.EntryId = entryId;
             if (logged)
                 requestLog.Update(started);
             else
                 requestLog.Add(started);
-            await NoiseWriter.WriteAsync(httpContext, file, httpContext.RequestAborted);
+            await HoldAsync(
+                httpContext,
+                replaced?.Delay,
+                startedAt,
+                remaining => NoiseWriter.TrickleAsync(httpContext, file, remaining, timeProvider, httpContext.RequestAborted),
+                () => NoiseWriter.WriteAsync(httpContext, file, httpContext.RequestAborted),
+                httpContext.RequestAborted);
         }
 
         void LogWaiting(long waitingFor)
@@ -125,14 +130,20 @@ internal sealed partial class TrapHandler(
                 : (RequestOutcome.Static, StaticResponses.For(classification.Kind), null);
             if (entryNoise is not null)
             {
-                await ServeNoiseAsync(entryNoise, response.EntryId);
+                await ServeNoiseAsync(entryNoise, response);
                 return;
             }
 
             status = response.Status;
             entryId = response.EntryId > 0 ? response.EntryId : null;
             if (outcome is RequestOutcome.Hit or RequestOutcome.Generated)
-                await RespondLateAsync(httpContext, response, startedAt, httpContext.RequestAborted);
+                await HoldAsync(
+                    httpContext,
+                    response.Delay,
+                    startedAt,
+                    remaining => ResponseWriter.TrickleAsync(httpContext, response, remaining, timeProvider, httpContext.RequestAborted),
+                    () => ResponseWriter.WriteAsync(httpContext, response, httpContext.RequestAborted),
+                    httpContext.RequestAborted);
             else
                 await ResponseWriter.WriteAsync(httpContext, response, httpContext.RequestAborted);
         }
@@ -140,7 +151,7 @@ internal sealed partial class TrapHandler(
                                           httpContext.RequestAborted.IsCancellationRequested)
         {
             outcome = outcome == RequestOutcome.Noise ? RequestOutcome.Noise : RequestOutcome.Abandoned;
-            status = ClientClosedRequest;
+            status = RequestRecord.ClientClosedRequest;
         }
         finally
         {
@@ -240,7 +251,13 @@ internal sealed partial class TrapHandler(
         return null;
     }
 
-    private async Task RespondLateAsync(HttpContext httpContext, CachedResponse response, long startedAt, CancellationToken cancellationToken)
+    private async Task HoldAsync(
+        HttpContext httpContext,
+        TimeSpan? entryDelay,
+        long startedAt,
+        Func<TimeSpan, Task> trickle,
+        Func<Task> write,
+        CancellationToken cancellationToken)
     {
         var settings = await settingsProvider.GetAsync(cancellationToken);
         var client = httpContext.Connection.RemoteIpAddress is { } address
@@ -253,20 +270,20 @@ internal sealed partial class TrapHandler(
                 ? (learned, "learned")
                 : learning
                     ? (TimeSpan.FromMilliseconds(DelayLearner.Middle(settings.AutoDelayMinMilliseconds, settings.AutoDelayMaxMilliseconds)), "start")
-                    : response.Delay is { } entry
+                    : entryDelay is { } entry
                         ? (entry, "entry")
                         : (settings.ResponseDelayMilliseconds is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : options.Value.ResponseDelay, "default");
         TrapMetrics.ResponseDelays.WithLabels(source).Inc();
         var remaining = delay - timeProvider.GetElapsedTime(startedAt);
         if (learning)
         {
-            await ResponseWriter.TrickleAsync(httpContext, response, remaining, timeProvider, cancellationToken);
+            await trickle(remaining);
             return;
         }
 
         if (remaining > TimeSpan.Zero)
             await Task.Delay(remaining, timeProvider, cancellationToken);
-        await ResponseWriter.WriteAsync(httpContext, response, cancellationToken);
+        await write();
     }
 
     private CachedResponse ServeReady(EntryKey key, Entry entry, DateTimeOffset servedAt, long cacheVersion)

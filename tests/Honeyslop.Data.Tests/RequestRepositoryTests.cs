@@ -63,7 +63,7 @@ public sealed class RequestRepositoryTests
         {
             Record(clientIp, "a.example.test", "/1", now.AddMinutes(-5), RequestOutcome.Hit), Record(clientIp, "a.example.test", "/2", now.AddMinutes(-4), RequestOutcome.Static),
             Record("::ffff:" + clientIp, "a.example.test", "/3", now.AddMinutes(-3), RequestOutcome.Abandoned), Record(clientIp, "a.example.test", "/4", now.AddMinutes(-2), RequestOutcome.Waiting),
-            Record(clientIp + "0", "a.example.test", "/5", now.AddMinutes(-1), RequestOutcome.Generated)
+            Record(clientIp + "0", "a.example.test", "/5", now.AddMinutes(-1), RequestOutcome.Generated), Record(clientIp, "a.example.test", "/6", now, RequestOutcome.Noise)
         };
         await using (var scope = PostgresDatabase.CreateScope())
         {
@@ -78,10 +78,10 @@ public sealed class RequestRepositoryTests
 
         CollectionAssert.AreEqual(new[]
         {
-            RequestOutcome.Hit, RequestOutcome.Abandoned, RequestOutcome.Waiting
+            RequestOutcome.Hit, RequestOutcome.Abandoned, RequestOutcome.Waiting, RequestOutcome.Noise
         }, all.Select(x => x.Outcome).ToArray());
         Assert.AreEqual(records[2].Id, afterFirst.Single().Id);
-        Assert.AreEqual(5, all[0].DurationMs);
+        Assert.AreEqual((5, 200), (all[0].DurationMs, all[0].ResponseStatus));
         CollectionAssert.IsSubsetOf(new[]
         {
             clientIp, "::ffff:" + clientIp

@@ -71,6 +71,75 @@ public sealed class TrapHandlerTests
     }
 
     [TestMethod]
+    public async Task HandleAsync_NoisyClientWithAutoDelay_TricklesTheFileEvenlyUntilTheLearnedDelay()
+    {
+        var time = new DelayRecorder();
+        using var noise = new NoiseFiles();
+        using var sut = NoisySut(noise, NoiseTier.Tier1, time, TimeSpan.FromSeconds(4));
+        sut.CurrentSettings = sut.CurrentSettings with
+        {
+            AutoDelayEnabled = true
+        };
+        var context = Request("GET", "/favicon.ico");
+        var body = new WriteRecorder();
+        context.Response.Body = body;
+
+        await sut.Handler.HandleAsync(context);
+
+        CollectionAssert.AreEqual(noise.Content(NoiseTier.Tier1), body.ToArray());
+        CollectionAssert.AreEqual(Enumerable.Repeat(TimeSpan.FromSeconds(1), 4).ToArray(), time.Delays);
+        CollectionAssert.AreEqual(new long[]
+        {
+            0, 25_000, 50_000, 75_000, 100_000
+        }, body.LengthsAtFlush.Distinct().ToArray());
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_NoisyClientHeadWithAutoDelay_WaitsAndGetsOnlyTheLength()
+    {
+        var time = new DelayRecorder();
+        using var noise = new NoiseFiles();
+        using var sut = NoisySut(noise, NoiseTier.Tier1, time, TimeSpan.FromSeconds(4));
+        sut.CurrentSettings = sut.CurrentSettings with
+        {
+            AutoDelayEnabled = true
+        };
+        var context = Request("HEAD", "/");
+
+        await sut.Handler.HandleAsync(context);
+
+        Assert.AreEqual(noise.Content(NoiseTier.Tier1).Length, context.Response.ContentLength);
+        Assert.AreEqual(0, context.Response.Body.Length);
+        CollectionAssert.AreEqual(new[]
+        {
+            TimeSpan.FromSeconds(4)
+        }, time.Delays);
+    }
+
+    [TestMethod]
+    public async Task HandleAsync_EntryWithNoiseAndAutoDelayOff_WaitsTheDelayOfTheEntryAndSendsTheFileInOnePiece()
+    {
+        var time = new DelayRecorder();
+        using var noise = new NoiseFiles();
+        using var sut = NoisySut(noise, null, time, TimeSpan.FromSeconds(20));
+        var entry = ReadyEntry(7);
+        entry.Noise = NoiseTier.Tier2;
+        entry.ResponseDelayMilliseconds = 1_500;
+        sut.Repository
+            .Setup(x => x.GetByKeyHashOrDefaultAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entry);
+        var context = Request("GET", "/.env");
+
+        await sut.Handler.HandleAsync(context);
+
+        CollectionAssert.AreEqual(noise.Content(NoiseTier.Tier2), ((MemoryStream)context.Response.Body).ToArray());
+        CollectionAssert.AreEqual(new[]
+        {
+            TimeSpan.FromMilliseconds(1_500)
+        }, time.Delays);
+    }
+
+    [TestMethod]
     public async Task HandleAsync_NoisyClientThatHangsUp_StaysNoise()
     {
         using var noise = new NoiseFiles();
@@ -755,16 +824,16 @@ public sealed class TrapHandlerTests
         return context;
     }
 
-    private static Sut NoisySut(NoiseFiles noise, NoiseTier? tier)
+    private static Sut NoisySut(NoiseFiles noise, NoiseTier? tier, TimeProvider? time = null, TimeSpan? learned = null)
     {
-        var sut = new Sut(configure: x => x.NoiseDirectory = noise.Directory);
+        var sut = new Sut(time, x => x.NoiseDirectory = noise.Directory);
         sut.CurrentSettings = sut.CurrentSettings with
         {
             NoiseEnabled = true
         };
         sut.ClientSettings
             .Setup(x => x.GetAsync("203.0.113.7", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new PersonalSettings(null, null, tier));
+            .ReturnsAsync(new PersonalSettings(null, learned, tier));
         return sut;
     }
 
@@ -792,6 +861,17 @@ public sealed class TrapHandlerTests
         public byte[] Content(NoiseTier tier)
         {
             return [.. Enumerable.Range(0, 100_000 * (int)tier).Select(x => (byte)(x * (int)tier))];
+        }
+    }
+
+    private sealed class WriteRecorder : MemoryStream
+    {
+        public List<long> LengthsAtFlush { get; } = [];
+
+        public override Task FlushAsync(CancellationToken cancellationToken)
+        {
+            LengthsAtFlush.Add(Length);
+            return base.FlushAsync(cancellationToken);
         }
     }
 

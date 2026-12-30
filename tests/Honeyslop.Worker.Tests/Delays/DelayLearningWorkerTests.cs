@@ -55,6 +55,23 @@ public sealed class DelayLearningWorkerTests
     }
 
     [TestMethod]
+    public async Task RunOnceAsync_Noise_IsLearnedLikeAnyResponse_AndNotBeforeItEnds()
+    {
+        var setup = new Setup();
+        setup.History(
+            0,
+            Timing(10, RequestOutcome.Noise, 6_000, status: 499),
+            Timing(11, RequestOutcome.Noise, 5_900),
+            Timing(12, RequestOutcome.Noise, 0, Now.AddMinutes(-1)),
+            Timing(13, RequestOutcome.Noise, 5_900));
+
+        Assert.IsTrue(await setup.Worker().RunOnceAsync(CancellationToken.None));
+
+        var added = setup.Added.Single();
+        Assert.AreEqual((5_900, (int?)6_000, 1, 11L), (added.DelayMilliseconds, added.TimeoutMilliseconds, added.AnswersSinceProbe, added.LastRequestId));
+    }
+
+    [TestMethod]
     public async Task RunOnceAsync_LongHistory_IsLearnedPageByPage()
     {
         var setup = new Setup();
@@ -81,13 +98,14 @@ public sealed class DelayLearningWorkerTests
         setup.Jobs.Verify(x => x.TryClaimNextAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    private static RequestRecord Timing(long id, RequestOutcome outcome, int durationMs, DateTimeOffset? receivedAt = null)
+    private static RequestRecord Timing(long id, RequestOutcome outcome, int durationMs, DateTimeOffset? receivedAt = null, int status = 200)
     {
         return new RequestRecord
         {
             Id = id,
             ClientIp = Ip,
             Outcome = outcome,
+            ResponseStatus = status,
             DurationMs = durationMs,
             ReceivedAt = receivedAt ?? Now.AddHours(-2)
         };

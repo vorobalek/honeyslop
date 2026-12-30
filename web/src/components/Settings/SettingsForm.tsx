@@ -185,8 +185,8 @@ const SettingsForm: React.FC<SettingsFormProps> = ({ view, onSaved }) => {
                     checked={settings.noiseEnabled}
                 >
                     Addresses and entries given a noise tier get 10, 20 or 40 MB of zero bytes instead of any response,
-                    with nothing generated. The tier of an address wins over the tier of an entry. Off: tiers are kept
-                    but not used.
+                    with nothing generated, held and trickled by the same delay as any response. The tier of an address
+                    wins over the tier of an entry. Off: tiers are kept but not used.
                 </CheckboxSetting>
 
                 <button
