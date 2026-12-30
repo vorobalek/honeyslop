@@ -23,3 +23,8 @@ export function streamOutput(entryId: number, content: string): void {
     const payload = JSON.stringify({ entryId, tokens: content.split(' ').length, content, truncated: false });
     sql(`select pg_notify('honeyslop_outputs', '${payload.replace(/'/g, "''")}');`);
 }
+
+export function startReplica(name: string): void {
+    sql(`insert into component_instance (component, name, commit, started_at, seen_at)
+         values (3, '${name}', repeat('a', 40), now(), now());`);
+}

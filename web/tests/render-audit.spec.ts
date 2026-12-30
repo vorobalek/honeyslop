@@ -1,6 +1,6 @@
 import { AUDIT_URL } from '../playwright.config';
 import { AdminApp } from './support/adminApp';
-import { hitEntry, recordRequest, sql, streamOutput } from './support/database';
+import { hitEntry, recordRequest, sql, startReplica, streamOutput } from './support/database';
 import {
     assertProfilerAttached,
     collectRenders,
@@ -19,9 +19,10 @@ type Budget = {
     maxInstances?: Record<string, number>;
 };
 
-const SHELL = ['App', 'Header', 'Navigation', 'LiveIndicator', 'Account', 'Footer', 'ConfirmDialog'];
+const SHELL = ['App', 'Header', 'Version', 'Navigation', 'LiveIndicator', 'Account', 'Footer', 'ConfirmDialog'];
 const STILL = [...SHELL, 'Main', 'Routes'];
 const STILL_BUT_DIALOG = STILL.filter((component) => component !== 'ConfirmDialog');
+const STILL_BUT_VERSION = STILL.filter((component) => component !== 'Version');
 const SHELL_BUT_DIALOG = SHELL.filter((component) => component !== 'ConfirmDialog');
 const TYPING: MeasureOptions = { quietMs: 50 };
 const ENTRY_LIST = ['EntriesPage', 'EntryFilters', 'EntriesActions', 'EntriesTable', 'EntriesTableRow'];
@@ -70,6 +71,22 @@ const BUDGETS: Record<string, Budget> = {
     },
     'select every entry': { renders: 53, forbidden: [...STILL, ...ENTRY_LIST, 'EntriesStats', 'ListPager'] },
     'clear the selection': { renders: 53, forbidden: [...STILL, ...ENTRY_LIST, 'EntriesStats', 'ListPager'] },
+    'open the versions': {
+        renders: 12,
+        forbidden: [...STILL_BUT_VERSION, ...ENTRY_LIST, 'EntriesStats', 'ListPager', 'RowCheckbox'],
+        max: { Version: 1, VersionsDialog: 2, VersionsTable: 1 },
+    },
+    'the versions stay the same': { idle: true },
+    'a replica starts': {
+        renders: 2,
+        forbidden: [...STILL, ...ENTRY_LIST, 'VersionsDialog'],
+        max: { VersionsTable: 1, CommitLink: 1 },
+    },
+    'close the versions': {
+        renders: 1,
+        forbidden: [...STILL_BUT_VERSION, ...ENTRY_LIST, 'VersionsDialog', 'VersionsTable'],
+        max: { Version: 1 },
+    },
     'an entry is hit': {
         renders: 6,
         forbidden: [...STILL, 'EntriesPage', 'EntryFilters', 'EntriesActions', 'ListPager', 'RowCheckbox'],
@@ -124,7 +141,7 @@ const BUDGETS: Record<string, Budget> = {
         forbidden: [...STILL_BUT_DIALOG, 'ClientPage', 'AbuseReport', 'SendReportForm', 'RequestsTableRow'],
         max: { ConfirmDialog: 1 },
     },
-    'go to the settings': { renders: 23, forbidden: SHELL },
+    'go to the settings': { renders: 24, forbidden: SHELL, max: { SettingsPage: 1, SettingsForm: 1 } },
     'type into a setting': { idle: true },
     'ask to save the settings': {
         renders: 1,
@@ -246,6 +263,20 @@ test('render audit', async ({ browser }, testInfo) => {
         });
         await step(testInfo, page, 'select every entry', () => page.locator('thead .check input').check());
         await step(testInfo, page, 'clear the selection', () => page.locator('thead .check input').uncheck());
+
+        await step(testInfo, page, 'open the versions', async () => {
+            await page.locator('.version button.help').click();
+            await page.locator('dialog.versions[open] table').waitFor();
+        });
+        await step(testInfo, page, 'the versions stay the same', () => page.waitForTimeout(20_000));
+        await step(testInfo, page, 'a replica starts', async () => {
+            startReplica('render-audit');
+            await expect(page.locator('dialog.versions')).toContainText('render-audit');
+        });
+        await step(testInfo, page, 'close the versions', async () => {
+            await page.locator('dialog.versions button', { hasText: 'Close' }).click();
+            await page.locator('dialog.versions').waitFor({ state: 'detached' });
+        });
 
         const hits = page.locator(`tbody tr:has(a[href="/entries/${firstEntry}"]) td:nth-child(8)`);
         const before = await hits.innerText();
