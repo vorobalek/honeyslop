@@ -209,8 +209,11 @@ internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent)
     [GeneratedRegex("[0-9a-z]{6,}", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex RunRegex();
 
-    // Not 0123456789, a table of digits.
-    [GeneratedRegex("[0-9]*(?:(?<!0)12345678|98765432|87654321)[0-9]*", RegexOptions.CultureInvariant)]
+    // Not 0123456789, a table of digits. Five to seven in order may be chance within a longer number: only on their own.
+    [GeneratedRegex(
+        "[0-9]*(?:(?<!0)12345678|98765432|87654321)[0-9]*|(?<![0-9])(?:12345(?:67?)?|98765(?:43?)?|(?:7?6)?54321)(?![0-9])",
+        RegexOptions.CultureInvariant
+    )]
     private static partial Regex NumberRegex();
 
     [GeneratedRegex(
