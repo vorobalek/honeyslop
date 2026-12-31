@@ -1,10 +1,9 @@
+using Honeyslop.Data.Responses;
+
 namespace Honeyslop.Trap.Responses;
 
 internal static class ResponseWriter
 {
-    private const string ContentSecurityPolicy =
-        "sandbox; default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:";
-
     public static Task TrickleAsync(
         HttpContext httpContext,
         CachedResponse response,
@@ -35,9 +34,7 @@ internal static class ResponseWriter
 
     private static bool HasBody(HttpContext httpContext, CachedResponse response)
     {
-        return response.Status is not (StatusCodes.Status204NoContent or StatusCodes.Status304NotModified) &&
-               !HttpMethods.IsHead(httpContext.Request.Method) &&
-               response.Body.Length > 0;
+        return SentResponse.TakesBody(httpContext.Request.Method, response.Status) && response.Body.Length > 0;
     }
 
     private static void WriteHead(HttpContext httpContext, CachedResponse response)
@@ -46,10 +43,10 @@ internal static class ResponseWriter
         httpResponse.StatusCode = response.Status;
         foreach (var header in response.Headers)
             httpResponse.Headers.Append(header.Name, header.Value);
-        httpResponse.Headers.ContentSecurityPolicy = ContentSecurityPolicy;
-        httpResponse.Headers.XContentTypeOptions = "nosniff";
+        foreach (var header in SentResponse.ProtectiveHeaders)
+            httpResponse.Headers[header.Name] = header.Value;
 
-        if (response.Status is not (StatusCodes.Status204NoContent or StatusCodes.Status304NotModified))
+        if (SentResponse.TakesLength(response.Status))
             httpResponse.ContentLength = response.Body.Length;
     }
 }

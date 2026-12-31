@@ -41,6 +41,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         string? target,
         RequestOutcome? outcome,
         long? entryId,
+        long? honeytokenId,
         string? method,
         string? userAgent,
         DateTimeOffset? since,
@@ -51,8 +52,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         int pageSize,
         CancellationToken cancellationToken)
     {
-        var query = dbContext
-            .Requests
+        var query = Having(honeytokenId)
             .AsNoTracking()
             .FilterBy(clientIp, host, target, outcome, entryId, null, method, userAgent, since, until);
         query = order switch
@@ -81,6 +81,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         string? target,
         RequestOutcome? outcome,
         long? entryId,
+        long? honeytokenId,
         string? method,
         string? userAgent,
         DateTimeOffset? since,
@@ -88,8 +89,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         long? afterId,
         CancellationToken cancellationToken)
     {
-        return dbContext
-            .Requests
+        return Having(honeytokenId)
             .FilterBy(clientIp, host, target, outcome, entryId, afterId, method, userAgent, since, until)
             .CountAsync(cancellationToken);
     }
@@ -100,6 +100,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         string? target,
         RequestOutcome? outcome,
         long? entryId,
+        long? honeytokenId,
         string? method,
         string? userAgent,
         DateTimeOffset? since,
@@ -108,8 +109,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         int top,
         CancellationToken cancellationToken)
     {
-        var query = dbContext
-            .Requests
+        var query = Having(honeytokenId)
             .AsNoTracking()
             .FilterBy(clientIp, host, target, outcome, entryId, null, method, userAgent, since, until);
         return dimension switch
@@ -252,6 +252,16 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
             .ExecuteDeleteAsync(cancellationToken);
     }
 
+    private IQueryable<RequestRecord> Having(long? honeytokenId)
+    {
+        return honeytokenId is null
+            ? dbContext.Requests
+            : dbContext.Requests.Where(x => dbContext
+                .RequestHoneytokens
+                .LookedFor(dbContext.Honeytokens)
+                .Any(y => y.RequestId == x.Id && y.HoneytokenId == honeytokenId));
+    }
+
     private IQueryable<RequestRecord> SeenSince(DateTimeOffset since, IReadOnlyCollection<string>? clientIps)
     {
         var requests = dbContext.Requests.Where(x => x.ReceivedAt >= since);
@@ -347,6 +357,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
     private static RequestRecord Fit(RequestRecord record)
     {
         record.Headers = record.Headers?.Truncate(RequestRecord.HeadersMaxLength);
+        record.Cookies = record.Cookies?.Truncate(RequestRecord.CookiesMaxLength);
         record.Body = record.Body?.Truncate(RequestRecord.BodyMaxLength);
         return record;
     }

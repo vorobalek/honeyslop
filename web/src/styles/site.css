@@ -10,6 +10,7 @@
     --pending: #b7791f;
     --failed: #c92a2a;
     --code-bg: #f1f0ec;
+    --honeytoken: #ffec99;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     color-scheme: light dark;
 }
@@ -27,6 +28,7 @@
         --pending: #ffd43b;
         --failed: #ff8787;
         --code-bg: #232321;
+        --honeytoken: #5c4a00;
     }
 }
 
@@ -716,6 +718,12 @@ pre.code {
 
 .headers th {
     width: 240px;
+    min-width: 120px;
+}
+
+.headers td {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .preview {
@@ -764,7 +772,7 @@ th.sorted-desc::after {
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }
 
-.favorite {
+.favorite, .honeytoken-sign {
     margin-left: .4em;
     font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
 }
@@ -808,6 +816,137 @@ details > .actions {
 
 .send-report input[type=text] {
     min-width: 280px;
+}
+
+.honeytoken {
+    color: inherit;
+    background: var(--honeytoken);
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px var(--pending);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+}
+
+.decoded {
+    margin-top: 8px;
+}
+
+.decoded > .mono, .decoded-text {
+    max-height: 240px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.decoded-text {
+    margin: 4px 0 8px;
+    font-size: 12px;
+}
+
+.honeytoken-link {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    white-space: pre-wrap;
+}
+
+pre.honeytoken-value {
+    max-height: 240px;
+    margin-bottom: 12px;
+}
+
+.honeytoken-fields {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.actions:has(> .honeytoken-fields) {
+    align-items: center;
+}
+
+.floating {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+}
+
+.honeytoken-tooltip {
+    max-width: min(560px, calc(100vw - 16px));
+    padding: 10px 14px;
+    pointer-events: none;
+}
+
+.honeytoken-tooltip .dialog-title, .honeytoken-tooltip .hint, .honeytoken-tooltip .meta {
+    margin: 0;
+}
+
+.honeytoken-tooltip .meta + .dialog-title {
+    margin-top: 12px;
+}
+
+.honeytoken-sign {
+    cursor: default;
+}
+
+.honeytoken-found {
+    margin-top: 6px;
+}
+
+.honeytoken-offer button {
+    border: 0;
+    border-radius: 8px;
+    color: var(--accent);
+}
+
+.select-button {
+    min-width: 200px;
+    text-align: left;
+}
+
+.select-button::after {
+    content: "▾";
+    float: right;
+    margin-left: 12px;
+    color: var(--muted);
+}
+
+.setting .select-button {
+    display: block;
+    margin-top: 4px;
+}
+
+.select-list {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 10px 14px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .2);
+}
+
+.select-list label.checkbox {
+    padding: 3px 0;
+    color: var(--text);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.select-actions {
+    display: flex;
+    gap: 16px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
 }
 
 .footer {

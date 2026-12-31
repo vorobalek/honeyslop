@@ -114,7 +114,7 @@ const BUDGETS: Record<string, Budget> = {
         maxInstances: { RequestsTableRow: 1 },
     },
     'go to the generators': { renders: 40, forbidden: SHELL, max: { ClientSortHeader: 3 } },
-    'open an entry being generated': { renders: 22, forbidden: SHELL },
+    'open an entry being generated': { renders: 31, forbidden: SHELL, max: { EntryDetails: 1, HoneytokenText: 6 } },
     'the output streams': {
         renders: 2,
         forbidden: [...STILL, 'EntryDetails', 'EntryHeading', 'EntryMeta', 'EntryRequest', 'EntryResponse'],
@@ -137,10 +137,16 @@ const BUDGETS: Record<string, Budget> = {
         max: { ConfirmDialog: 1, ResponseChangeDialog: 1 },
     },
     'replace the response': {
-        renders: 40,
+        renders: 45,
         forbidden: SHELL_BUT_DIALOG,
         max: { ConfirmDialog: 1, EntryDetails: 2, EntryChangeButton: 2 },
     },
+    'select text of the response': {
+        renders: 2,
+        forbidden: [...STILL, ...ENTRY_PAGE, 'HoneytokenText'],
+        max: { HoneytokenSelection: 1, Floating: 1 },
+    },
+    'go to the tokens': { renders: 27, forbidden: SHELL, max: { HoneytokensPage: 1, HoneytokensTable: 1 } },
     'go to the clients': { renders: 30, forbidden: SHELL },
     'sort the clients by requests': { renders: 85, forbidden: SHELL },
     'show the favorites only': { renders: 23, forbidden: SHELL, max: { ClientFilters: 1, ClientsTableRow: 1 } },
@@ -374,6 +380,12 @@ test('render audit', async ({ browser }, testInfo) => {
             await expect(page.locator('h1 .badge')).toHaveText('ready');
             await expect(page.locator('pre.code.body')).toContainText('<userCheck>');
         });
+
+        await step(testInfo, page, 'select text of the response', async () => {
+            await page.locator('pre.code.body').dblclick({ position: { x: 100, y: 20 } });
+            await page.locator('.honeytoken-offer').waitFor();
+        });
+        await step(testInfo, page, 'go to the tokens', () => app.navigateTo('Tokens', '/tokens'));
 
         await step(testInfo, page, 'go to the clients', () => app.navigateTo('Clients', '/clients'));
         await step(testInfo, page, 'sort the clients by requests', async () => {

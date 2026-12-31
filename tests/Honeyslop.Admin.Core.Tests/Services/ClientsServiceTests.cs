@@ -439,10 +439,10 @@ public sealed class ClientsServiceTests
         {
             var requests = Requests;
             requests.Setup(x => x.GetClientOrDefaultAsync(Ip, It.IsAny<CancellationToken>())).ReturnsAsync(Summary);
-            requests.Setup(x => x.CountAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<RequestOutcome?>(), It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(),
+            requests.Setup(x => x.CountAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<RequestOutcome?>(), It.IsAny<long?>(), It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.Is<long?>(id => id != null), It.IsAny<CancellationToken>())).ReturnsAsync(NewSinceLastSent);
             requests
-                .Setup(x => x.GetPageAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<RequestOutcome?>(), It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(),
+                .Setup(x => x.GetPageAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<RequestOutcome?>(), It.IsAny<long?>(), It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(),
                     It.IsAny<DateTimeOffset?>(), It.IsAny<RequestOrder>(), It.IsAny<SortDirection>(), 0, AbuseLetters.LatestRequests, It.IsAny<CancellationToken>()))
                 .ReturnsAsync([]);
             Repository.Setup(x => x.GetByClientAsync(Ip, It.IsAny<CancellationToken>())).ReturnsAsync(Reports);

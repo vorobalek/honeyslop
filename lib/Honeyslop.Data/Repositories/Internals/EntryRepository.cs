@@ -10,7 +10,7 @@ using Npgsql;
 
 namespace Honeyslop.Data.Repositories.Internals;
 
-internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRepository
+internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytokenRepository honeytokenRepository) : IEntryRepository
 {
     private const int ClaimCandidates = 16;
 
@@ -68,6 +68,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
         }
 
         await transaction.CommitAsync(cancellationToken);
+        await honeytokenRepository.FindInEntriesAsync(replacements, cancellationToken);
         return true;
     }
 
@@ -114,13 +115,15 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
-            return true;
         }
         catch (DbUpdateException exception) when (exception.IsUniqueViolation)
         {
             dbContext.Entry(entry).State = EntityState.Detached;
             return false;
         }
+
+        await honeytokenRepository.FindInEntriesAsync([entry], cancellationToken);
+        return true;
     }
 
     public async Task<long?> TryClaimNextAsync(
@@ -275,6 +278,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext) : IEntryRe
         entry.GeneratedAt = now;
         entry.UpdatedAt = now;
         await dbContext.SaveChangesAsync(cancellationToken);
+        await honeytokenRepository.FindInEntriesAsync([entry], cancellationToken);
         return true;
     }
 

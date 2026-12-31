@@ -6,7 +6,7 @@ import { display, displayOrDash } from '../../lib/time';
 import { EntryRowType } from '../../types/entryRowType';
 import ForStaticBadge from '../Common/ForStaticBadge';
 import Link from '../Common/Link';
-import RowCheckbox from './RowCheckbox';
+import RowCheckbox from '../Common/RowCheckbox';
 import React from 'react';
 
 type EntriesTableRowProps = {
@@ -26,6 +26,7 @@ const EntriesTableRow: React.FC<EntriesTableRowProps> = ({ entry, selection, dis
         <td className='check'>
             <RowCheckbox
                 id={entry.id}
+                label={`Select entry ${entry.id}`}
                 selection={selection}
                 disabled={disabled}
             />

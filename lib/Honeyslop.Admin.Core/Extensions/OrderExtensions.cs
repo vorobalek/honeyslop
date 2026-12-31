@@ -67,6 +67,23 @@ public static class OrderExtensions
         }
     }
 
+    extension(Sorting<HoneytokenColumn>? sort)
+    {
+        public (HoneytokenOrder Order, SortDirection Direction) ToOrder()
+        {
+            return sort is null
+                ? (HoneytokenOrder.Id, SortDirection.Desc)
+                : (sort.Column switch
+                {
+                    HoneytokenColumn.Value => HoneytokenOrder.Value,
+                    HoneytokenColumn.Requests => HoneytokenOrder.Requests,
+                    HoneytokenColumn.LastSeen => HoneytokenOrder.LastSeenAt,
+                    HoneytokenColumn.By => HoneytokenOrder.CreatedBy,
+                    _ => HoneytokenOrder.Id
+                }, sort.Direction);
+        }
+    }
+
     extension(Sorting<ReportColumn>? sort)
     {
         public (ReportOrder Order, SortDirection Direction) ToOrder()

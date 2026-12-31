@@ -7,6 +7,7 @@ using Honeyslop.Admin.Live;
 using Honeyslop.Admin.Live.Contracts;
 using Honeyslop.Admin.Live.Contracts.Watches;
 using Honeyslop.Admin.Live.Enums;
+using Honeyslop.Admin.Views;
 using Honeyslop.Admin.Views.Contracts;
 using Honeyslop.Data.Enums;
 using Microsoft.AspNetCore.SignalR;
@@ -17,9 +18,11 @@ public sealed class AdminHub(
     ILiveSubscriptions subscriptions,
     IWatchHandlers watches,
     IEntriesService entriesService,
+    IHoneytokensService honeytokensService,
     IClientsService clientsService,
     ISettingsService settingsService,
-    IBlockedContactsService blockedContactsService) : Hub
+    IBlockedContactsService blockedContactsService,
+    StaticFilesCommit webCommit) : Hub
 {
     private ClaimsPrincipal User => Context.User ?? new ClaimsPrincipal();
 
@@ -35,7 +38,8 @@ public sealed class AdminHub(
             User.Identity?.IsAuthenticated == true,
             User.DisplayName,
             User.UserId,
-            User.CanOperate);
+            User.CanOperate,
+            webCommit.Value);
     }
 
     [HubMethodName("watch")]
@@ -107,6 +111,24 @@ public sealed class AdminHub(
     public Task<EntryChangeDto> CreateStaticEntryWithResponseAsync(EntryResponseDto response)
     {
         return entriesService.CreateForStaticWithResponseAsync(response, default, Context.ConnectionAborted);
+    }
+
+    [HubMethodName("createHoneytoken")]
+    public Task<HoneytokenChangeDto> CreateHoneytokenAsync(string? value, HoneytokenFields[]? fields)
+    {
+        return honeytokensService.CreateAsync(value, fields, Context.ConnectionAborted);
+    }
+
+    [HubMethodName("setHoneytokenFields")]
+    public Task<HoneytokenChangeDto> SetHoneytokenFieldsAsync(long id, HoneytokenFields[] fields)
+    {
+        return honeytokensService.SetFieldsAsync([id], fields, Context.ConnectionAborted);
+    }
+
+    [HubMethodName("deleteHoneytokens")]
+    public Task<int> DeleteHoneytokensAsync(long[] ids)
+    {
+        return honeytokensService.DeleteAsync(ids, Context.ConnectionAborted);
     }
 
     [HubMethodName("setClientDelay")]

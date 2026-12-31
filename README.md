@@ -6,18 +6,20 @@ answer is cached in PostgreSQL and served to everyone who asks again, until an o
 comment for the model or writes it by hand. Entries can also be made by hand before anyone asks, and responses can be
 held back by a delay set on a client, on an entry or as the default, to keep scanners waiting. With Auto-Delay on, each
 client without a delay of its own is held, within a set range, just short of when it has been seen to give up, and its
-answer is sent a little at a time until then. Every request is recorded, and the networks that scan can be sent an abuse
-report with their request log attached; the reports that bounce show up next to the addresses that bounced them.
+answer is sent a little at a time until then. Every request is recorded, and any text can be made a honeytoken, such as
+a password out of a generated `.env`: the requests that bring it back are linked to it. The networks that scan can be
+sent an abuse report with their request log attached; the reports that bounce show up next to the addresses that bounced
+them.
 
 ### Services
 
-|                          |                                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------ |
-| `src/Honeyslop.Trap`     | The catch-all: answers from the cache, queues what it has not seen and waits for it        |
-| `src/Honeyslop.Worker`   | The queues: generations, Auto-Delay learning, abuse reports and the bounces of the reports |
-| `src/Honeyslop.Admin`    | Admin web app from `web/` (React, updated live over SignalR), MCP at `/mcp`                |
-| `src/Honeyslop.Migrator` | Creates the database and applies migrations                                                |
-| `llm/`, `model/`         | `llama-server` and the Qwen3-4B model images                                               |
+|                          |                                                                                                             |
+|--------------------------|-------------------------------------------------------------------------------------------------------------|
+| `src/Honeyslop.Trap`     | The catch-all: answers from the cache, queues what it has not seen and waits for it                         |
+| `src/Honeyslop.Worker`   | The queues: generations, Auto-Delay learning, honeytokens in past requests, abuse reports and their bounces |
+| `src/Honeyslop.Admin`    | Admin web app from `web/` (React, updated live over SignalR), MCP at `/mcp`                                 |
+| `src/Honeyslop.Migrator` | Creates the database and applies migrations                                                                 |
+| `llm/`, `model/`         | `llama-server` and the Qwen3-4B model images                                                                |
 
 ### Configuration
 

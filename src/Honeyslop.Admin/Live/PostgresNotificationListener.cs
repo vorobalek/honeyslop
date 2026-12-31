@@ -20,7 +20,7 @@ internal sealed partial class PostgresNotificationListener(
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         return feed.ListenAsync(
-            [Channels.Entries, Channels.Requests, Channels.Outputs, Channels.Reports, Channels.Settings, Channels.Clients, Channels.Favorites],
+            [Channels.Entries, Channels.Requests, Channels.Outputs, Channels.Reports, Channels.Settings, Channels.Clients, Channels.Favorites, Channels.Honeytokens],
             OnConnected,
             Dispatch,
             exception => LogDisconnected(logger, exception),
@@ -54,6 +54,10 @@ internal sealed partial class PostgresNotificationListener(
         else if (channel == Channels.Favorites)
         {
             subscriptions.Publish(new LiveChange(LiveTopic.Favorites));
+        }
+        else if (channel == Channels.Honeytokens)
+        {
+            subscriptions.Publish(new LiveChange(LiveTopic.Honeytokens));
         }
         else if (channel == Channels.Outputs)
         {

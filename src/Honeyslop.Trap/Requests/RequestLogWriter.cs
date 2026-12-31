@@ -48,6 +48,7 @@ internal sealed partial class RequestLogWriter(
 
     private async Task WriteAsync(List<RequestLogItem> batch, CancellationToken cancellationToken)
     {
+        RequestLogItem[] added = [.. batch.Where(x => x.Record.Id == 0).DistinctBy(x => x.Record)];
         var inserts = batch
             .Where(x => !x.IsUpdate)
             .Select(x => x.Record)
@@ -84,6 +85,15 @@ internal sealed partial class RequestLogWriter(
 
         try
         {
+            await FindHoneytokensAsync(added, cancellationToken);
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogFindFailed(logger, exception, added.Length);
+        }
+
+        try
+        {
             if (!(await settingsProvider.GetAsync(cancellationToken)).AutoDelayEnabled)
                 return;
             var clients = Clients(batch);
@@ -97,6 +107,28 @@ internal sealed partial class RequestLogWriter(
         {
             LogEnqueueFailed(logger, exception);
         }
+    }
+
+    // The honeytokens are read once the requests are stored: one created in the meantime either is read here, or its search of the past sees the requests.
+    private async Task FindHoneytokensAsync(RequestLogItem[] added, CancellationToken cancellationToken)
+    {
+        await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
+        var repository = asyncScope.ServiceProvider.GetRequiredService<IHoneytokenRepository>();
+        var honeytokens = await repository.GetAllAsync(cancellationToken);
+        if (honeytokens.Length == 0 || added.Length == 0)
+            return;
+        await repository.AddFoundAsync(
+            [
+                .. added
+                    .SelectMany(x => honeytokens.Select(y => new RequestHoneytoken
+                    {
+                        RequestId = x.Record.Id,
+                        HoneytokenId = y.Id,
+                        Found = x.Text.Find(y.Value)
+                    }))
+                    .Where(x => x.Found != HoneytokenFields.None)
+            ],
+            cancellationToken);
     }
 
     private static string[] Clients(List<RequestLogItem> batch)
@@ -114,6 +146,9 @@ internal sealed partial class RequestLogWriter(
 
     [LoggerMessage(LogLevel.Warning, "Failed to store {count} request records")]
     static partial void LogWriteFailed(ILogger<RequestLogWriter> logger, Exception exception, int count);
+
+    [LoggerMessage(LogLevel.Warning, "Failed to look for honeytokens in {count} requests")]
+    static partial void LogFindFailed(ILogger<RequestLogWriter> logger, Exception exception, int count);
 
     [LoggerMessage(LogLevel.Warning, "Failed to queue clients for delay learning")]
     static partial void LogEnqueueFailed(ILogger<RequestLogWriter> logger, Exception exception);

@@ -10,6 +10,7 @@ using Honeyslop.Common;
 using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
+using Honeyslop.Data.Responses;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using Moq;
@@ -24,6 +25,7 @@ public sealed class RecordToolsTests
     private readonly Mock<IEntriesService> _entries = new();
     private readonly Mock<IClientsService> _clients = new();
     private readonly Mock<IRequestsService> _requests = new();
+    private readonly Mock<IHoneytokensService> _honeytokens = new();
     private readonly Mock<IReportsService> _reports = new();
     private readonly Mock<IBlockedContactsService> _contacts = new();
     private readonly Mock<ISettingsService> _settings = new();
@@ -34,6 +36,8 @@ public sealed class RecordToolsTests
     [DataRow(EntryRecords.Writable, typeof(EntryRecords.ResponseValues), null)]
     [DataRow(ClientRecords.Readable, typeof(ClientRecords.Filters), null)]
     [DataRow(ClientRecords.Writable, typeof(ClientRecords.Values), null)]
+    [DataRow(TokenRecords.Readable, typeof(TokenRecords.Filters), null)]
+    [DataRow(TokenRecords.Writable, typeof(TokenRecords.Values), null)]
     [DataRow(RequestRecords.Readable, typeof(RequestRecords.Filters), null)]
     [DataRow(ReportRecords.Writable, typeof(ReportRecords.Values), null)]
     [DataRow(ContactRecords.Readable, typeof(ContactRecords.Filters), null)]
@@ -246,7 +250,7 @@ public sealed class RecordToolsTests
     {
         _requests
             .Setup(x => x.GetPageAsync(It.IsAny<RequestsQuery>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new RequestsPageDto(new PagedDto<RequestRecord>([], 0, 0, 100), new Dictionary<string, CountryDto>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], DateTimeOffset.UnixEpoch));
+            .ReturnsAsync(new RequestsPageDto(new PagedDto<RequestRecord>([], 0, 0, 100), new Dictionary<string, CountryDto>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], new Dictionary<long, RequestHoneytokenDto[]>(), DateTimeOffset.UnixEpoch));
         var since = new DateTimeOffset(2026, 11, 1, 0, 0, 0, TimeSpan.Zero);
 
         await GetAsync(
@@ -385,7 +389,7 @@ public sealed class RecordToolsTests
                 tools[name].InputSchema.GetProperty("properties").EnumerateObject().Select(x => x.Name).ToArray());
         CollectionAssert.AreEqual(Names<RecordKind>(), Values(tools["get"], "what"));
         CollectionAssert.AreEquivalent(Names<BreakdownDimension>(), Values(tools["get"], "by"));
-        Assert.AreEqual(5, Values(tools["set"], "what").Length);
+        Assert.AreEqual(6, Values(tools["set"], "what").Length);
         foreach (var tool in tools.Values)
             Assert.AreEqual("array", tool.InputSchema.GetProperty("properties").GetProperty("filter").GetProperty("properties").GetProperty("ids").GetProperty("type").GetString());
         foreach (var outcome in Enum.GetNames<RequestOutcome>())
@@ -482,7 +486,7 @@ public sealed class RecordToolsTests
         _requests
             .Setup(x => x.GetPageAsync(It.IsAny<RequestsQuery>(), It.IsAny<CancellationToken>()))
             .Callback<RequestsQuery, CancellationToken>((query, _) => asked = query)
-            .ReturnsAsync(new RequestsPageDto(new PagedDto<RequestRecord>([], 0, 0, 100), new Dictionary<string, CountryDto>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], DateTimeOffset.UnixEpoch));
+            .ReturnsAsync(new RequestsPageDto(new PagedDto<RequestRecord>([], 0, 0, 100), new Dictionary<string, CountryDto>(), new Dictionary<string, int>(), new Dictionary<string, int>(), [], new Dictionary<long, RequestHoneytokenDto[]>(), DateTimeOffset.UnixEpoch));
 
         await GetAsync(RecordKind.Requests, $$"""{"since": "{{since}}"}""");
 
@@ -534,6 +538,58 @@ public sealed class RecordToolsTests
             .ReturnsAsync(new SettingsDto(settings, "default", 0, "x", null, null, senderName));
     }
 
+    [TestMethod]
+    public async Task SetAsync_Tokens_CreatesChangesAndDeletes()
+    {
+        var token = new HoneytokenDto(7, "s3cret-value", [HoneytokenFields.Body], "operator", DateTimeOffset.UnixEpoch, true, 2, null);
+        _honeytokens.Setup(x => x.CreateAsync("s3cret-value", null, It.IsAny<CancellationToken>())).ReturnsAsync(new HoneytokenChangeDto(NoErrors, [7]));
+        _honeytokens.Setup(x => x.SetFieldsAsync(new long[] { 7 }, new[] { HoneytokenFields.Body, HoneytokenFields.Cookies }, It.IsAny<CancellationToken>())).ReturnsAsync(new HoneytokenChangeDto(NoErrors, [7]));
+        _honeytokens.Setup(x => x.DeleteAsync(new long[] { 7 }, It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        _honeytokens.Setup(x => x.GetAsync(7, It.IsAny<CancellationToken>())).ReturnsAsync(token);
+
+        var created = await SetAsync(RecordKind.Tokens, """{"value": "s3cret-value"}""");
+        var changed = await SetAsync(RecordKind.Tokens, """{"in": ["body", "cookies"]}""", "[7]");
+        var deleted = await SetAsync(RecordKind.Tokens, """{"deleted": true}""", "[7]");
+
+        Assert.AreEqual("s3cret-value", (string?)Cell(created, "value"));
+        Assert.IsTrue((bool?)Cell(created, "searchingPast"));
+        Assert.AreEqual("[\"Body\"]", Cell(changed, "in")!.ToJsonString());
+        Assert.AreEqual(1, (int?)deleted["deleted"]);
+    }
+
+    [TestMethod]
+    [DataRow("""{"in": ["Body"]}""", null)]
+    [DataRow("""{"value": "another", "in": ["Body"]}""", "[7]")]
+    [DataRow("""{"in": ["Body"], "deleted": true}""", "[7]")]
+    [DataRow("""{"in": ["Everywhere"]}""", "[7]")]
+    [DataRow("""{}""", "[7]")]
+    public async Task SetAsync_TokensMalformed_SaysWhatThereIs(string values, string? ids)
+    {
+        var exception = await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Tokens, values, ids));
+
+        Assert.Contains(TokenRecords.Writable, exception.Message);
+        _honeytokens.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task GetAsync_Request_ShowsTheResponseItGotAndItsTokens()
+    {
+        var request = new RequestRecord { Id = 3, Method = "GET", Host = "a.example", Target = "/.env", Outcome = RequestOutcome.Hit, ResponseStatus = 200, EntryId = 5 };
+        _requests
+            .Setup(x => x.GetAsync(3, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RequestDetailsDto(request, null, false, new SentResponse(200, [new ResponseHeader { Name = "Server", Value = "nginx" }], "KEY=1"), "session=s3cret"));
+        _honeytokens
+            .Setup(x => x.GetFoundAsync(3, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new HoneytokenMatchDto(new HoneytokenDto(7, "s3cret", [HoneytokenFields.Body], null, DateTimeOffset.UnixEpoch, false, 1, null), [HoneytokenFields.Cookies])]);
+
+        var shown = JsonNode.Parse(await Tools().GetAsync("requests", JsonDocument.Parse("3").RootElement))!;
+
+        Assert.AreEqual("KEY=1", (string?)shown["response"]!["body"]);
+        Assert.AreEqual("session=s3cret", (string?)shown["cookies"]);
+        Assert.AreEqual("nginx", (string?)shown["response"]!["headers"]!["Server"]);
+        Assert.AreEqual("""[{"id":7,"value":"s3cret","in":["Cookies"]}]""", shown["tokens"]!.ToJsonString());
+    }
+
     private async Task<JsonNode> GetAsync(RecordKind what, string? filter = null, string? sort = null, int limit = RecordQuery.DefaultLimit, int page = 0)
     {
         return JsonNode.Parse(await Tools().GetAsync(what.ToString(), filter: Json(filter), sort: sort, limit: limit, page: page))!;
@@ -550,7 +606,8 @@ public sealed class RecordToolsTests
         [
             new EntryRecords(_entries.Object),
             new ClientRecords(_clients.Object),
-            new RequestRecords(_requests.Object),
+            new RequestRecords(_requests.Object, _honeytokens.Object),
+            new TokenRecords(_honeytokens.Object),
             new ReportRecords(_reports.Object, _clients.Object),
             new ContactRecords(_contacts.Object, _reports.Object),
             new SettingRecords(_settings.Object)

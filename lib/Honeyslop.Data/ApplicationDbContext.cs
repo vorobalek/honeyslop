@@ -43,6 +43,30 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
             .IsUnique()
             .HasFilter($"status = {(int)AbuseReportStatus.Pending}");
         modelBuilder
+            .Entity<RequestHoneytoken>()
+            .HasOne<RequestRecord>()
+            .WithMany()
+            .HasForeignKey(x => x.RequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
+            .Entity<RequestHoneytoken>()
+            .HasOne<Honeytoken>()
+            .WithMany()
+            .HasForeignKey(x => x.HoneytokenId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
+            .Entity<EntryHoneytoken>()
+            .HasOne<Entry>()
+            .WithMany()
+            .HasForeignKey(x => x.EntryId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
+            .Entity<EntryHoneytoken>()
+            .HasOne<Honeytoken>()
+            .WithMany()
+            .HasForeignKey(x => x.HoneytokenId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
             .Entity<ResourceLock>()
             .HasData(
                 new ResourceLock

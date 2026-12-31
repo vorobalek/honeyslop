@@ -55,6 +55,7 @@ public static class WebHostBuilderExtensions
                         .RequireAuthenticatedUser());
                 services
                     .AddTransient<IRecords, EntryRecords>()
+                    .AddTransient<IRecords, TokenRecords>()
                     .AddTransient<IRecords, ClientRecords>()
                     .AddTransient<IRecords, RequestRecords>()
                     .AddTransient<IRecords, ReportRecords>()

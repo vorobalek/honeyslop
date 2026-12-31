@@ -1,3 +1,4 @@
+using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Data.Enums;
 
 namespace Honeyslop.Admin.Views.Contracts;
@@ -13,4 +14,5 @@ public sealed record RequestRowDto(
     RequestOutcome Outcome,
     int ResponseStatus,
     int DurationMs,
-    string? UserAgent);
+    string? UserAgent,
+    RequestHoneytokenDto[] Honeytokens);

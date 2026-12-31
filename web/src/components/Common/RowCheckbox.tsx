@@ -4,17 +4,18 @@ import React from 'react';
 
 type RowCheckboxProps = {
     id: number;
+    label: string;
     selection: SelectionStore;
     disabled: boolean;
 };
 
-const RowCheckbox: React.FC<RowCheckboxProps> = ({ id, selection, disabled }) => {
+const RowCheckbox: React.FC<RowCheckboxProps> = ({ id, label, selection, disabled }) => {
     const checked = useSelected(selection, id);
     return (
         <input
             type='checkbox'
             value={id}
-            aria-label={`Select entry ${id}`}
+            aria-label={label}
             disabled={disabled}
             checked={checked}
             onChange={(event) => selection.toggle(id, event.target.checked)}

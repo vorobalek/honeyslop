@@ -12,4 +12,5 @@ public sealed record RequestFilter(
     string? Method = null,
     string? UserAgent = null,
     DateTimeOffset? Since = null,
-    DateTimeOffset? Until = null);
+    DateTimeOffset? Until = null,
+    long? HoneytokenId = null);

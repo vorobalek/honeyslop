@@ -1,6 +1,7 @@
 import { useWatched } from '../../hooks/useWatched';
 import { Watch } from '../../lib/watchStore';
 import { EntryViewType } from '../../types/entryViewType';
+import ResponseContent from '../Common/ResponseContent';
 import React from 'react';
 
 type EntryResponseProps = {
@@ -12,37 +13,18 @@ const EntryResponse: React.FC<EntryResponseProps> = ({ watch }) => {
     const status = useWatched(watch, (view) => view.entry.responseStatus);
     const headers = useWatched(watch, (view) => view.entry.responseHeaders);
     const body = useWatched(watch, (view) => view.entry.responseBody);
+    const notes = useWatched(watch, (view) => view.notes.response);
+    const honeytokens = useWatched(watch, (view) => view.honeytokens);
     const canPreview = useWatched(watch, (view) => view.canPreview);
     if (status === null) return null;
     return (
-        <>
-            <h2>Response headers</h2>
-            <div className='table-scroll'>
-                <table className='headers'>
-                    <tbody>
-                        {headers.map((header, index) => (
-                            <tr key={index}>
-                                <th className='mono'>{header.name}</th>
-                                <td className='mono'>{header.value}</td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-            <h2>Response body</h2>
-            <pre className='code body'>{body}</pre>
-            {canPreview && (
-                <>
-                    <h2>Preview</h2>
-                    <iframe
-                        className='preview'
-                        sandbox=''
-                        title='Rendered response body'
-                        src={`/entries/${id}/preview`}
-                    />
-                </>
-            )}
-        </>
+        <ResponseContent
+            headers={headers}
+            body={body ?? ''}
+            notes={notes}
+            honeytokens={honeytokens}
+            previewOf={canPreview ? id : null}
+        />
     );
 };
 

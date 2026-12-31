@@ -24,7 +24,14 @@ const RequestsPage: React.FC = () => {
     );
     const { clientIp, host, target, outcome, entryId, sorting, page } = params;
     const filter = useMemo(
-        () => ({ clientIp: clientIp || null, host: host || null, target: target || null, outcome, entryId }),
+        () => ({
+            clientIp: clientIp || null,
+            host: host || null,
+            target: target || null,
+            outcome,
+            entryId,
+            honeytokenId: null,
+        }),
         [clientIp, host, target, outcome, entryId],
     );
     const links = useMemo(

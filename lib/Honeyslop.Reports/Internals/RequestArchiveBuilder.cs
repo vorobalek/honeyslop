@@ -9,7 +9,7 @@ internal sealed class RequestArchiveBuilder(IRequestRepository requestRepository
 
     public async Task<RequestLogArchive?> BuildAsync(string clientIp, int maxRequests, CancellationToken cancellationToken)
     {
-        var total = await requestRepository.CountAsync(clientIp, null, null, null, null, null, null, null, null, null, cancellationToken);
+        var total = await requestRepository.CountAsync(clientIp, null, null, null, null, null, null, null, null, null, null, cancellationToken);
         if (total == 0 || await requestRepository.GetLogStartAsync(clientIp, maxRequests, cancellationToken) is not { } fromId)
             return null;
 

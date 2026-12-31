@@ -61,7 +61,7 @@ public sealed class FavoritesTests
     {
         var requests = new Mock<IRequestRepository>();
         requests
-            .Setup(x => x.GetPageAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<RequestOutcome?>(), It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(),
+            .Setup(x => x.GetPageAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<RequestOutcome?>(), It.IsAny<long?>(), It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(),
                 It.IsAny<DateTimeOffset?>(), It.IsAny<RequestOrder>(), It.IsAny<SortDirection>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([Request(Favorite), Request(Ordinary), Request(Favorite)]);
         var reports = new Mock<IAbuseReportRepository>();
@@ -83,6 +83,8 @@ public sealed class FavoritesTests
     {
         return new RequestsService(
             repository.Object,
+            Mock.Of<IEntryRepository>(),
+            Mock.Of<IHoneytokenRepository>(),
             Mock.Of<IClientDelayRepository>(),
             Mock.Of<IClientProbeRepository>(),
             _settings.Object,

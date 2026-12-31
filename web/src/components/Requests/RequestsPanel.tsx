@@ -32,6 +32,7 @@ const RequestsPanel: React.FC<RequestsPanelProps> = ({ path, filter, links, sort
             </div>
             <RequestsTable
                 watch={watch}
+                marked={filter.honeytokenId === null}
                 path={path}
                 links={links}
                 sorting={sorting}

@@ -14,6 +14,7 @@ public sealed class RecordTools(IEnumerable<IRecords> records)
     private const string GetDescription =
         "Read honeyslop, an LLM honeypot. Without id: a list of summaries, newest first.\n\n" +
         EntryRecords.Readable + "\n" +
+        TokenRecords.Readable + "\n" +
         ClientRecords.Readable + "\n" +
         RequestRecords.Readable + "\n" +
         ReportRecords.Readable + "\n" +
@@ -33,6 +34,7 @@ public sealed class RecordTools(IEnumerable<IRecords> records)
 
         """ +
         EntryRecords.Writable + "\n" +
+        TokenRecords.Writable + "\n" +
         ClientRecords.Writable + "\n" +
         ReportRecords.Writable + "\n" +
         ContactRecords.Writable + "\n" +
@@ -41,12 +43,12 @@ public sealed class RecordTools(IEnumerable<IRecords> records)
     // Written by hand: the generated ones leave id and filter ids without a type and spend a third of their length on nulls and defaults.
     private const string GetSchema =
         """
-        {"type":"object","properties":{"what":{"type":"string","enum":["entries","clients","requests","reports","contacts","settings","generators","versions"]},"id":{"type":"string","description":"One record in full."},"filter":{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"}}}},"by":{"type":"string","enum":["client","country","host","path","method","userAgent","outcome","status","hour","day"],"description":"Count requests in groups."},"sort":{"type":"string","description":"A column, \"-\" before it for descending."},"limit":{"type":"integer","description":"Rows, 20 by default, at most 100."},"page":{"type":"integer","description":"From 0."}},"required":["what"],"additionalProperties":false}
+        {"type":"object","properties":{"what":{"type":"string","enum":["entries","tokens","clients","requests","reports","contacts","settings","generators","versions"]},"id":{"type":"string","description":"One record in full."},"filter":{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"}}}},"by":{"type":"string","enum":["client","country","host","path","method","userAgent","outcome","status","hour","day"],"description":"Count requests in groups."},"sort":{"type":"string","description":"A column, \"-\" before it for descending."},"limit":{"type":"integer","description":"Rows, 20 by default, at most 100."},"page":{"type":"integer","description":"From 0."}},"required":["what"],"additionalProperties":false}
         """;
 
     private const string SetSchema =
         """
-        {"type":"object","properties":{"what":{"type":"string","enum":["entries","clients","reports","contacts","settings"]},"filter":{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"}}}},"values":{"type":"object"}},"required":["what","values"],"additionalProperties":false}
+        {"type":"object","properties":{"what":{"type":"string","enum":["entries","tokens","clients","reports","contacts","settings"]},"filter":{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"}}}},"values":{"type":"object"}},"required":["what","values"],"additionalProperties":false}
         """;
 
     public static McpServerTool[] Create()

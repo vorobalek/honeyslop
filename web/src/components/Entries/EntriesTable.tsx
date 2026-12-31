@@ -5,9 +5,9 @@ import { SelectionStore } from '../../lib/selectionStore';
 import { Watch } from '../../lib/watchStore';
 import { EntriesViewType } from '../../types/entriesViewType';
 import { SortingType } from '../../types/sortingType';
+import SelectAllCheckbox from '../Common/SelectAllCheckbox';
 import SortHeader from '../Common/SortHeader';
 import EntriesTableRow from './EntriesTableRow';
-import SelectAllCheckbox from './SelectAllCheckbox';
 import React from 'react';
 
 type EntriesTableProps = {
@@ -39,7 +39,7 @@ const EntriesTable: React.FC<EntriesTableProps> = ({ watch, selection, links, so
                     <tr>
                         <th className='check'>
                             <SelectAllCheckbox
-                                watch={watch}
+                                ids={items.map((entry) => entry.id).join(',')}
                                 selection={selection}
                                 disabled={!canOperate}
                             />

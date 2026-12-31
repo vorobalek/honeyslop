@@ -12,6 +12,7 @@ export interface RequestRecordType {
     body: string | null;
     outcome: RequestOutcomeType;
     responseStatus: number;
+    responseStarted: boolean | null;
     entryId: number | null;
     durationMs: number;
     instance: string | null;

@@ -3,11 +3,14 @@ using Microsoft.Extensions.FileProviders;
 
 namespace Honeyslop.Admin.Views;
 
-internal static class StaticFilesCommit
+// The commit the web app this replica serves was built from.
+public sealed class StaticFilesCommit(IWebHostEnvironment environment)
 {
     private const string FileName = "commit.txt";
 
-    public static string? Read(IFileProvider files)
+    public string? Value { get; } = Read(environment.WebRootFileProvider);
+
+    private static string? Read(IFileProvider files)
     {
         var file = files.GetFileInfo(FileName);
         if (!file.Exists)

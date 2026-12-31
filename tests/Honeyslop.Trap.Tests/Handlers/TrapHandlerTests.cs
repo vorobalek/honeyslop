@@ -48,6 +48,23 @@ public sealed class TrapHandlerTests
     }
 
     [TestMethod]
+    public async Task HandleAsync_CookiesAndLongHeaders_AreSearchedInFullThoughLoggedInPart()
+    {
+        using var sut = new Sut();
+        var context = Request("GET", "/favicon.ico");
+        context.Request.Headers.Cookie = "session=s3cret-cookie";
+        context.Request.Headers["X-Long"] = new string('x', 5000) + "s3cret-tail";
+
+        await sut.Handler.HandleAsync(context);
+
+        Assert.IsTrue(sut.Log.TryRead(out var item));
+        Assert.AreEqual(HoneytokenFields.Cookies, item.Text.Find("s3cret-cookie"));
+        Assert.AreEqual(HoneytokenFields.Headers, item.Text.Find("s3cret-tail"));
+        Assert.DoesNotContain("s3cret", item.Record.Headers!);
+        Assert.AreEqual("session=s3cret-cookie", item.Record.Cookies);
+    }
+
+    [TestMethod]
     [DataRow(403, "403 Forbidden")]
     [DataRow(502, "502 Bad Gateway")]
     [DataRow(200, "")]

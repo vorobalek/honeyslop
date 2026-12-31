@@ -7,11 +7,14 @@ using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using Honeyslop.Data.Repositories;
+using Honeyslop.Data.Responses;
 
 namespace Honeyslop.Admin.Core.Services.Internals;
 
 internal sealed class RequestsService(
     IRequestRepository requestRepository,
+    IEntryRepository entryRepository,
+    IHoneytokenRepository honeytokenRepository,
     IClientDelayRepository clientDelayRepository,
     IClientProbeRepository clientProbeRepository,
     ISettingsRepository settingsRepository,
@@ -35,6 +38,9 @@ internal sealed class RequestsService(
                 ? await clientProbeRepository.FindAllAsync(requests.Select(x => x.ClientIp), cancellationToken)
                 : new Dictionary<string, int>(),
             await clientFavoriteRepository.FindAllAsync(requests.Select(x => x.ClientIp), cancellationToken),
+            (await honeytokenRepository.GetFoundAsync([.. requests.Select(x => x.Id)], cancellationToken))
+            .GroupBy(x => x.RequestId)
+            .ToDictionary(x => x.Key, x => x.Select(y => new RequestHoneytokenDto(y.HoneytokenId, y.Value, y.Found.Split())).ToArray()),
             asOf);
     }
 
@@ -42,9 +48,15 @@ internal sealed class RequestsService(
     {
         await access.EnsureCanReadAsync(cancellationToken);
         var record = await requestRepository.GetByIdOrDefaultAsync(id, cancellationToken);
-        return record is null
-            ? null
-            : new RequestDetailsDto(record, countryLookup.Find(record.ClientIp), await clientFavoriteRepository.AnyAsync(record.ClientIp, cancellationToken));
+        if (record is null)
+            return null;
+        var entry = record.EntryId is { } entryId ? await entryRepository.GetByIdOrDefaultAsync(entryId, cancellationToken) : null;
+        return new RequestDetailsDto(
+            record,
+            countryLookup.Find(record.ClientIp),
+            await clientFavoriteRepository.AnyAsync(record.ClientIp, cancellationToken),
+            SentResponse.To(record, entry),
+            access.Viewer.CanOperate ? record.Cookies : null);
     }
 
     public async Task<RequestsBreakdownDto> GetBreakdownAsync(RequestsBreakdownQuery query, CancellationToken cancellationToken)

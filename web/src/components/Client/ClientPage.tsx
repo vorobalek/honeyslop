@@ -33,7 +33,14 @@ const ClientPage: React.FC<ClientPageProps> = ({ ip }) => {
     );
     const path = `/clients/${encodeURIComponent(ip)}`;
     const filter = useMemo(
-        () => ({ clientIp: ip, host: host || null, target: target || null, outcome, entryId: null }),
+        () => ({
+            clientIp: ip,
+            host: host || null,
+            target: target || null,
+            outcome,
+            entryId: null,
+            honeytokenId: null,
+        }),
         [ip, host, target, outcome],
     );
     const links = useMemo(() => ({ Host: host, Target: target, Outcome: outcome }), [host, target, outcome]);

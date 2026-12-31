@@ -10,4 +10,5 @@ public static class Channels
     public const string Settings = "honeyslop_settings";
     public const string Clients = "honeyslop_clients";
     public const string Favorites = "honeyslop_favorites";
+    public const string Honeytokens = "honeyslop_honeytokens";
 }

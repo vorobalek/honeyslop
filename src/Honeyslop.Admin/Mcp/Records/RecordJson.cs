@@ -76,6 +76,8 @@ internal static class RecordJson
         {
             nameof(Entry.ResponseDelayMilliseconds) => "delayMs",
             nameof(Entry.Noise) => "noise",
+            nameof(Honeytoken.Value) => "value",
+            nameof(Honeytoken.Fields) => "in",
             _ => field
         };
     }

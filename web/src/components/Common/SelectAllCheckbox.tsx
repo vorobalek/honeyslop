@@ -1,19 +1,16 @@
 import { useSelectionSize } from '../../hooks/useSelection';
-import { useWatched } from '../../hooks/useWatched';
 import { SelectionStore } from '../../lib/selectionStore';
-import { Watch } from '../../lib/watchStore';
-import { EntriesViewType } from '../../types/entriesViewType';
 import React, { useMemo } from 'react';
 
 type SelectAllCheckboxProps = {
-    watch: Watch<EntriesViewType>;
+    ids: string;
     selection: SelectionStore;
     disabled: boolean;
 };
 
-const SelectAllCheckbox: React.FC<SelectAllCheckboxProps> = ({ watch, selection, disabled }) => {
-    const idsKey = useWatched(watch, (view) => view.entries.items.map((entry) => entry.id).join(','));
-    const ids = useMemo(() => (idsKey === '' ? [] : idsKey.split(',').map(Number)), [idsKey]);
+// Takes the ids joined by commas: a list would be a new one with every update.
+const SelectAllCheckbox: React.FC<SelectAllCheckboxProps> = ({ ids: joined, selection, disabled }) => {
+    const ids = useMemo(() => (joined === '' ? [] : joined.split(',').map(Number)), [joined]);
     const selected = useSelectionSize(selection);
     const all = ids.length > 0 && selected === ids.length && ids.every((id) => selection.has(id));
     return (

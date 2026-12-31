@@ -32,6 +32,7 @@ public static class ServiceCollectionExtensions
                 .AddScoped<IUserAgentProvider, UserAgentProvider>()
                 .AddScoped<ICacheMaintenance, CacheMaintenance>()
                 .AddScoped<IEntriesService, EntriesService>()
+                .AddScoped<IHoneytokensService, HoneytokensService>()
                 .AddScoped<IRequestsService, RequestsService>()
                 .AddScoped<IClientsService, ClientsService>()
                 .AddScoped<IReportsService, ReportsService>()

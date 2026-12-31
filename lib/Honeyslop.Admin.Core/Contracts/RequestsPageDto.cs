@@ -7,4 +7,5 @@ public sealed record RequestsPageDto(PagedDto<RequestRecord> Requests,
     IReadOnlyDictionary<string, int> Delays,
     IReadOnlyDictionary<string, int> LearnedDelays,
     string[] Favorites,
+    IReadOnlyDictionary<long, RequestHoneytokenDto[]> Honeytokens,
     DateTimeOffset AsOf);

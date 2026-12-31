@@ -96,12 +96,7 @@ for (var index = 0; index < queue.Length; index++)
         Host = host,
         Target = target,
         UserAgent = scanner.UserAgent ?? (ordinal % 3 == 0 ? null : $"Mozilla/5.0 (rotating; {ordinal % 5})"),
-        Headers = JsonSerializer.Serialize(new Dictionary<string, string>
-        {
-            ["Accept"] = "*/*",
-            ["Accept-Encoding"] = "gzip",
-            ["Connection"] = "close"
-        }),
+        Headers = "Accept: */*\nAccept-Encoding: gzip\nConnection: close\n",
         Body = method == "POST" ? RequestBody(target, ordinal) : null,
         Outcome = outcome,
         ResponseStatus = outcome switch

@@ -30,7 +30,7 @@ await Host
         .AddDatabase(AppConfiguration.DbConnectionString)
         .AddPresence(AppConfiguration.InstanceName, serviceProvider => new Dictionary<ComponentKind, string?>
         {
-            [ComponentKind.AdminStatic] = StaticFilesCommit.Read(serviceProvider.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider),
+            [ComponentKind.AdminStatic] = serviceProvider.GetRequiredService<StaticFilesCommit>().Value,
             [ComponentKind.Admin] = BuildInfo.Commit
         })
         .AddAccess()
@@ -40,6 +40,7 @@ await Host
         {
             services
                 .AddSingleton(TimeProvider.System)
+                .AddSingleton<StaticFilesCommit>()
                 .AddSingleton<SecurityHeadersMiddleware>()
                 .AddAdminCore()
                 .AddHttpContextAccessor()

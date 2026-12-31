@@ -38,6 +38,7 @@ public static class WebHostBuilderExtensions
                     .AddScoped<IClientProbeRepository, ClientProbeRepository>()
                     .AddScoped<IDelayLearningJobRepository, DelayLearningJobRepository>()
                     .AddScoped<IComponentInstanceRepository, ComponentInstanceRepository>()
+                    .AddScoped<IHoneytokenRepository, HoneytokenRepository>()
                     .AddScoped<IServerTimeRepository, ServerTimeRepository>()
                     .AddScoped<IDataProtectionKeyRepository, DataProtectionKeyRepository>()
                     .AddDbContext<ApplicationDbContext>(optionsBuilder => optionsBuilder

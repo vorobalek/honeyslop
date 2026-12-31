@@ -1,3 +1,4 @@
+import { RequestHoneytokenType } from './requestHoneytokenType';
 import { RequestOutcomeType } from './requestOutcomeType';
 
 export interface RequestRowType {
@@ -12,4 +13,5 @@ export interface RequestRowType {
     responseStatus: number;
     durationMs: number;
     userAgent: string | null;
+    honeytokens: RequestHoneytokenType[];
 }

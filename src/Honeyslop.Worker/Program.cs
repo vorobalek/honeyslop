@@ -9,6 +9,7 @@ using Honeyslop.Worker.Bounces;
 using Honeyslop.Worker.Configuration;
 using Honeyslop.Worker.Delays;
 using Honeyslop.Worker.Generation;
+using Honeyslop.Worker.Honeytokens;
 using Honeyslop.Worker.Generation.Internals;
 using Honeyslop.Worker.Llm;
 using Honeyslop.Worker.Llm.Internals;
@@ -51,6 +52,7 @@ await Host
                 .AddHostedService<ReportStateMetrics>()
                 .AddHostedService<GenerationWorker>()
                 .AddHostedService<DelayLearningWorker>()
+                .AddHostedService<HoneytokenSearchWorker>()
                 .AddHostedService<ChangeListener>()
                 .AddHealthChecks();
             services

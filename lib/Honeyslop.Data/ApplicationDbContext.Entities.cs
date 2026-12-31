@@ -21,5 +21,8 @@ public partial class ApplicationDbContext
     public required DbSet<ClientFavorite> ClientFavorites { get; set; }
     public required DbSet<ClientProbe> ClientProbes { get; set; }
     public required DbSet<DelayLearningJob> DelayLearningJobs { get; set; }
+    public required DbSet<Honeytoken> Honeytokens { get; set; }
+    public required DbSet<RequestHoneytoken> RequestHoneytokens { get; set; }
+    public required DbSet<EntryHoneytoken> EntryHoneytokens { get; set; }
     public required DbSet<ComponentInstance> ComponentInstances { get; set; }
 }
