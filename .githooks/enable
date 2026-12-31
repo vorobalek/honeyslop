@@ -1,0 +1,5 @@
+#!/bin/sh
+# Turns the hooks of this directory on. Building the backend or the web app runs it; it does nothing when they are on.
+cd "$(dirname "$0")/.."
+[ -e .git ] || exit 0
+[ -n "$(git config --local core.hooksPath)" ] || git config --local core.hooksPath .githooks

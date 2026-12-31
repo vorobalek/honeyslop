@@ -1,5 +1,5 @@
 #!/bin/sh
-# Formats the code and puts the result into the commit. Restoring the NuGet packages turns it on.
+# Formats the code and puts the result into the commit. See enable.
 set -eu
 export LC_ALL=C
 cd "$(git rev-parse --show-toplevel)"
