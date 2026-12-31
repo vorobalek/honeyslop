@@ -48,6 +48,8 @@ public sealed class RecordTools(IEnumerable<IRecords> records)
         + "\n"
         + ClientRecords.Writable
         + "\n"
+        + RequestRecords.Writable
+        + "\n"
         + ReportRecords.Writable
         + "\n"
         + ContactRecords.Writable
@@ -60,7 +62,7 @@ public sealed class RecordTools(IEnumerable<IRecords> records)
         """;
 
     private const string SetSchema = """
-        {"type":"object","properties":{"what":{"type":"string","enum":["entries","tokens","clients","reports","contacts","settings"]},"filter":{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"}}}},"values":{"type":"object"}},"required":["what","values"],"additionalProperties":false}
+        {"type":"object","properties":{"what":{"type":"string","enum":["entries","tokens","clients","requests","reports","contacts","settings"]},"filter":{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"}}}},"values":{"type":"object"}},"required":["what","values"],"additionalProperties":false}
         """;
 
     public static McpServerTool[] Create()

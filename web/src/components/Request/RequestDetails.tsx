@@ -1,7 +1,9 @@
 import { useTitle } from '../../hooks/useTitle';
 import { useWatched } from '../../hooks/useWatched';
+import { deleteRequests } from '../../lib/requests';
 import { Watch } from '../../lib/watchStore';
 import { RequestDetailsType } from '../../types/requestDetailsType';
+import DeleteButton from '../Common/DeleteButton';
 import Link from '../Common/Link';
 import PageNotice from '../Common/PageNotice';
 import DecodedTexts from '../Honeytoken/DecodedTexts';
@@ -47,6 +49,14 @@ const RequestDetails: React.FC<RequestDetailsProps> = ({ watch }) => {
                 texts={notes.target.decoded}
                 honeytokens={honeytokens}
             />
+            <div className='actions'>
+                <DeleteButton
+                    id={record.id}
+                    kind='requests'
+                    remove={deleteRequests}
+                    listPath='/requests'
+                />
+            </div>
             <RequestMeta
                 record={record}
                 country={country}

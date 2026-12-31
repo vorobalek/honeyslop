@@ -10,4 +10,5 @@ public interface IRequestsService
     Task<RequestsPageDto> GetPageAsync(RequestsQuery query, CancellationToken cancellationToken);
     Task<RequestDetailsDto?> GetAsync(long id, CancellationToken cancellationToken);
     Task<RequestsBreakdownDto> GetBreakdownAsync(RequestsBreakdownQuery query, CancellationToken cancellationToken);
+    Task<int> DeleteAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken);
 }

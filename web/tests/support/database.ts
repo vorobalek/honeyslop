@@ -1,13 +1,10 @@
 import { execFileSync } from 'node:child_process';
 
-const COMMAND = (
-    process.env.HONEYSLOP_AUDIT_PSQL ??
-    'docker exec -i postgres-postgres-1 psql -U postgres -d honeyslop_visual -v ON_ERROR_STOP=1 -q -tA'
-).split(' ');
+const PSQL =
+    'compose -f ../docker-compose.yaml exec -T postgres psql -U postgres -d honeyslop_audit -v ON_ERROR_STOP=1 -q -tA';
 
 export function sql(statement: string): string {
-    const [command, ...args] = COMMAND;
-    return execFileSync(command, args, { input: statement, encoding: 'utf8' }).trim();
+    return execFileSync('docker', PSQL.split(' '), { input: statement, encoding: 'utf8' }).trim();
 }
 
 export function recordRequest(clientIp: string, target: string): void {

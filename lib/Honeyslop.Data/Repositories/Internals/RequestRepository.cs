@@ -21,7 +21,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
     public async Task UpdateRangeAsync(IReadOnlyCollection<RequestRecord> records, CancellationToken cancellationToken)
     {
         dbContext.Requests.UpdateRange(records.Select(Fit));
-        await dbContext.SaveChangesAsync(cancellationToken);
+        while (!await TrySaveAsync(cancellationToken)) { }
         dbContext.ChangeTracker.Clear();
     }
 
@@ -266,9 +266,30 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         return dbContext.Requests.AsNoTracking().Select(x => x.ClientIp).Distinct().ToArrayAsync(cancellationToken);
     }
 
+    public Task<int> DeleteAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
+    {
+        return dbContext.Requests.Where(x => ids.Contains(x.Id)).ExecuteDeleteAsync(cancellationToken);
+    }
+
     public Task<int> DeleteReceivedBeforeAsync(DateTimeOffset threshold, CancellationToken cancellationToken)
     {
         return dbContext.Requests.Where(x => x.ReceivedAt < threshold).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    // Gives up on the records which are not there any more, so that the rest can be saved.
+    private async Task<bool> TrySaveAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException exception)
+        {
+            foreach (var entry in exception.Entries)
+                entry.State = EntityState.Detached;
+            return false;
+        }
     }
 
     private IQueryable<RequestRecord> Having(long? honeytokenId)

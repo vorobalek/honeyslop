@@ -40,16 +40,14 @@ export function saveHoneytokenFields(id: number, fields: HoneytokenFieldType[]):
     return invokeHub<HoneytokenChangeType>('setHoneytokenFields', id, fields);
 }
 
-export async function deleteHoneytokens(ids: number[]): Promise<number | null> {
+export async function deleteHoneytokens(ids: number[]): Promise<string | null> {
     const one = ids.length === 1;
     const confirmed = await confirmAction({
         question: one ? 'Delete this honeytoken?' : `Delete ${ids.length} honeytokens?`,
         detail: `${one ? 'It is' : 'They are'} no longer looked for, and which requests had ${one ? 'it' : 'them'} is forgotten. The requests stay.`,
         button: 'Delete',
     });
-    return confirmed ? invokeHub<number>('deleteHoneytokens', ids) : null;
-}
-
-export function deletedNotice(count: number): string {
+    if (!confirmed) return null;
+    const count = await invokeHub<number>('deleteHoneytokens', ids);
     return `Deleted ${count} ${count === 1 ? 'honeytoken' : 'honeytokens'}.`;
 }

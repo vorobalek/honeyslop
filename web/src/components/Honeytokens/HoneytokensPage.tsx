@@ -3,13 +3,14 @@ import { useTitle } from '../../hooks/useTitle';
 import { useWatch } from '../../hooks/useWatch';
 import { useWatchPresence } from '../../hooks/useWatched';
 import { HONEYTOKEN_COLUMNS } from '../../lib/constants';
+import { deleteHoneytokens } from '../../lib/honeytokens';
 import { pageParam, sortingParam, textParam } from '../../lib/listQuery';
 import { createSelectionStore } from '../../lib/selectionStore';
 import { HoneytokensViewType } from '../../types/honeytokensViewType';
+import DeleteSelectedButton from '../Common/DeleteSelectedButton';
 import ListPager from '../Common/ListPager';
 import PageNotice from '../Common/PageNotice';
 import Presence from '../Common/Presence';
-import DeleteSelectedButton from './DeleteSelectedButton';
 import HoneytokensCount from './HoneytokensCount';
 import HoneytokensFilter from './HoneytokensFilter';
 import HoneytokensTable from './HoneytokensTable';
@@ -38,7 +39,11 @@ const HoneytokensPage: React.FC = () => {
             <HoneytokensFilter search={search} />
             <div className='actions'>
                 <NewHoneytokenButton />
-                <DeleteSelectedButton selection={selection} />
+                <DeleteSelectedButton
+                    selection={selection}
+                    kind='honeytokens'
+                    remove={deleteHoneytokens}
+                />
                 <HoneytokensCount watch={watch} />
             </div>
             <HoneytokensTable

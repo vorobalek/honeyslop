@@ -18,6 +18,7 @@ public sealed class AdminHub(
     ILiveSubscriptions subscriptions,
     IWatchHandlers watches,
     IEntriesService entriesService,
+    IRequestsService requestsService,
     IHoneytokensService honeytokensService,
     IClientsService clientsService,
     ISettingsService settingsService,
@@ -115,6 +116,12 @@ public sealed class AdminHub(
     public Task<EntryChangeDto> CreateStaticEntryWithResponseAsync(EntryResponseDto response)
     {
         return entriesService.CreateForStaticWithResponseAsync(response, default, Context.ConnectionAborted);
+    }
+
+    [HubMethodName("deleteRequests")]
+    public Task<int> DeleteRequestsAsync(long[] ids)
+    {
+        return requestsService.DeleteAsync(ids, Context.ConnectionAborted);
     }
 
     [HubMethodName("createHoneytoken")]

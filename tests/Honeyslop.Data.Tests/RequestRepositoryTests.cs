@@ -302,6 +302,105 @@ public sealed class RequestRepositoryTests : DatabaseTests
     }
 
     [TestMethod]
+    public async Task DeleteAsync_RemovesTheAskedOnesWithTheirHoneytokens()
+    {
+        var clientIp = $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
+        var now = DateTimeOffset.UtcNow;
+        var gone = Record(clientIp, "gone.example.test", "/", now, RequestOutcome.Hit);
+        var kept = Record(clientIp, "kept.example.test", "/", now, RequestOutcome.Hit);
+        await using var scope = Database.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRequestRepository>();
+        var honeytokens = scope.ServiceProvider.GetRequiredService<IHoneytokenRepository>();
+        await repository.AddRangeAsync([gone, kept], CancellationToken.None);
+        var honeytoken = new Honeytoken
+        {
+            Value = Unique.String(20),
+            Fields = HoneytokenFields.All,
+            CreatedAt = now,
+        };
+        Assert.IsTrue(await honeytokens.TryAddAsync(honeytoken, CancellationToken.None));
+        await honeytokens.AddFoundAsync(
+            [
+                .. new[] { gone, kept }.Select(x => new RequestHoneytoken
+                {
+                    RequestId = x.Id,
+                    HoneytokenId = honeytoken.Id,
+                    Found = HoneytokenFields.Path,
+                }),
+            ],
+            CancellationToken.None
+        );
+
+        var deleted = await repository.DeleteAsync([gone.Id, long.MaxValue], CancellationToken.None);
+
+        Assert.AreEqual(1, deleted);
+        var left = await repository.GetPageAsync(
+            clientIp,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            RequestOrder.ReceivedAt,
+            SortDirection.Desc,
+            0,
+            10,
+            CancellationToken.None
+        );
+        CollectionAssert.AreEqual(new[] { kept.Id }, left.Select(x => x.Id).ToArray());
+        var activity = await honeytokens.GetActivityAsync([honeytoken.Id], CancellationToken.None);
+        Assert.AreEqual(1, activity.Single().Requests);
+    }
+
+    [TestMethod]
+    public async Task UpdateRangeAsync_SomeDeletedMeanwhile_SavesTheRest()
+    {
+        var clientIp = $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
+        var now = DateTimeOffset.UtcNow;
+        RequestRecord[] records =
+        [
+            .. Enumerable
+                .Range(0, 5)
+                .Select(x => Record(clientIp, $"{x}.example.test", "/", now, RequestOutcome.Waiting)),
+        ];
+        await using var scope = Database.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRequestRepository>();
+        await repository.AddRangeAsync(records, CancellationToken.None);
+        await repository.DeleteAsync([records[1].Id, records[3].Id], CancellationToken.None);
+        foreach (var record in records)
+            record.Outcome = RequestOutcome.Generated;
+
+        await repository.UpdateRangeAsync(records, CancellationToken.None);
+
+        var left = await repository.GetPageAsync(
+            clientIp,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            RequestOrder.ReceivedAt,
+            SortDirection.Desc,
+            0,
+            10,
+            CancellationToken.None
+        );
+        CollectionAssert.AreEquivalent(
+            new[] { records[0].Id, records[2].Id, records[4].Id },
+            left.Select(x => x.Id).ToArray()
+        );
+        Assert.IsTrue(left.All(x => x.Outcome == RequestOutcome.Generated));
+    }
+
+    [TestMethod]
     public async Task GetBreakdownAsync_GroupsTheFilteredRequests()
     {
         var clientIp = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";

@@ -1,8 +1,9 @@
 import { useTitle } from '../../hooks/useTitle';
 import { useWatched } from '../../hooks/useWatched';
+import { deleteHoneytokens } from '../../lib/honeytokens';
 import { Watch } from '../../lib/watchStore';
 import { HoneytokenType } from '../../types/honeytokenType';
-import DeleteHoneytokenButton from './DeleteHoneytokenButton';
+import DeleteButton from '../Common/DeleteButton';
 import HoneytokenFields from './HoneytokenFields';
 import HoneytokenSummary from './HoneytokenSummary';
 import React from 'react';
@@ -18,7 +19,12 @@ const HoneytokenDetails: React.FC<HoneytokenDetailsProps> = ({ watch }) => {
         <>
             <pre className='code honeytoken-value'>{honeytoken.value}</pre>
             <div className='actions'>
-                <DeleteHoneytokenButton id={honeytoken.id} />
+                <DeleteButton
+                    id={honeytoken.id}
+                    kind='honeytokens'
+                    remove={deleteHoneytokens}
+                    listPath='/tokens'
+                />
             </div>
             <HoneytokenSummary
                 honeytoken={honeytoken}

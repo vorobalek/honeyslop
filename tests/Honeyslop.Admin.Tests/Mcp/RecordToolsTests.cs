@@ -624,7 +624,7 @@ public sealed class RecordToolsTests
             );
         CollectionAssert.AreEqual(Names<RecordKind>(), Values(tools["get"], "what"));
         CollectionAssert.AreEquivalent(Names<BreakdownDimension>(), Values(tools["get"], "by"));
-        Assert.AreEqual(6, Values(tools["set"], "what").Length);
+        Assert.AreEqual(7, Values(tools["set"], "what").Length);
         foreach (var tool in tools.Values)
             Assert.AreEqual(
                 "array",
@@ -912,6 +912,30 @@ public sealed class RecordToolsTests
 
         Assert.Contains(TokenRecords.Writable, exception.Message);
         _honeytokens.VerifyNoOtherCalls();
+    }
+
+    [TestMethod]
+    public async Task SetAsync_RequestsDeleted_SaysHowMany()
+    {
+        _requests.Setup(x => x.DeleteAsync(new long[] { 3, 4 }, It.IsAny<CancellationToken>())).ReturnsAsync(2);
+
+        var deleted = await SetAsync(RecordKind.Requests, """{"deleted": true}""", "[3, 4]");
+
+        Assert.AreEqual(2, (int?)deleted["deleted"]);
+    }
+
+    [TestMethod]
+    [DataRow("""{"deleted": true}""", null)]
+    [DataRow("""{"deleted": true}""", "[]")]
+    [DataRow("""{"deleted": false}""", "[3]")]
+    [DataRow("""{"host": "x"}""", "[3]")]
+    [DataRow("""{}""", "[3]")]
+    public async Task SetAsync_RequestsMalformed_SaysWhatThereIs(string values, string? ids)
+    {
+        var exception = await Assert.ThrowsExactlyAsync<McpException>(() => SetAsync(RecordKind.Requests, values, ids));
+
+        Assert.Contains(RequestRecords.Writable, exception.Message);
+        _requests.VerifyNoOtherCalls();
     }
 
     [TestMethod]

@@ -3,6 +3,7 @@ import { useTitle } from '../../hooks/useTitle';
 import { REQUEST_COLUMNS, REQUEST_OUTCOMES } from '../../lib/constants';
 import { numberParam, oneOf, pageParam, sortingParam, textParam } from '../../lib/listQuery';
 import Link from '../Common/Link';
+import PageNotice from '../Common/PageNotice';
 import RequestFilters from '../Filters/RequestFilters';
 import RequestsPanel from './RequestsPanel';
 import React, { useMemo } from 'react';
@@ -40,6 +41,7 @@ const RequestsPage: React.FC = () => {
     );
     return (
         <>
+            <PageNotice />
             <RequestFilters
                 path='/requests'
                 clientIp={clientIp}

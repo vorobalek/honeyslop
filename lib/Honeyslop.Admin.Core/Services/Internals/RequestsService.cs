@@ -114,6 +114,12 @@ internal sealed class RequestsService(
         return new RequestsBreakdownDto(query.By, total, groups, asOf);
     }
 
+    public Task<int> DeleteAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
+    {
+        access.EnsureCanOperate();
+        return requestRepository.DeleteAsync(ids, cancellationToken);
+    }
+
     private RequestGroupDto[] ByCountry(IEnumerable<RequestBucket> clients, int top)
     {
         return

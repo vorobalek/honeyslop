@@ -36,26 +36,8 @@ jobs:
         run: npm run build:audit
       - name: Build the admin
         run: dotnet build src/Honeyslop.Admin --configuration Release
-      - name: Seed the database
-        run: tests/visual/reset.sh
-      - name: Start the admin
-        env:
-          PORT: '8094'
-          DB_CONNECTION_STRING:
-            Server=localhost;Port=5432;Database=honeyslop_visual;User Id=honeyslop;Password=honeyslop
-          OIDC_AUTHORITY: http://localhost:8099/honeyslop
-          OIDC_CLIENT_SECRET: honeyslop
-          LLM_URL: http://localhost:18080
-          SMTP_HOST: localhost
-          SMTP_FROM: abuse-reports@honeyslop.localhost
-        run: |
-          nohup dotnet run --no-build --no-launch-profile --configuration Release --project src/Honeyslop.Admin > admin.log 2>&1 &
-          curl --silent --show-error --fail --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8094/
       - name: Audit the renders
         working-directory: web
-        env:
-          HONEYSLOP_AUDIT_PSQL:
-            docker exec -i honeyslop-postgres-1 psql -U postgres -d honeyslop_visual -v ON_ERROR_STOP=1 -q -tA
         run: npm run audit:renders
       - name: Upload the trace and the admin log
         if: failure()
@@ -64,4 +46,4 @@ jobs:
           name: render-audit
           path: |
             web/test-results
-            admin.log
+            web/audit-admin.log

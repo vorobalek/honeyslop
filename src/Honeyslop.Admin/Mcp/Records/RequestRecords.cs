@@ -14,12 +14,15 @@ public sealed class RequestRecords(
     IRequestsService requestsService,
     IHoneytokensService honeytokensService,
     IViewBuilder views
-) : ReadOnlyRecords
+) : IRecords
 {
     internal const string Readable = """
         requests: the log. filter client, host, path, method, userAgent, outcome Hit|Generated|Fallback|Static|Abandoned|Error|Waiting|Noise, entry, token, since, until. tokens: the ids of its honeytokens and where they are. By id also with the response as it was sent, and with what is encoded in its texts decoded
          by counts them in groups, largest first
         """;
+
+    internal const string Writable =
+        "requests: filter ids. deleted true removes them from the log and from every count for good";
 
     private static readonly Dictionary<string, RequestColumn> Columns = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -34,10 +37,11 @@ public sealed class RequestRecords(
         ["durationMs"] = RequestColumn.Duration,
     };
 
-    public override RecordKind Kind => RecordKind.Requests;
-    public override string ReadReference => Readable;
+    public RecordKind Kind => RecordKind.Requests;
+    public string ReadReference => Readable;
+    public string WriteReference => Writable;
 
-    public override async Task<object> GetAsync(RecordQuery query, CancellationToken cancellationToken)
+    public async Task<object> GetAsync(RecordQuery query, CancellationToken cancellationToken)
     {
         query.EnsureOnly(
             query.Id is null,
@@ -82,7 +86,7 @@ public sealed class RequestRecords(
         );
     }
 
-    public override async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
+    public async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
     {
         return await RecordTable.FromAsync(ids, async id =>
             await requestsService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details
@@ -97,6 +101,19 @@ public sealed class RequestRecords(
                 )
                 : null
         );
+    }
+
+    public async Task<object> SetAsync(RecordChange change, CancellationToken cancellationToken)
+    {
+        var values = RecordJson.Read<Values>(change.Values, "values");
+        if (change.Filter is not null || change.Ids.Length == 0)
+            throw new MalformedCallException("Requests are deleted by filter ids only.");
+        if (!values.Deleted)
+            throw new MalformedCallException("Requests do not change: they are only deleted, with deleted true.");
+        return new
+        {
+            Deleted = await requestsService.DeleteAsync([.. change.Ids.Select(RecordJson.ReadId)], cancellationToken),
+        };
     }
 
     private async Task<object> GetOneAsync(long id, CancellationToken cancellationToken)
@@ -221,5 +238,10 @@ public sealed class RequestRecords(
         public long? Token { get; init; }
         public DateTimeOffset? Since { get; init; }
         public DateTimeOffset? Until { get; init; }
+    }
+
+    internal sealed record Values
+    {
+        public bool Deleted { get; init; }
     }
 }
