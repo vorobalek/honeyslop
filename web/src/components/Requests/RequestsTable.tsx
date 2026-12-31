@@ -13,7 +13,6 @@ import React from 'react';
 type RequestsTableProps = {
     watch: Watch<RequestsViewType>;
     selection: SelectionStore;
-    marked: boolean;
     path: string;
     links: QueryValues;
     sorting: SortingType<string> | null;
@@ -31,7 +30,7 @@ const COLUMNS: ReadonlyArray<[string, string, string?]> = [
     ['UserAgent', 'User-Agent'],
 ];
 
-const RequestsTable: React.FC<RequestsTableProps> = ({ watch, selection, marked, path, links, sorting }) => {
+const RequestsTable: React.FC<RequestsTableProps> = ({ watch, selection, path, links, sorting }) => {
     const { canOperate } = useSession();
     const items = useWatched(watch, (view) => view.requests.items);
     const countries = useWatched(watch, (view) => view.countries);
@@ -74,7 +73,6 @@ const RequestsTable: React.FC<RequestsTableProps> = ({ watch, selection, marked,
                                 delays[request.clientIp] === undefined && learnedDelays[request.clientIp] !== undefined
                             }
                             favorite={favorites.includes(request.clientIp)}
-                            marked={marked}
                             selection={selection}
                             canOperate={canOperate}
                         />

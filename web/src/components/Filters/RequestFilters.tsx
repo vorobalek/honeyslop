@@ -2,12 +2,14 @@ import { FilterValues, useAutoFilter } from '../../hooks/useAutoFilter';
 import { REQUEST_OUTCOMES } from '../../lib/constants';
 import { RequestOutcomeType } from '../../types/requestOutcomeType';
 import Link from '../Common/Link';
+import MethodFilter from './MethodFilter';
 import React from 'react';
 
 type RequestFiltersProps = {
     path: string;
     clientIp: string;
     clientIpLocked: boolean;
+    method: string;
     host: string;
     target: string;
     outcome: RequestOutcomeType | null;
@@ -18,12 +20,13 @@ const RequestFilters: React.FC<RequestFiltersProps> = ({
     path,
     clientIp,
     clientIpLocked,
+    method,
     host,
     target,
     outcome,
     entryId,
 }) => {
-    const applied: FilterValues = { Host: host, Target: target, Outcome: outcome ?? '' };
+    const applied: FilterValues = { Method: method, Host: host, Target: target, Outcome: outcome ?? '' };
     if (!clientIpLocked) applied.ClientIp = clientIp;
     if (entryId !== null) applied.EntryId = String(entryId);
     const filter = useAutoFilter(path, applied);
@@ -46,6 +49,10 @@ const RequestFilters: React.FC<RequestFiltersProps> = ({
                     disabled={clientIpLocked}
                 />
             </label>
+            <MethodFilter
+                method={method}
+                onPick={filter.schedule}
+            />
             <label>
                 Host{' '}
                 <input
