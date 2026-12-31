@@ -1,0 +1,18 @@
+#!/bin/sh
+# Formats the code and puts the result into the commit. Turn on with: git config core.hooksPath .githooks
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+# Files staged in part stay as they are: adding them again would commit the rest of their changes too.
+staged=$(mktemp)
+partial=$(mktemp)
+trap 'rm -f "$staged" "$partial"' EXIT
+git -c core.quotePath=false diff --name-only | sort > "$partial"
+git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR | sort | comm -23 - "$partial" > "$staged"
+[ -s "$staged" ] || exit 0
+
+dotnet tool restore > /dev/null
+dotnet csharpier format . > /dev/null
+npm --prefix web run --silent prettify > /dev/null
+
+git add --pathspec-from-file="$staged"
