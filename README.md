@@ -104,7 +104,7 @@ npm --prefix web run prettify
 ```
 
 CSharpier formats C# and project files, Prettier everything else. The PR checks fail on what is not formatted.
-`git config core.hooksPath .githooks` makes every commit format itself.
+`dotnet restore` turns on a hook that formats every commit.
 
 Countries come from [DB-IP](https://db-ip.com) IP to Country Lite, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

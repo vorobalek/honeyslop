@@ -2,4 +2,20 @@
     <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
+
+    <!-- Every service is restored with this project, so the restore turns on the formatting hook. A hooks path that is already set stays. -->
+    <Target
+        Name="EnableGitHooks"
+        BeforeTargets="CollectPackageReferences"
+        Condition="Exists('$(MSBuildThisFileDirectory)../../.git')"
+    >
+        <Exec
+            Command="git config core.hooksPath || git config core.hooksPath .githooks"
+            WorkingDirectory="$(MSBuildThisFileDirectory)../.."
+            IgnoreExitCode="true"
+            IgnoreStandardErrorWarningFormat="true"
+            StandardOutputImportance="low"
+            StandardErrorImportance="low"
+        />
+    </Target>
 </Project>
