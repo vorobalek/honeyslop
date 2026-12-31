@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Honeyslop.Admin.Core.Access;
 using Honeyslop.Admin.Core.Clients;
 using Honeyslop.Admin.Core.Contracts;
+using Honeyslop.Admin.Core.Exceptions;
 using Honeyslop.Admin.Core.Extensions;
 using Honeyslop.Admin.Core.Options;
 using Honeyslop.Common;
@@ -33,6 +34,8 @@ internal sealed partial class EntriesService(
     public async Task<EntriesPageDto> GetPageAsync(EntriesQuery query, CancellationToken cancellationToken)
     {
         await access.EnsureCanReadAsync(cancellationToken);
+        if (query.Filter.Origin is not null && !access.Viewer.CanOperate)
+            throw new AccessDeniedException("Sign in to see who wrote the responses.");
         var page = Math.Max(0, query.Page);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var (host, target, state, origin) = query.Filter;
@@ -63,6 +66,7 @@ internal sealed partial class EntriesService(
         {
             entry.ChangedBy = null;
             entry.Guidance = null;
+            entry.Origin = EntryOrigin.Unknown;
         }
 
         var current =
@@ -432,6 +436,7 @@ internal sealed partial class EntriesService(
             .. WithContentType(response.Headers).Select(x => new ResponseHeader { Name = x.Name, Value = x.Value }),
         ];
         entry.ResponseBody = response.Body;
+        entry.Origin = EntryOrigin.Written;
         entry.GeneratedAt = now;
         return entry;
     }

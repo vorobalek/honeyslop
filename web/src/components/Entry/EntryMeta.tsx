@@ -1,4 +1,6 @@
+import { useSession } from '../../hooks/useSession';
 import { useWatched } from '../../hooks/useWatched';
+import { ENTRY_ORIGIN_LABELS } from '../../lib/constants';
 import { noiseLabel } from '../../lib/noise';
 import { oneDecimal } from '../../lib/numbers';
 import { display, displayOrDash } from '../../lib/time';
@@ -15,6 +17,7 @@ type EntryMetaProps = {
 
 const EntryMeta: React.FC<EntryMetaProps> = ({ watch }) => {
     const entry = useWatched(watch, (view) => view.entry);
+    const { canOperate } = useSession();
     const country = useWatched(watch, (view) => view.country);
     const favorite = useWatched(watch, (view) => view.favorite);
     const defaultDelay = useWatched(watch, (view) => view.defaultResponseDelayMilliseconds);
@@ -35,6 +38,12 @@ const EntryMeta: React.FC<EntryMetaProps> = ({ watch }) => {
             <dd>{displayOrDash(entry.lastHitAt)}</dd>
             <dt>Generation</dt>
             <dd>{`${generation}, ${entry.completionTokens ?? '—'} tokens, ${entry.model ?? '—'}`}</dd>
+            {canOperate && (
+                <>
+                    <dt>Written</dt>
+                    <dd>{ENTRY_ORIGIN_LABELS[entry.origin]}</dd>
+                </>
+            )}
             <dt>Generator</dt>
             <dd className='mono'>{entry.generator ?? '—'}</dd>
             <dt>Delay</dt>

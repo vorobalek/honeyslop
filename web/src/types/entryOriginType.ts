@@ -1,1 +1,1 @@
-export type EntryOriginType = 'Written' | 'Guided' | 'Generated';
+export type EntryOriginType = 'Unknown' | 'Written' | 'Guided' | 'Generated' | 'Fixed';

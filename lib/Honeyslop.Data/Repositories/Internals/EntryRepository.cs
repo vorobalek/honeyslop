@@ -258,6 +258,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
         entry.ResponseStatus = completed.ResponseStatus;
         entry.ResponseHeaders = Fit(completed.ResponseHeaders);
         entry.ResponseBody = completed.ResponseBody?.Truncate(Entry.ResponseBodyMaxLength);
+        entry.Origin = completed.Origin;
         entry.Model = completed.Model?.Truncate(Entry.ModelMaxLength);
         entry.Generator = completed.Generator?.Truncate(Entry.GeneratorMaxLength);
         entry.PromptTokens = completed.PromptTokens;

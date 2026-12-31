@@ -1,4 +1,5 @@
 import { useQuery } from '../../hooks/useLocation';
+import { useSession } from '../../hooks/useSession';
 import { useTitle } from '../../hooks/useTitle';
 import { useWatch } from '../../hooks/useWatch';
 import { useWatchPresence } from '../../hooks/useWatched';
@@ -19,17 +20,18 @@ const selectEntries = (view: EntriesViewType) => view.entries;
 
 const EntriesPage: React.FC = () => {
     useTitle('Entries');
+    const { canOperate } = useSession();
     const query = useQuery();
     const { host, target, state, origin, sorting, page } = useMemo(
         () => ({
             host: textParam(query, 'Host'),
             target: textParam(query, 'Target'),
             state: oneOf(query, 'State', ENTRY_STATES),
-            origin: oneOf(query, 'Origin', ENTRY_ORIGINS),
+            origin: canOperate ? oneOf(query, 'Origin', ENTRY_ORIGINS) : null,
             sorting: sortingParam(query, ENTRY_COLUMNS),
             page: pageParam(query),
         }),
-        [query],
+        [query, canOperate],
     );
     const filter = useMemo(
         () => ({ host: host || null, target: target || null, state, origin }),

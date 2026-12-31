@@ -33,19 +33,7 @@ internal static class EntryQueryableExtensions
                 _ => query.Where(x => x.Status != EntryStatus.Expired),
             };
 
-            return origin switch
-            {
-                EntryOrigin.Written => query.Where(x =>
-                    x.ResponseStatus != null && x.Model == null && x.Generator == null
-                ),
-                EntryOrigin.Guided => query.Where(x =>
-                    x.Guidance != null && (x.ResponseStatus == null || x.Model != null || x.Generator != null)
-                ),
-                EntryOrigin.Generated => query.Where(x =>
-                    x.Guidance == null && (x.ResponseStatus == null || x.Model != null || x.Generator != null)
-                ),
-                _ => query,
-            };
+            return origin is null ? query : query.Where(x => x.Origin == origin);
         }
 
         public Task<int> ExpireAsync(DateTimeOffset now, CancellationToken cancellationToken)
