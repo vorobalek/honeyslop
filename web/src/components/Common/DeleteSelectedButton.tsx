@@ -1,31 +1,33 @@
 import { useSelectionSize } from '../../hooks/useSelection';
 import { useSession } from '../../hooks/useSession';
 import { perform } from '../../lib/actions';
-import { deletedNotice, deleteHoneytokens } from '../../lib/honeytokens';
+import { DeleteRecords } from '../../lib/deletion';
 import { postNotice } from '../../lib/noticeStore';
 import { SelectionStore } from '../../lib/selectionStore';
 import React from 'react';
 
 type DeleteSelectedButtonProps = {
     selection: SelectionStore;
+    kind: string;
+    remove: DeleteRecords;
 };
 
-const DeleteSelectedButton: React.FC<DeleteSelectedButtonProps> = ({ selection }) => {
+const DeleteSelectedButton: React.FC<DeleteSelectedButtonProps> = ({ selection, kind, remove }) => {
     const { canOperate } = useSession();
     const selected = useSelectionSize(selection);
-    const remove = async () => {
-        const count = await deleteHoneytokens(selection.ids());
-        if (count === null) return;
+    const removeSelected = async () => {
+        const notice = await remove(selection.ids());
+        if (notice === null) return;
         selection.replace([]);
-        postNotice(deletedNotice(count));
+        postNotice(notice);
     };
     return (
         <button
             type='button'
             className='danger'
             disabled={!canOperate || selected === 0}
-            title={canOperate ? undefined : 'Sign in to delete honeytokens'}
-            onClick={() => perform(remove)}
+            title={canOperate ? undefined : `Sign in to delete ${kind}`}
+            onClick={() => perform(removeSelected)}
         >
             {selected > 0 ? `Delete ${selected} selected` : 'Delete selected'}
         </button>

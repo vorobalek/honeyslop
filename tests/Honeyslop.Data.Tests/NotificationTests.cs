@@ -48,6 +48,40 @@ public sealed class NotificationTests : DatabaseTests
     }
 
     [TestMethod]
+    public async Task RequestDeletion_IsAnnounced()
+    {
+        await using var scope = Database.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IRequestRepository>();
+        var record = new RequestRecord
+        {
+            ReceivedAt = DateTimeOffset.UtcNow,
+            ClientIp = Unique.String(12),
+            Method = "GET",
+            Host = Unique.Host(),
+            Target = Unique.Target(),
+            Instance = "test",
+        };
+        await repository.AddRangeAsync([record], CancellationToken.None);
+        await using var connection = new NpgsqlConnection(Database.ConnectionString);
+        await connection.OpenAsync();
+        var received = new List<int>();
+        connection.Notification += (_, notification) => received.Add(notification.PID);
+        await using (var command = new NpgsqlCommand("listen honeyslop_requests", connection))
+        {
+            await command.ExecuteNonQueryAsync();
+        }
+
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await dbContext.Database.OpenConnectionAsync();
+        var deleting = ((NpgsqlConnection)dbContext.Database.GetDbConnection()).ProcessID;
+        await repository.DeleteAsync([record.Id], CancellationToken.None);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!received.Contains(deleting))
+            await connection.WaitAsync(timeout.Token);
+    }
+
+    [TestMethod]
     public async Task SettingChanges_AreAnnounced()
     {
         await using var connection = new NpgsqlConnection(Database.ConnectionString);

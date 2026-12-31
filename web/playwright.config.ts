@@ -1,6 +1,8 @@
 import { defineConfig } from '@playwright/test';
 
-export const AUDIT_URL = process.env.HONEYSLOP_AUDIT_URL ?? 'http://localhost:8094';
+const PORT = '8094';
+
+export const AUDIT_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
     testDir: './tests',
@@ -10,6 +12,14 @@ export default defineConfig({
     workers: 1,
     forbidOnly: !!process.env.CI,
     reporter: [['list']],
+    // Never one that is running already: its database may have been changed.
+    webServer: {
+        command: '../tests/visual/serve-audit.sh',
+        env: { PORT },
+        url: AUDIT_URL,
+        reuseExistingServer: false,
+        timeout: 2 * 60_000,
+    },
     use: {
         baseURL: AUDIT_URL,
         trace: 'retain-on-failure',

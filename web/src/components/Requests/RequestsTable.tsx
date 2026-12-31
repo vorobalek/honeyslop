@@ -1,14 +1,18 @@
+import { useSession } from '../../hooks/useSession';
 import { useWatched } from '../../hooks/useWatched';
 import { directionOf, QueryValues } from '../../lib/listQuery';
+import { SelectionStore } from '../../lib/selectionStore';
 import { Watch } from '../../lib/watchStore';
 import { RequestsViewType } from '../../types/requestsViewType';
 import { SortingType } from '../../types/sortingType';
+import SelectAllCheckbox from '../Common/SelectAllCheckbox';
 import SortHeader from '../Common/SortHeader';
 import RequestsTableRow from './RequestsTableRow';
 import React from 'react';
 
 type RequestsTableProps = {
     watch: Watch<RequestsViewType>;
+    selection: SelectionStore;
     marked: boolean;
     path: string;
     links: QueryValues;
@@ -27,7 +31,8 @@ const COLUMNS: ReadonlyArray<[string, string, string?]> = [
     ['UserAgent', 'User-Agent'],
 ];
 
-const RequestsTable: React.FC<RequestsTableProps> = ({ watch, marked, path, links, sorting }) => {
+const RequestsTable: React.FC<RequestsTableProps> = ({ watch, selection, marked, path, links, sorting }) => {
+    const { canOperate } = useSession();
     const items = useWatched(watch, (view) => view.requests.items);
     const countries = useWatched(watch, (view) => view.countries);
     const delays = useWatched(watch, (view) => view.delays);
@@ -38,6 +43,13 @@ const RequestsTable: React.FC<RequestsTableProps> = ({ watch, marked, path, link
             <table className='entries'>
                 <thead>
                     <tr>
+                        <th className='check'>
+                            <SelectAllCheckbox
+                                ids={items.map((request) => request.id).join(',')}
+                                selection={selection}
+                                disabled={!canOperate}
+                            />
+                        </th>
                         {COLUMNS.map(([column, label, className]) => (
                             <SortHeader
                                 key={column}
@@ -63,12 +75,14 @@ const RequestsTable: React.FC<RequestsTableProps> = ({ watch, marked, path, link
                             }
                             favorite={favorites.includes(request.clientIp)}
                             marked={marked}
+                            selection={selection}
+                            canOperate={canOperate}
                         />
                     ))}
                     {items.length === 0 && (
                         <tr>
                             <td
-                                colSpan={9}
+                                colSpan={10}
                                 className='empty'
                             >
                                 No requests recorded yet.

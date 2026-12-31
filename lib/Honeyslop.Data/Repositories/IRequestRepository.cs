@@ -7,6 +7,8 @@ namespace Honeyslop.Data.Repositories;
 public interface IRequestRepository
 {
     Task AddRangeAsync(IReadOnlyCollection<RequestRecord> records, CancellationToken cancellationToken);
+
+    // Those deleted since they were added stay deleted.
     Task UpdateRangeAsync(IReadOnlyCollection<RequestRecord> records, CancellationToken cancellationToken);
     Task<RequestRecord?> GetByIdOrDefaultAsync(long id, CancellationToken cancellationToken);
 
@@ -84,5 +86,6 @@ public interface IRequestRepository
         CancellationToken cancellationToken
     );
     Task<string[]> GetClientIpsAsync(CancellationToken cancellationToken);
+    Task<int> DeleteAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken);
     Task<int> DeleteReceivedBeforeAsync(DateTimeOffset threshold, CancellationToken cancellationToken);
 }

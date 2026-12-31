@@ -9,5 +9,8 @@ var/
 .DS_Store
 *.mmdb
 
+# The admin of the render audit
+web/audit-admin.log
+
 # Admin web build output
 src/Honeyslop.Admin/wwwroot/

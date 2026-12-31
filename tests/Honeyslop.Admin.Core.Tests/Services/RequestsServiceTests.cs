@@ -2,6 +2,7 @@ using System.Text.Json;
 using Honeyslop.Admin.Core.Clients;
 using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Enums;
+using Honeyslop.Admin.Core.Exceptions;
 using Honeyslop.Admin.Core.Services.Internals;
 using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
@@ -162,6 +163,19 @@ public sealed class RequestsServiceTests
             (7L, "s3cret", "Query Body"),
             found.Select(x => (x.Id, x.Value, string.Join(' ', x.Found))).Single()
         );
+    }
+
+    [TestMethod]
+    public async Task DeleteAsync_TakesAnOperator()
+    {
+        var repository = new Mock<IRequestRepository>();
+        repository.Setup(x => x.DeleteAsync(new long[] { 3, 4 }, It.IsAny<CancellationToken>())).ReturnsAsync(2);
+
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(async () =>
+            await Service(repository, ViewerDto.Anonymous).DeleteAsync([3, 4], CancellationToken.None)
+        );
+        repository.VerifyNoOtherCalls();
+        Assert.AreEqual(2, await Service(repository, Viewers.Operator).DeleteAsync([3, 4], CancellationToken.None));
     }
 
     private static RequestsService Service(

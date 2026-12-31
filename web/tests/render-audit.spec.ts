@@ -38,11 +38,12 @@ const ENTRY_LIST = ['EntriesPage', 'EntryFilters', 'EntriesActions', 'EntriesTab
 const ENTRY_PAGE = ['EntryDetails', 'EntryHeading', 'EntryMeta', 'EntryRequest', 'EntryResponse', 'EntryActions'];
 const CHANGE_FIELDS = ['ResponseChangeTabs', 'GuidanceFields', 'ResponseFields'];
 
+// Exactly what each step takes: the database is the same for every run, and so are the counts, here and in CI.
 const BUDGETS: Record<string, Budget> = {
-    'cold load of the entries': { renders: 220, max: { App: 1, Header: 1, EntriesPage: 1, EntriesTableRow: 50 } },
+    'cold load of the entries': { renders: 210, max: { App: 1, Header: 1, EntriesPage: 1, EntriesTableRow: 50 } },
     'type into the host filter': { idle: true },
-    'apply the host filter': { renders: 60, forbidden: SHELL, max: { EntriesPage: 1, EntryFilters: 1 } },
-    'reset the filter': { renders: 170, forbidden: SHELL, max: { EntriesPage: 1, EntryFilters: 2 } },
+    'apply the host filter': { renders: 55, forbidden: SHELL, max: { EntriesPage: 1, EntryFilters: 1 } },
+    'reset the filter': { renders: 154, forbidden: SHELL, max: { EntriesPage: 1, EntryFilters: 2 } },
     'select an entry': {
         renders: 4,
         forbidden: [...STILL, ...ENTRY_LIST, 'EntriesStats', 'ListPager'],
@@ -78,10 +79,10 @@ const BUDGETS: Record<string, Budget> = {
         forbidden: [...STILL, ...ENTRY_LIST, 'ResponseChangeDialog', 'RowCheckbox'],
         max: { NewEntryButton: 1 },
     },
-    'select every entry': { renders: 53, forbidden: [...STILL, ...ENTRY_LIST, 'EntriesStats', 'ListPager'] },
+    'select every entry': { renders: 52, forbidden: [...STILL, ...ENTRY_LIST, 'EntriesStats', 'ListPager'] },
     'clear the selection': { renders: 53, forbidden: [...STILL, ...ENTRY_LIST, 'EntriesStats', 'ListPager'] },
     'open the versions': {
-        renders: 12,
+        renders: 4,
         forbidden: [...STILL_BUT_VERSION, ...ENTRY_LIST, 'EntriesStats', 'ListPager', 'RowCheckbox'],
         max: { Version: 1, VersionsDialog: 2, VersionsTable: 1 },
     },
@@ -97,12 +98,12 @@ const BUDGETS: Record<string, Budget> = {
         max: { Version: 1 },
     },
     'an entry is hit': {
-        renders: 6,
+        renders: 5,
         forbidden: [...STILL, 'EntriesPage', 'EntryFilters', 'EntriesActions', 'ListPager', 'RowCheckbox'],
         maxInstances: { EntriesTableRow: 1 },
     },
-    'sort the entries by hits': { renders: 40, forbidden: [...SHELL, 'EntryFilters'], max: { SortHeader: 2 } },
-    'go to the requests': { renders: 620, forbidden: SHELL },
+    'sort the entries by hits': { renders: 35, forbidden: [...SHELL, 'EntryFilters'], max: { SortHeader: 2 } },
+    'go to the requests': { renders: 639, forbidden: SHELL },
     'a request arrives': {
         renders: 8,
         forbidden: [...STILL, 'RequestsPage', 'RequestFilters', 'RequestsPanel', 'SortHeader', 'ListPager'],
@@ -113,7 +114,23 @@ const BUDGETS: Record<string, Budget> = {
         forbidden: [...STILL, 'RequestsPage', 'RequestFilters', 'RequestsPanel', 'SortHeader', 'ListPager'],
         maxInstances: { RequestsTableRow: 1 },
     },
-    'go to the generators': { renders: 40, forbidden: SHELL, max: { ClientSortHeader: 3 } },
+    'select a request': {
+        renders: 3,
+        forbidden: [...STILL, 'RequestsPage', 'RequestFilters', 'RequestsPanel', 'RequestsTable', 'RequestsTableRow'],
+        maxInstances: { RowCheckbox: 1 },
+    },
+    'ask to delete the request': {
+        renders: 1,
+        forbidden: [...STILL_BUT_DIALOG, 'RequestsPanel', 'RequestsTable', 'RequestsTableRow'],
+        max: { ConfirmDialog: 1 },
+    },
+    'delete the request': {
+        renders: 14,
+        forbidden: [...SHELL_BUT_DIALOG, 'RequestsPage', 'RequestFilters', 'RequestsPanel', 'SortHeader'],
+        maxInstances: { RequestsTableRow: 1 },
+    },
+    // 30, or 36 when the generators refresh while it is measured.
+    'go to the generators': { renders: 36, forbidden: SHELL, max: { ClientSortHeader: 3 } },
     'open an entry being generated': { renders: 31, forbidden: SHELL, max: { EntryDetails: 1, HoneytokenText: 6 } },
     'the output streams': {
         renders: 2,
@@ -136,6 +153,7 @@ const BUDGETS: Record<string, Budget> = {
         forbidden: [...STILL_BUT_DIALOG, ...ENTRY_PAGE, ...CHANGE_FIELDS, 'EntryChangeButton', 'EntryOutput'],
         max: { ConfirmDialog: 1, ResponseChangeDialog: 1 },
     },
+    // 45, or 39 when the entry is ready by the time its page opens.
     'replace the response': {
         renders: 45,
         forbidden: SHELL_BUT_DIALOG,
@@ -147,11 +165,11 @@ const BUDGETS: Record<string, Budget> = {
         max: { HoneytokenSelection: 1, Floating: 1 },
     },
     'go to the tokens': { renders: 27, forbidden: SHELL, max: { HoneytokensPage: 1, HoneytokensTable: 1 } },
-    'go to the clients': { renders: 30, forbidden: SHELL },
-    'sort the clients by requests': { renders: 85, forbidden: SHELL },
+    'go to the clients': { renders: 23, forbidden: SHELL },
+    'sort the clients by requests': { renders: 64, forbidden: SHELL },
     'show the favorites only': { renders: 23, forbidden: SHELL, max: { ClientFilters: 1, ClientsTableRow: 1 } },
-    'show every client': { renders: 50, forbidden: SHELL, max: { ClientFilters: 1 } },
-    'open a client': { renders: 200, forbidden: SHELL, max: { WhoisPanel: 2 } },
+    'show every client': { renders: 42, forbidden: SHELL, max: { ClientFilters: 1 } },
+    'open a client': { renders: 185, forbidden: SHELL, max: { WhoisPanel: 2 } },
     'mark the client as a favorite': {
         renders: 104,
         forbidden: [...STILL, 'ClientPage', 'ClientMeta', 'AbuseReport'],
@@ -334,6 +352,19 @@ test('render audit', async ({ browser }, testInfo) => {
         });
         unmarkFavorite('192.0.2.10');
         await expect(page.locator('tbody .favorite')).toHaveCount(starred);
+
+        await step(testInfo, page, 'select a request', () =>
+            page.locator('tr', { hasText: '/render-audit' }).first().locator('input[type=checkbox]').click(),
+        );
+        await step(testInfo, page, 'ask to delete the request', async () => {
+            await page.locator('.actions button.danger', { hasText: 'Delete 1 selected' }).click();
+            await page.locator('dialog.confirm[open]').waitFor();
+        });
+        await step(testInfo, page, 'delete the request', async () => {
+            await page.locator('dialog.confirm button[value=confirm]').click();
+            await expect(page.locator('tr', { hasText: '/render-audit' })).toHaveCount(0);
+            await expect(page.locator('.actions button.danger')).toHaveText('Delete selected');
+        });
 
         await step(testInfo, page, 'go to the generators', () => app.navigateTo('Generators', '/generators'));
         // The generators refresh every 5 seconds: leave right after a refresh, so that none lands in the next step.
