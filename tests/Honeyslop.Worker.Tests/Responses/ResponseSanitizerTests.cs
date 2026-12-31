@@ -287,6 +287,11 @@ public sealed class ResponseSanitizerTests
         "^id: [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
     )]
     [DataRow("Serial: SN1234567890", "^Serial: SN[1-9][0-9]{9}$")]
+    [DataRow("{\"uptime\": 123456, \"status\": \"running\"}", "^{\"uptime\": [1-9][0-9]{5}, \"status\": \"running\"}$")]
+    [DataRow("Order #12345", "^Order #[1-9][0-9]{4}$")]
+    [DataRow("SN1234567", "^SN[1-9][0-9]{6}$")]
+    [DataRow("pin 654321", "^pin [1-9][0-9]{5}$")]
+    [DataRow("id=98765", "^id=[1-9][0-9]{4}$")]
     [DataRow("MAC 00:11:22:33:44:55", "^MAC 00:[0-2][0-9A-F](?::[0-9A-F]{2}){4}$")]
     [DataRow("MAC aa-bb-cc-dd-ee-ff", "^MAC 00-[0-2][0-9a-f](?:-[0-9a-f]{2}){4}$")]
     [DataRow("API_KEY=your_api_key_here", "^API_KEY=[A-Za-z0-9]{32}$")]
@@ -363,6 +368,7 @@ public sealed class ResponseSanitizerTests
     [DataRow("Policy: https://kms.example.test/vulnerability-disclosure")]
     [DataRow("session=eyJfcGVybWFuZW50Ijp0cnVlfQ.ZK3aQw.dGhpc2lzYXNpZ25hdHVyZQ")]
     [DataRow("key 0f3ed96c1b7a49281e06f5a4d8c271b0, order 91827364550, monkey=banana")]
+    [DataRow("port 1234, size 8123456, id 1234560, digits 0123456")]
     public void Sanitize_SpecificValues_AreKept(string body)
     {
         Assert.AreEqual(body, Sanitize(200, body).Body);
