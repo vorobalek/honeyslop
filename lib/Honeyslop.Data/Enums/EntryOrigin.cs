@@ -1,9 +1,18 @@
 namespace Honeyslop.Data.Enums;
 
-// Where the response of an entry comes from: a person, the model asked with a comment of a person, or the model alone.
+// Who made the response of an entry, recorded with the response.
 public enum EntryOrigin
 {
-    Written,
-    Guided,
-    Generated,
+    // No response yet, or one stored before this was recorded.
+    Unknown = 0,
+
+    Written = 1,
+
+    // By the model, with a comment of a person.
+    Guided = 2,
+
+    Generated = 3,
+
+    // By the worker, which knows the response without the model.
+    Fixed = 4,
 }

@@ -1,5 +1,6 @@
 import { useAutoFilter } from '../../hooks/useAutoFilter';
-import { ENTRY_ORIGINS, ENTRY_STATES } from '../../lib/constants';
+import { useSession } from '../../hooks/useSession';
+import { ENTRY_ORIGIN_LABELS, ENTRY_ORIGINS, ENTRY_STATES } from '../../lib/constants';
 import { EntryOriginType } from '../../types/entryOriginType';
 import { EntryStateType } from '../../types/entryStateType';
 import Link from '../Common/Link';
@@ -12,13 +13,8 @@ type EntryFiltersProps = {
     origin: EntryOriginType | null;
 };
 
-const ORIGIN_LABELS: Record<EntryOriginType, string> = {
-    Written: 'by hand',
-    Guided: 'by the model with a comment',
-    Generated: 'by the model alone',
-};
-
 const EntryFilters: React.FC<EntryFiltersProps> = ({ host, target, state, origin }) => {
+    const { canOperate } = useSession();
     const filter = useAutoFilter('/', { Host: host, Target: target, State: state ?? '', Origin: origin ?? '' });
     return (
         <form
@@ -64,23 +60,25 @@ const EntryFilters: React.FC<EntryFiltersProps> = ({ host, target, state, origin
                     ))}
                 </select>
             </label>
-            <label>
-                Written
-                <select
-                    name='Origin'
-                    defaultValue={origin ?? ''}
-                >
-                    <option value=''>any</option>
-                    {ENTRY_ORIGINS.map((value) => (
-                        <option
-                            key={value}
-                            value={value}
-                        >
-                            {ORIGIN_LABELS[value]}
-                        </option>
-                    ))}
-                </select>
-            </label>
+            {canOperate && (
+                <label>
+                    Written
+                    <select
+                        name='Origin'
+                        defaultValue={origin ?? ''}
+                    >
+                        <option value=''>any</option>
+                        {ENTRY_ORIGINS.map((value) => (
+                            <option
+                                key={value}
+                                value={value}
+                            >
+                                {ENTRY_ORIGIN_LABELS[value]}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+            )}
             <Link
                 className='button-link'
                 to='/'

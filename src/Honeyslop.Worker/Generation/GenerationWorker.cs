@@ -114,6 +114,7 @@ internal sealed partial class GenerationWorker(
                 ResponseStatus = generated.Status,
                 ResponseHeaders = [.. generated.Headers],
                 ResponseBody = generated.Body,
+                Origin = Origin(entry, completion),
                 Model = completion?.Model,
                 Generator = completion?.Endpoint,
                 PromptTokens = completion?.PromptTokens,
@@ -191,6 +192,13 @@ internal sealed partial class GenerationWorker(
                 exception.Message
             );
         }
+    }
+
+    private static EntryOrigin Origin(Entry entry, LlmCompletion? completion)
+    {
+        if (completion is null)
+            return EntryOrigin.Fixed;
+        return entry.Guidance is null ? EntryOrigin.Generated : EntryOrigin.Guided;
     }
 
     private async Task<(GeneratedResponse Response, LlmCompletion? Completion)> RespondAsync(

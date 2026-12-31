@@ -9,7 +9,15 @@ import { RequestOutcomeType } from '../types/requestOutcomeType';
 
 export const ENTRY_STATES: readonly EntryStateType[] = ['Queued', 'Generating', 'Ready', 'Failed', 'Expired'];
 
-export const ENTRY_ORIGINS: readonly EntryOriginType[] = ['Written', 'Guided', 'Generated'];
+export const ENTRY_ORIGINS: readonly EntryOriginType[] = ['Written', 'Guided', 'Generated', 'Fixed', 'Unknown'];
+
+export const ENTRY_ORIGIN_LABELS: Record<EntryOriginType, string> = {
+    Written: 'by hand',
+    Guided: 'by the model with a comment',
+    Generated: 'by the model',
+    Fixed: 'by a fixed rule',
+    Unknown: 'not recorded',
+};
 
 export const REQUEST_OUTCOMES: readonly RequestOutcomeType[] = [
     'Hit',

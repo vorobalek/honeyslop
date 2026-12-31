@@ -588,6 +588,10 @@ namespace Honeyslop.Migrator.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("noise");
 
+                    b.Property<int>("Origin")
+                        .HasColumnType("integer")
+                        .HasColumnName("origin");
+
                     b.Property<int?>("PromptTokens")
                         .HasColumnType("integer")
                         .HasColumnName("prompt_tokens");

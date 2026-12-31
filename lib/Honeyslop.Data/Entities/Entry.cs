@@ -80,6 +80,8 @@ public class Entry
     [MaxLength(ResponseBodyMaxLength)]
     public string? ResponseBody { get; set; }
 
+    public EntryOrigin Origin { get; set; }
+
     [MaxLength(ModelMaxLength)]
     public string? Model { get; set; }
 

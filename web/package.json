@@ -3,6 +3,10 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "hooks": "sh ../.githooks/enable || exit 0",
+        "prepare": "npm run hooks",
+        "predev": "npm run hooks",
+        "prebuild": "npm run hooks",
         "dev": "vite",
         "build": "tsc --noEmit && vite build",
         "build:audit": "vite build --mode audit",

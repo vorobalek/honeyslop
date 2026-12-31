@@ -430,6 +430,7 @@ Entry NewEntry(string method, string host, string target, Scanner scanner, DateT
             new ResponseHeader { Name = "Server", Value = "nginx/1.18.0 (Ubuntu)" },
         ],
         ResponseBody = body,
+        Origin = EntryOrigin.Generated,
         Model = "qwen3-30b-a3b",
         Generator = body.Length % 2 == 0 ? "gpu-a" : "gpu-b",
         PromptTokens = 850 + body.Length % 200,

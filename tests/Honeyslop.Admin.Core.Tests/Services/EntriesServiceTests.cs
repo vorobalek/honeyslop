@@ -258,6 +258,7 @@ public sealed class EntriesServiceTests
         Assert.IsTrue(change.Changed);
         var entry = added();
         Assert.AreEqual(EntryStatus.Ready, entry.Status);
+        Assert.AreEqual(EntryOrigin.Written, entry.Origin);
         Assert.AreEqual("<Language><type>English</type></Language>", entry.ResponseBody);
         Assert.AreEqual("Content-Type", entry.ResponseHeaders.Single().Name);
         Assert.IsNull(entry.RequestHeaders);
@@ -619,6 +620,7 @@ public sealed class EntriesServiceTests
         var entry = Ready(5, "/index.php");
         entry.ChangedBy = "operator";
         entry.Guidance = "return rendered HTML";
+        entry.Origin = EntryOrigin.Guided;
         _entries.Setup(x => x.GetByIdOrDefaultAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(entry);
         _settings
             .Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
@@ -629,6 +631,17 @@ public sealed class EntriesServiceTests
 
         Assert.AreEqual(signedIn ? "operator" : null, details!.Entry.ChangedBy);
         Assert.AreEqual(signedIn ? "return rendered HTML" : null, details.Entry.Guidance);
+        Assert.AreEqual(signedIn ? EntryOrigin.Guided : EntryOrigin.Unknown, details.Entry.Origin);
+    }
+
+    [TestMethod]
+    public async Task GetPageAsync_GuestFiltersByOrigin_IsDenied()
+    {
+        var query = new EntriesQuery(new EntryFilter(Origin: EntryOrigin.Written));
+
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
+            Service(new ViewerDto(null, null, false)).GetPageAsync(query, CancellationToken.None)
+        );
     }
 
     private void Active(params Entry[] entries)

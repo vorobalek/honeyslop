@@ -1,3 +1,4 @@
+import { EntryOriginType } from './entryOriginType';
 import { EntryStatusType } from './entryStatusType';
 import { NoiseTierType } from './noiseTierType';
 import { ResponseHeaderType } from './responseHeaderType';
@@ -26,6 +27,7 @@ export interface EntryType {
     promptTokens: number | null;
     completionTokens: number | null;
     generationMs: number | null;
+    origin: EntryOriginType;
     hits: number;
     createdAt: string;
     updatedAt: string;

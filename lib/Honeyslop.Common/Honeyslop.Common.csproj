@@ -2,4 +2,13 @@
     <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
+
+    <!-- Every service is built with this project. -->
+    <Target
+        Name="EnableGitHooks"
+        BeforeTargets="CollectPackageReferences;BeforeBuild"
+        Condition="Exists('$(MSBuildThisFileDirectory)../../.git')"
+    >
+        <Exec Command="sh .githooks/enable" WorkingDirectory="$(MSBuildThisFileDirectory)../.." IgnoreExitCode="true" />
+    </Target>
 </Project>

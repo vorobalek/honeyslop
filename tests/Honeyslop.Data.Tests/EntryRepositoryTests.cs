@@ -167,6 +167,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
                             new ResponseHeader { Name = "Set-Cookie", Value = "b=2" },
                         ],
                         ResponseBody = "<h1>Unauthorized</h1>",
+                        Origin = EntryOrigin.Guided,
                         Model = "honeyslop",
                         Generator = "llm-0",
                         PromptTokens = 300,
@@ -186,6 +187,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
         Assert.AreEqual("<h1>Unauthorized</h1>", completed.ResponseBody);
         CollectionAssert.AreEqual(new[] { "a=1", "b=2" }, completed.ResponseHeaders.Select(x => x.Value).ToArray());
         Assert.AreEqual(120, completed.CompletionTokens);
+        Assert.AreEqual(EntryOrigin.Guided, completed.Origin);
         Assert.AreEqual("honeyslop", completed.Model);
         Assert.AreEqual("llm-0", completed.Generator);
         Assert.IsNotNull(completed.GeneratedAt);
@@ -362,59 +364,37 @@ public sealed class EntryRepositoryTests : DatabaseTests
     public async Task ExpireMatchingAsync_ByOrigin_LeavesTheOthers()
     {
         var host = Unique.Host();
-        var written = PendingEntry(RandomNumberGenerator.GetBytes(32), host: host);
-        (written.Status, written.ResponseStatus, written.ChangedBy) = (EntryStatus.Ready, 200, "someone");
-        var guided = PendingEntry(RandomNumberGenerator.GetBytes(32), host: host);
-        (guided.Status, guided.ResponseStatus, guided.Model, guided.Guidance) = (
-            EntryStatus.Ready,
-            200,
-            "model",
-            "A login page."
-        );
-        var generated = PendingEntry(RandomNumberGenerator.GetBytes(32), host: host);
-        (generated.Status, generated.ResponseStatus, generated.Generator) = (EntryStatus.Ready, 200, "generator");
-        var queued = PendingEntry(RandomNumberGenerator.GetBytes(32), host: host);
-        foreach (var entry in new[] { written, guided, generated, queued })
-            await AddAsync(entry);
+        var entries = new Dictionary<EntryOrigin, long>();
+        foreach (var origin in Enum.GetValues<EntryOrigin>())
+        {
+            var entry = PendingEntry(RandomNumberGenerator.GetBytes(32), EntryStatus.Ready, host);
+            entry.Origin = origin;
+            entries[origin] = (await AddAsync(entry)).Id;
+        }
 
-        await using var scope = Database.CreateScope();
-        foreach (var (origin, id) in new[] { (EntryOrigin.Written, written.Id), (EntryOrigin.Guided, guided.Id) })
-            Assert.AreEqual(
-                id,
-                (
-                    await scope
-                        .Repository()
-                        .GetPageAsync(
-                            host,
-                            null,
-                            null,
-                            origin,
-                            EntryOrder.Id,
-                            SortDirection.Desc,
-                            0,
-                            10,
-                            CancellationToken.None
-                        )
-                )
-                    .Single()
-                    .Id
+        int counted;
+        int expired;
+        await using (var scope = Database.CreateScope())
+        {
+            var repository = scope.Repository();
+            counted = await repository.CountAsync(host, null, null, EntryOrigin.Generated, CancellationToken.None);
+            expired = await repository.ExpireMatchingAsync(
+                host,
+                null,
+                null,
+                EntryOrigin.Generated,
+                DateTimeOffset.UtcNow,
+                CancellationToken.None
             );
-        Assert.AreEqual(
-            2,
-            await scope
-                .Repository()
-                .ExpireMatchingAsync(
-                    host,
-                    null,
-                    null,
-                    EntryOrigin.Generated,
-                    DateTimeOffset.UtcNow,
-                    CancellationToken.None
-                )
-        );
-        Assert.AreEqual(EntryStatus.Ready, (await GetAsync(written.Id)).Status);
-        Assert.AreEqual(EntryStatus.Ready, (await GetAsync(guided.Id)).Status);
-        Assert.AreEqual(EntryStatus.Expired, (await GetAsync(generated.Id)).Status);
+        }
+
+        Assert.AreEqual(1, counted);
+        Assert.AreEqual(1, expired);
+        foreach (var (origin, id) in entries)
+            Assert.AreEqual(
+                origin == EntryOrigin.Generated ? EntryStatus.Expired : EntryStatus.Ready,
+                (await GetAsync(id)).Status
+            );
     }
 
     [TestMethod]
