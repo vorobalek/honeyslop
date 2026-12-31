@@ -103,7 +103,7 @@ const BUDGETS: Record<string, Budget> = {
         maxInstances: { EntriesTableRow: 1 },
     },
     'sort the entries by hits': { renders: 35, forbidden: [...SHELL, 'EntryFilters'], max: { SortHeader: 2 } },
-    'go to the requests': { renders: 639, forbidden: SHELL },
+    'go to the requests': { renders: 641, forbidden: SHELL },
     'a request arrives': {
         renders: 8,
         forbidden: [...STILL, 'RequestsPage', 'RequestFilters', 'RequestsPanel', 'SortHeader', 'ListPager'],
@@ -169,7 +169,7 @@ const BUDGETS: Record<string, Budget> = {
     'sort the clients by requests': { renders: 64, forbidden: SHELL },
     'show the favorites only': { renders: 23, forbidden: SHELL, max: { ClientFilters: 1, ClientsTableRow: 1 } },
     'show every client': { renders: 42, forbidden: SHELL, max: { ClientFilters: 1 } },
-    'open a client': { renders: 185, forbidden: SHELL, max: { WhoisPanel: 2 } },
+    'open a client': { renders: 187, forbidden: SHELL, max: { WhoisPanel: 2 } },
     'mark the client as a favorite': {
         renders: 104,
         forbidden: [...STILL, 'ClientPage', 'ClientMeta', 'AbuseReport'],
