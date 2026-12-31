@@ -12,13 +12,13 @@ public static class ServiceCollectionExtensions
     {
         public IServiceCollection AddSharedDataProtection()
         {
-            services
-                .AddDataProtection()
-                .SetApplicationName(ApplicationName);
+            services.AddDataProtection().SetApplicationName(ApplicationName);
             services
                 .AddOptions<KeyManagementOptions>()
-                .Configure<IServiceScopeFactory, ILogger<DataProtectionKeyStore>>((options, serviceScopeFactory, logger) =>
-                    options.XmlRepository = new DataProtectionKeyStore(serviceScopeFactory, logger));
+                .Configure<IServiceScopeFactory, ILogger<DataProtectionKeyStore>>(
+                    (options, serviceScopeFactory, logger) =>
+                        options.XmlRepository = new DataProtectionKeyStore(serviceScopeFactory, logger)
+                );
             return services;
         }
     }

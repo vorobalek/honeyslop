@@ -24,4 +24,5 @@ public sealed record SettingsFormDto(
     StaticAnswer StaticAnswer,
     int StaticStatus,
     long? StaticEntryId,
-    NoiseTier StaticNoise);
+    NoiseTier StaticNoise
+);

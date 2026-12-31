@@ -22,7 +22,8 @@ public sealed class AdminHub(
     IClientsService clientsService,
     ISettingsService settingsService,
     IBlockedContactsService blockedContactsService,
-    StaticFilesCommit webCommit) : Hub
+    StaticFilesCommit webCommit
+) : Hub
 {
     private ClaimsPrincipal User => Context.User ?? new ClaimsPrincipal();
 
@@ -39,7 +40,8 @@ public sealed class AdminHub(
             User.DisplayName,
             User.UserId,
             User.CanOperate,
-            webCommit.Value);
+            webCommit.Value
+        );
     }
 
     [HubMethodName("watch")]
@@ -55,8 +57,10 @@ public sealed class AdminHub(
                 request,
                 User,
                 handler.InterestIn(request),
-                (views, cancellationToken) => handler.BuildAsync(views, request, cancellationToken)),
-            Context.ConnectionAborted);
+                (views, cancellationToken) => handler.BuildAsync(views, request, cancellationToken)
+            ),
+            Context.ConnectionAborted
+        );
     }
 
     [HubMethodName("unwatch")]
@@ -219,9 +223,10 @@ public sealed class AdminHub(
                 StaticAnswer = form.StaticAnswer,
                 StaticStatus = form.StaticStatus,
                 StaticEntryId = form.StaticEntryId,
-                StaticNoise = form.StaticNoise
+                StaticNoise = form.StaticNoise,
             },
-            Context.ConnectionAborted);
+            Context.ConnectionAborted
+        );
     }
 
     [HubMethodName("savePersonal")]

@@ -16,7 +16,8 @@ public static class RequestRepositoryExtensions
             Sorting<RequestColumn>? sort,
             int pageNumber,
             int pageSize,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken
+        )
         {
             var (order, direction) = sort.ToOrder();
             return repository.GetPageAsync(
@@ -34,7 +35,8 @@ public static class RequestRepositoryExtensions
                 direction,
                 pageNumber,
                 pageSize,
-                cancellationToken);
+                cancellationToken
+            );
         }
 
         public Task<int> CountAsync(RequestFilter filter, CancellationToken cancellationToken)
@@ -51,10 +53,16 @@ public static class RequestRepositoryExtensions
                 filter.Since,
                 filter.Until,
                 filter.AfterId,
-                cancellationToken);
+                cancellationToken
+            );
         }
 
-        public Task<RequestBucket[]> GetBreakdownAsync(RequestFilter filter, RequestDimension dimension, int top, CancellationToken cancellationToken)
+        public Task<RequestBucket[]> GetBreakdownAsync(
+            RequestFilter filter,
+            RequestDimension dimension,
+            int top,
+            CancellationToken cancellationToken
+        )
         {
             return repository.GetBreakdownAsync(
                 filter.ClientIp,
@@ -69,7 +77,8 @@ public static class RequestRepositoryExtensions
                 filter.Until,
                 dimension,
                 top,
-                cancellationToken);
+                cancellationToken
+            );
         }
     }
 }

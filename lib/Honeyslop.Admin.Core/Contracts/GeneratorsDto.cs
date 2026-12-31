@@ -10,7 +10,8 @@ public sealed record GeneratorsDto(
     DateTimeOffset? OldestQueuedAt,
     Entry[] Generating,
     Entry[] Queued,
-    DateTimeOffset AsOf)
+    DateTimeOffset AsOf
+)
 {
     public int TotalSlots => Generators.Sum(x => x.Status?.Slots ?? 0);
     public int BusySlots => Generators.Sum(x => x.Status?.BusySlots ?? 0);

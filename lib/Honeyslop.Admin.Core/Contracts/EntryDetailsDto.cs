@@ -11,4 +11,5 @@ public sealed record EntryDetailsDto(
     GenerationOutputDto? Output,
     int DefaultResponseDelayMilliseconds,
     bool NoiseEnabled,
-    DateTimeOffset AsOf);
+    DateTimeOffset AsOf
+);

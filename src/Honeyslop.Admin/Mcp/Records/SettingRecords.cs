@@ -10,8 +10,7 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
 {
     internal const string Readable = "settings: names and values";
 
-    internal const string Writable =
-        """
+    internal const string Writable = """
         settings: names as get shows them. Seconds, 0 is never
          staticAnswer Status|Entry|Noise answers static files with staticStatus, staticEntryId or staticNoise; staticPattern, a regex, overrides staticExtensions
          autoDelayEnabled learns how long each client waits and answers just before it leaves, within autoDelayMinMs-autoDelayMaxMs; delayMs is for the rest. senderName signs your reports
@@ -25,11 +24,7 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
     {
         query.EnsureOnly();
         var settings = await settingsService.GetAsync(cancellationToken);
-        return new
-        {
-            Settings = Show(settings),
-            NullMeans = NullMeans(settings)
-        };
+        return new { Settings = Show(settings), NullMeans = NullMeans(settings) };
     }
 
     public Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
@@ -45,7 +40,10 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
         MaintenanceResultDto? maintenance = null;
         if (change.Values.Any(x => !x.Key.Equals(nameof(values.SenderName), StringComparison.OrdinalIgnoreCase)))
         {
-            var result = await settingsService.SaveAsync(values.Over((await settingsService.GetAsync(cancellationToken)).Settings), cancellationToken);
+            var result = await settingsService.SaveAsync(
+                values.Over((await settingsService.GetAsync(cancellationToken)).Settings),
+                cancellationToken
+            );
             RecordJson.EnsureDone(result.Errors);
             maintenance = result.Maintenance;
         }
@@ -55,13 +53,15 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
         var given = change.Values.Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var now = await settingsService.GetAsync(cancellationToken);
         var saved = Show(now).Where(x => given.Contains(x.Key)).ToDictionary();
-        var cleared = NullMeans(now).Where(x => saved.TryGetValue(x.Key, out var value) && value is null).ToDictionary();
+        var cleared = NullMeans(now)
+            .Where(x => saved.TryGetValue(x.Key, out var value) && value is null)
+            .ToDictionary();
         return new
         {
             Saved = saved,
             NullMeans = cleared.Count > 0 ? cleared : null,
             // What saving expired and deleted right away.
-            Maintenance = maintenance is { Expired: 0, Unused: 0, Pruned: 0, Deleted: 0 } ? null : maintenance
+            Maintenance = maintenance is { Expired: 0, Unused: 0, Pruned: 0, Deleted: 0 } ? null : maintenance,
         };
     }
 
@@ -74,7 +74,7 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
             ["delayMs"] = view.DefaultResponseDelayMilliseconds,
             ["staticExtensions"] = view.DefaultStaticExtensions,
             ["staticPattern"] = view.DefaultStaticPattern,
-            ["senderName"] = view.DefaultSenderName
+            ["senderName"] = view.DefaultSenderName,
         };
     }
 
@@ -105,7 +105,7 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
             ["staticStatus"] = settings.StaticStatus,
             ["staticEntryId"] = settings.StaticEntryId,
             ["staticNoise"] = settings.StaticNoise,
-            ["senderName"] = view.PersonalSenderName
+            ["senderName"] = view.PersonalSenderName,
         };
     }
 
@@ -151,7 +151,11 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
                 RequestRetention = Time(RequestRetentionSeconds, current.RequestRetention, Default.RequestRetention),
                 GenerationEnabled = GenerationEnabled.Or(current.GenerationEnabled) ?? Default.GenerationEnabled,
                 GenerationWait = Time(GenerationWaitSeconds, current.GenerationWait, Default.GenerationWait),
-                GenerationTimeLimit = Time(GenerationTimeLimitSeconds, current.GenerationTimeLimit, Default.GenerationTimeLimit),
+                GenerationTimeLimit = Time(
+                    GenerationTimeLimitSeconds,
+                    current.GenerationTimeLimit,
+                    Default.GenerationTimeLimit
+                ),
                 ClaimTimeout = Time(ClaimTimeoutSeconds, current.ClaimTimeout, Default.ClaimTimeout),
                 RetryFailedAfter = Time(RetryFailedSeconds, current.RetryFailedAfter, Default.RetryFailedAfter),
                 AllowRefusals = AllowRefusals.Or(current.AllowRefusals) ?? Default.AllowRefusals,
@@ -159,21 +163,25 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
                 UserAgent = UserAgent.Or(current.UserAgent),
                 ResponseDelayMilliseconds = DelayMs.Or(current.ResponseDelayMilliseconds),
                 AutoDelayEnabled = AutoDelayEnabled.Or(current.AutoDelayEnabled) ?? Default.AutoDelayEnabled,
-                AutoDelayMinMilliseconds = AutoDelayMinMs.Or(current.AutoDelayMinMilliseconds) ?? Default.AutoDelayMinMilliseconds,
-                AutoDelayMaxMilliseconds = AutoDelayMaxMs.Or(current.AutoDelayMaxMilliseconds) ?? Default.AutoDelayMaxMilliseconds,
+                AutoDelayMinMilliseconds = AutoDelayMinMs.Or(current.AutoDelayMinMilliseconds)
+                    ?? Default.AutoDelayMinMilliseconds,
+                AutoDelayMaxMilliseconds = AutoDelayMaxMs.Or(current.AutoDelayMaxMilliseconds)
+                    ?? Default.AutoDelayMaxMilliseconds,
                 NoiseEnabled = NoiseEnabled.Or(current.NoiseEnabled) ?? Default.NoiseEnabled,
                 StaticExtensions = StaticExtensions.Or(current.StaticExtensions),
                 StaticPattern = StaticPattern.Or(current.StaticPattern),
                 StaticAnswer = StaticAnswer.Or(current.StaticAnswer) ?? Default.StaticAnswer,
                 StaticStatus = StaticStatus.Or(current.StaticStatus) ?? Default.StaticStatus,
                 StaticEntryId = StaticEntryId.Or(current.StaticEntryId),
-                StaticNoise = StaticNoise.Or(current.StaticNoise) ?? Default.StaticNoise
+                StaticNoise = StaticNoise.Or(current.StaticNoise) ?? Default.StaticNoise,
             };
         }
 
         private static TimeSpan Time(Optional<long?> seconds, TimeSpan current, TimeSpan fallback)
         {
-            return !seconds.Given ? current : seconds.Value is { } value ? TimeSpan.FromSeconds(value) : fallback;
+            return !seconds.Given ? current
+                : seconds.Value is { } value ? TimeSpan.FromSeconds(value)
+                : fallback;
         }
     }
 }

@@ -12,7 +12,7 @@ public sealed class EntryText(Entry entry)
         new(entry.RequestHeaders),
         new(entry.RequestBody),
         .. entry.ResponseHeaders.Select(x => new ReadableText(x.Value)),
-        new(entry.ResponseBody)
+        new(entry.ResponseBody),
     ];
 
     public bool Has(string value)

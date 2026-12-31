@@ -17,7 +17,9 @@ public static class Unique
     public static string String(int? length = null)
     {
         return RandomNumberGenerator.GetString(
-            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_", length ?? 32);
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_",
+            length ?? 32
+        );
     }
 
     public static string Host()

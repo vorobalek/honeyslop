@@ -10,7 +10,7 @@ public sealed class ChangeFeed(string connectionString, TimeProvider timeProvide
     private readonly string _connectionString = new NpgsqlConnectionStringBuilder(connectionString)
     {
         KeepAlive = 30,
-        Pooling = false
+        Pooling = false,
     }.ConnectionString;
 
     public async Task ListenAsync(
@@ -18,15 +18,19 @@ public sealed class ChangeFeed(string connectionString, TimeProvider timeProvide
         Action onConnected,
         Action<string, string> onNotification,
         Action<Exception> onDisconnected,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         while (!cancellationToken.IsCancellationRequested)
             try
             {
                 await using var connection = new NpgsqlConnection(_connectionString);
-                connection.Notification += (_, notification) => onNotification(notification.Channel, notification.Payload);
+                connection.Notification += (_, notification) =>
+                    onNotification(notification.Channel, notification.Payload);
                 await connection.OpenAsync(cancellationToken);
-                await using (var command = new NpgsqlCommand(string.Concat(channels.Select(x => $"listen {x};")), connection))
+                await using (
+                    var command = new NpgsqlCommand(string.Concat(channels.Select(x => $"listen {x};")), connection)
+                )
                 {
                     await command.ExecuteNonQueryAsync(cancellationToken);
                 }
@@ -42,7 +46,8 @@ public sealed class ChangeFeed(string connectionString, TimeProvider timeProvide
             catch (Exception exception)
             {
                 onDisconnected(exception);
-                await Task.Delay(ReconnectDelay, timeProvider, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                await Task.Delay(ReconnectDelay, timeProvider, cancellationToken)
+                    .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
     }
 }

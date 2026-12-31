@@ -30,7 +30,10 @@ public sealed class ClientProbeRepositoryTests : DatabaseTests
         Assert.IsFalse(addedAgain);
         Assert.IsTrue(first);
         Assert.IsFalse(stale);
-        Assert.AreEqual((9_900, (int?)10_000, 1, 42L), (stored!.DelayMilliseconds, stored.TimeoutMilliseconds, stored.Version, stored.LastRequestId));
+        Assert.AreEqual(
+            (9_900, (int?)10_000, 1, 42L),
+            (stored!.DelayMilliseconds, stored.TimeoutMilliseconds, stored.Version, stored.LastRequestId)
+        );
         Assert.AreEqual(ip, listed.Single().ClientIp);
     }
 
@@ -42,7 +45,7 @@ public sealed class ClientProbeRepositoryTests : DatabaseTests
             DelayMilliseconds = delay,
             TimeoutMilliseconds = timeout,
             ProbeEvery = 20,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
     }
 }

@@ -10,5 +10,5 @@ public enum EntryOrder
     ResponseStatus,
     ResponseSize,
     Hits,
-    LastHitAt
+    LastHitAt,
 }

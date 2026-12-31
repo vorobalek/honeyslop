@@ -6,19 +6,27 @@ internal static class ClientRepositoryExtensions
 {
     extension(IClientDelayRepository repository)
     {
-        public async Task<IReadOnlyDictionary<string, int>> FindAllAsync(IEnumerable<string> clientIps, CancellationToken cancellationToken)
+        public async Task<IReadOnlyDictionary<string, int>> FindAllAsync(
+            IEnumerable<string> clientIps,
+            CancellationToken cancellationToken
+        )
         {
-            return (await repository.GetAnyOfAsync(clientIps.ToHashSet(StringComparer.Ordinal), cancellationToken))
-                .ToDictionary(x => x.ClientIp, x => x.ResponseDelayMilliseconds, StringComparer.Ordinal);
+            return (
+                await repository.GetAnyOfAsync(clientIps.ToHashSet(StringComparer.Ordinal), cancellationToken)
+            ).ToDictionary(x => x.ClientIp, x => x.ResponseDelayMilliseconds, StringComparer.Ordinal);
         }
     }
 
     extension(IClientProbeRepository repository)
     {
-        public async Task<IReadOnlyDictionary<string, int>> FindAllAsync(IEnumerable<string> clientIps, CancellationToken cancellationToken)
+        public async Task<IReadOnlyDictionary<string, int>> FindAllAsync(
+            IEnumerable<string> clientIps,
+            CancellationToken cancellationToken
+        )
         {
-            return (await repository.GetAnyOfAsync(clientIps.ToHashSet(StringComparer.Ordinal), cancellationToken))
-                .ToDictionary(x => x.ClientIp, x => x.DelayMilliseconds, StringComparer.Ordinal);
+            return (
+                await repository.GetAnyOfAsync(clientIps.ToHashSet(StringComparer.Ordinal), cancellationToken)
+            ).ToDictionary(x => x.ClientIp, x => x.DelayMilliseconds, StringComparer.Ordinal);
         }
     }
 

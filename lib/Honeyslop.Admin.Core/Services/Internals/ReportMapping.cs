@@ -8,14 +8,15 @@ internal static class ReportMapping
 {
     extension(AbuseReport report)
     {
-        public AbuseReportState State => report.Status switch
-        {
-            AbuseReportStatus.Sent => AbuseReportState.Sent,
-            AbuseReportStatus.Failed => AbuseReportState.Failed,
-            _ when report.ClaimedBy is not null => AbuseReportState.Sending,
-            _ when report.RetryAt is not null => AbuseReportState.Retrying,
-            _ => AbuseReportState.Queued
-        };
+        public AbuseReportState State =>
+            report.Status switch
+            {
+                AbuseReportStatus.Sent => AbuseReportState.Sent,
+                AbuseReportStatus.Failed => AbuseReportState.Failed,
+                _ when report.ClaimedBy is not null => AbuseReportState.Sending,
+                _ when report.RetryAt is not null => AbuseReportState.Retrying,
+                _ => AbuseReportState.Queued,
+            };
 
         public ReportDto ToRow(ViewerDto viewer)
         {
@@ -31,7 +32,8 @@ internal static class ReportMapping
                 report.Error,
                 report.CreatedAt,
                 report.SentAt,
-                report.RetryAt);
+                report.RetryAt
+            );
         }
     }
 }

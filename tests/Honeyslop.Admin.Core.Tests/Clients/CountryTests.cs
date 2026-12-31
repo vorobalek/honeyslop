@@ -19,7 +19,10 @@ public sealed class CountryTests
     [TestMethod]
     public void Find_WithoutDatabase_ReturnsNothing()
     {
-        using var lookup = new CountryLookup(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")), NullLogger<CountryLookup>.Instance);
+        using var lookup = new CountryLookup(
+            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")),
+            NullLogger<CountryLookup>.Instance
+        );
 
         Assert.IsNull(lookup.Find("8.8.8.8"));
     }

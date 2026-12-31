@@ -7,7 +7,8 @@ namespace Honeyslop.Data.Tests;
 public sealed class ReadableTextTests
 {
     private const string Value = "p@ss/w0rd+1";
-    private static readonly string Token = $"{Url("""{"alg":"HS256"}""")}.{Url($$"""{"sub":"root","key":"{{Value}}"}""")}.c2ln";
+    private static readonly string Token =
+        $"{Url("""{"alg":"HS256"}""")}.{Url($$"""{"sub":"root","key":"{{Value}}"}""")}.c2ln";
 
     [TestMethod]
     public void Find_PlainValue_IsWhereItIs()
@@ -55,7 +56,9 @@ public sealed class ReadableTextTests
     [TestMethod]
     public void Find_OneEncodingInAnother_NamesThemOutermostFirst()
     {
-        var text = Uri.EscapeDataString(Convert.ToBase64String(Encoding.UTF8.GetBytes($$"""{"token":"{{Token}}"}""")) + "==");
+        var text = Uri.EscapeDataString(
+            Convert.ToBase64String(Encoding.UTF8.GetBytes($$"""{"token":"{{Token}}"}""")) + "=="
+        );
 
         var match = new ReadableText(text).Find(Value).Single();
 
@@ -67,11 +70,16 @@ public sealed class ReadableTextTests
     {
         var decoded = new ReadableText($"a={Token}&b=%41").Decoded;
 
-        CollectionAssert.AreEqual(new[] { $"a={Token}&b=A", """{"alg":"HS256"}""", $$"""{"sub":"root","key":"{{Value}}"}""" }, decoded.Select(x => x.Text).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { $"a={Token}&b=A", """{"alg":"HS256"}""", $$"""{"sub":"root","key":"{{Value}}"}""" },
+            decoded.Select(x => x.Text).ToArray()
+        );
     }
 
     [TestMethod]
-    [DataRow("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")]
+    [DataRow(
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    )]
     [DataRow("application/x-www-form-urlencoded")]
     [DataRow("text/html,application/xhtml+xml,application/xml;q=0.9")]
     [DataRow("d41d8cd98f00b204e9800998ecf8427e")]

@@ -11,12 +11,9 @@ internal sealed class RequestLog : IRequestLog
     private const int Capacity = 20000;
 
     private readonly Channel<RequestLogItem> _channel = Channel.CreateBounded<RequestLogItem>(
-        new BoundedChannelOptions(Capacity)
-        {
-            FullMode = BoundedChannelFullMode.DropWrite,
-            SingleReader = true
-        },
-        _ => TrapMetrics.RequestLogDropped.Inc());
+        new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true },
+        _ => TrapMetrics.RequestLogDropped.Inc()
+    );
 
     public void Add(RequestRecord record, RequestText text)
     {

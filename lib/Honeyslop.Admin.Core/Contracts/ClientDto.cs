@@ -3,7 +3,8 @@ using Honeyslop.Data.Enums;
 
 namespace Honeyslop.Admin.Core.Contracts;
 
-public sealed record ClientDto(string Ip,
+public sealed record ClientDto(
+    string Ip,
     CountryDto? Country,
     ClientActivity? Activity,
     int? ResponseDelayMilliseconds,
@@ -11,4 +12,5 @@ public sealed record ClientDto(string Ip,
     int? LearnedTimeoutMilliseconds,
     bool NoiseEnabled,
     NoiseTier? Noise,
-    bool Favorite);
+    bool Favorite
+);

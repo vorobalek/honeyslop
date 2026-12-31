@@ -26,7 +26,8 @@ internal static class KnownSequence
     // Tables such as those of base64 and hex are code.
     public static bool IsAlphabet(string run)
     {
-        return run.StartsWith("0123456789", StringComparison.Ordinal) || run.Contains("abcdefgh", StringComparison.OrdinalIgnoreCase);
+        return run.StartsWith("0123456789", StringComparison.Ordinal)
+            || run.Contains("abcdefgh", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsAlternating(string run)
@@ -41,8 +42,10 @@ internal static class KnownSequence
     private static bool IsInterleaved(ReadOnlySpan<char> window, int step)
     {
         for (var index = 0; index < window.Length; index++)
-            if (index > 0 && char.IsAsciiDigit(window[index]) == char.IsAsciiDigit(window[index - 1]) ||
-                index > 1 && !Follows(window[index - 2], window[index], step))
+            if (
+                index > 0 && char.IsAsciiDigit(window[index]) == char.IsAsciiDigit(window[index - 1])
+                || index > 1 && !Follows(window[index - 2], window[index], step)
+            )
                 return false;
         return true;
     }

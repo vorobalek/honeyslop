@@ -8,7 +8,8 @@ internal sealed partial class MaintenanceService(
     IServiceScopeFactory serviceScopeFactory,
     IOptions<MaintenanceOptions> options,
     TimeProvider timeProvider,
-    ILogger<MaintenanceService> logger) : BackgroundService
+    ILogger<MaintenanceService> logger
+) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -20,9 +21,7 @@ internal sealed partial class MaintenanceService(
                 await RunAsync(stoppingToken);
             } while (await timer.WaitForNextTickAsync(stoppingToken));
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
     }
 
     private async Task RunAsync(CancellationToken cancellationToken)
@@ -30,8 +29,14 @@ internal sealed partial class MaintenanceService(
         try
         {
             await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
-            var settings = (await asyncScope.ServiceProvider.GetRequiredService<ISettingsRepository>().GetAsync(null, cancellationToken)).Honeyslop;
-            await asyncScope.ServiceProvider.GetRequiredService<ICacheMaintenance>().RunAsync(settings, cancellationToken);
+            var settings = (
+                await asyncScope
+                    .ServiceProvider.GetRequiredService<ISettingsRepository>()
+                    .GetAsync(null, cancellationToken)
+            ).Honeyslop;
+            await asyncScope
+                .ServiceProvider.GetRequiredService<ICacheMaintenance>()
+                .RunAsync(settings, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {

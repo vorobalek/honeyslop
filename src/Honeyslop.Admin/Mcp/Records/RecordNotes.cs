@@ -25,7 +25,9 @@ internal sealed class RecordNotes
 
     public DecodedRow[]? Decoded()
     {
-        return NullIfEmpty(_notes.SelectMany(x => x.Notes.Decoded.Select(y => new DecodedRow(x.Place, y.Encodings, y.Text))));
+        return NullIfEmpty(
+            _notes.SelectMany(x => x.Notes.Decoded.Select(y => new DecodedRow(x.Place, y.Encodings, y.Text)))
+        );
     }
 
     // Elsewhere: where they are besides the places pointed out here.
@@ -35,14 +37,23 @@ internal sealed class RecordNotes
             .SelectMany(x => x.Notes.Marks.SelectMany(y => y.Hits).Select(y => (y.HoneytokenId, x.Place)))
             .Distinct()
             .ToLookup(x => x.HoneytokenId, x => x.Place);
-        return NullIfEmpty(noted
-            .Concat(elsewhere.Select(x => x.Honeytoken))
-            .DistinctBy(x => x.Id)
-            .OrderBy(x => x.Id)
-            .Select(x => new TokenRow(
-                x.Id,
-                x.Value,
-                [.. elsewhere.Where(y => y.Honeytoken.Id == x.Id).SelectMany(y => y.Found).Select(y => y.ToString()), .. places[x.Id]])));
+        return NullIfEmpty(
+            noted
+                .Concat(elsewhere.Select(x => x.Honeytoken))
+                .DistinctBy(x => x.Id)
+                .OrderBy(x => x.Id)
+                .Select(x => new TokenRow(
+                    x.Id,
+                    x.Value,
+                    [
+                        .. elsewhere
+                            .Where(y => y.Honeytoken.Id == x.Id)
+                            .SelectMany(y => y.Found)
+                            .Select(y => y.ToString()),
+                        .. places[x.Id],
+                    ]
+                ))
+        );
     }
 
     private static T[]? NullIfEmpty<T>(IEnumerable<T> rows)

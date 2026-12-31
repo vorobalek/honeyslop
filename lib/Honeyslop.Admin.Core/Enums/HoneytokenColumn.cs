@@ -6,5 +6,5 @@ public enum HoneytokenColumn
     Requests,
     LastSeen,
     Created,
-    By
+    By,
 }

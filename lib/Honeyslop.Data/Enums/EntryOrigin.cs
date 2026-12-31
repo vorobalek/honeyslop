@@ -5,5 +5,5 @@ public enum EntryOrigin
 {
     Written,
     Guided,
-    Generated
+    Generated,
 }

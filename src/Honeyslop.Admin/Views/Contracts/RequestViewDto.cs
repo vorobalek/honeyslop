@@ -13,4 +13,5 @@ public sealed record RequestViewDto(
     RequestHeaderDto[] Headers,
     RequestNotesDto Notes,
     HoneytokenMatchDto[] Found,
-    HoneytokenDto[] Honeytokens);
+    HoneytokenDto[] Honeytokens
+);

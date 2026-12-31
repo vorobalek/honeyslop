@@ -6,5 +6,5 @@ public enum HoneytokenOrder
     Value,
     CreatedBy,
     Requests,
-    LastSeenAt
+    LastSeenAt,
 }

@@ -17,7 +17,8 @@ internal sealed class ViewBuilder(
     IGeneratorsService generatorsService,
     IVersionsService versionsService,
     IHoneytokensService honeytokensService,
-    ISettingsService settingsService) : IViewBuilder
+    ISettingsService settingsService
+) : IViewBuilder
 {
     public async Task<EntriesViewDto> GetEntriesAsync(EntriesQuery query, CancellationToken cancellationToken)
     {
@@ -36,7 +37,8 @@ internal sealed class ViewBuilder(
             texts.Note(entry.Target),
             texts.Note(entry.RequestHeaders),
             texts.Note(entry.RequestBody),
-            ResponseNotesDto.Of(entry.ResponseHeaders, entry.ResponseBody, texts));
+            ResponseNotesDto.Of(entry.ResponseHeaders, entry.ResponseBody, texts)
+        );
         return new EntryViewDto(
             details.Entry,
             details.Entry.State,
@@ -49,13 +51,21 @@ internal sealed class ViewBuilder(
             details.NoiseEnabled,
             notes,
             await texts.GetHoneytokensAsync(cancellationToken),
-            details.AsOf);
+            details.AsOf
+        );
     }
 
     public async Task<RequestsViewDto> GetRequestsAsync(RequestsQuery query, CancellationToken cancellationToken)
     {
         var page = await requestsService.GetPageAsync(query, cancellationToken);
-        return new RequestsViewDto(Rows(page.Requests, x => ToRow(x, page.Honeytokens.GetValueOrDefault(x.Id) ?? [])), page.Countries, page.Delays, page.LearnedDelays, page.Favorites, page.AsOf);
+        return new RequestsViewDto(
+            Rows(page.Requests, x => ToRow(x, page.Honeytokens.GetValueOrDefault(x.Id) ?? [])),
+            page.Countries,
+            page.Delays,
+            page.LearnedDelays,
+            page.Favorites,
+            page.AsOf
+        );
     }
 
     public async Task<RequestViewDto?> GetRequestAsync(long id, CancellationToken cancellationToken)
@@ -66,17 +76,25 @@ internal sealed class ViewBuilder(
         var texts = await honeytokensService.NoteTextsAsync(id, request.EntryId, cancellationToken);
         RequestHeaderDto[] headers =
         [
-            .. LoggedHeader.Parse(request.Headers).Select(x =>
-            {
-                var value = x.IsCookie ? cookies ?? x.Value : x.Value;
-                return new RequestHeaderDto(x.Name, value, x.IsCookie && cookies is null, texts.Note(value, x.IsCookie ? HoneytokenFields.Cookies : HoneytokenFields.Headers));
-            })
+            .. LoggedHeader
+                .Parse(request.Headers)
+                .Select(x =>
+                {
+                    var value = x.IsCookie ? cookies ?? x.Value : x.Value;
+                    return new RequestHeaderDto(
+                        x.Name,
+                        value,
+                        x.IsCookie && cookies is null,
+                        texts.Note(value, x.IsCookie ? HoneytokenFields.Cookies : HoneytokenFields.Headers)
+                    );
+                }),
         ];
         var notes = new RequestNotesDto(
             texts.Note(request.Host, HoneytokenFields.Host),
             texts.NoteTarget(request.Target),
             texts.Note(request.Body, HoneytokenFields.Body),
-            ResponseNotesDto.Of(response?.Headers ?? [], response?.Body, texts));
+            ResponseNotesDto.Of(response?.Headers ?? [], response?.Body, texts)
+        );
         return new RequestViewDto(
             request,
             country,
@@ -85,7 +103,8 @@ internal sealed class ViewBuilder(
             headers,
             notes,
             await honeytokensService.GetFoundAsync(id, cancellationToken),
-            await texts.GetHoneytokensAsync(cancellationToken));
+            await texts.GetHoneytokensAsync(cancellationToken)
+        );
     }
 
     public Task<HoneytokensPageDto> GetHoneytokensAsync(HoneytokensQuery query, CancellationToken cancellationToken)
@@ -113,7 +132,10 @@ internal sealed class ViewBuilder(
         return clientsService.GetAbuseAsync(ip, cancellationToken);
     }
 
-    public Task<BlockedContactsPageDto> GetBlockedContactsAsync(BlockedContactsQuery query, CancellationToken cancellationToken)
+    public Task<BlockedContactsPageDto> GetBlockedContactsAsync(
+        BlockedContactsQuery query,
+        CancellationToken cancellationToken
+    )
     {
         return blockedContactsService.GetPageAsync(query, cancellationToken);
     }
@@ -140,7 +162,8 @@ internal sealed class ViewBuilder(
             [.. overview.Queued.Select(ToRow)],
             overview.TotalSlots,
             overview.BusySlots,
-            overview.AsOf);
+            overview.AsOf
+        );
     }
 
     public Task<VersionsDto> GetVersionsAsync(CancellationToken cancellationToken)
@@ -176,7 +199,8 @@ internal sealed class ViewBuilder(
             entry.CreatedAt,
             entry.ClaimedAt,
             entry.RequestedAt,
-            entry.LastHitAt);
+            entry.LastHitAt
+        );
     }
 
     private static RequestRowDto ToRow(RequestRecord request, RequestHoneytokenDto[] honeytokens)
@@ -193,6 +217,7 @@ internal sealed class ViewBuilder(
             request.ResponseStatus,
             request.DurationMs,
             request.UserAgent,
-            honeytokens);
+            honeytokens
+        );
     }
 }

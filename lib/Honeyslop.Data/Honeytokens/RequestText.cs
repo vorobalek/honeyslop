@@ -12,7 +12,7 @@ public sealed class RequestText(string host, string target, string? headers, str
     [
         (HoneytokenFields.Headers, new ReadableText(headers)),
         (HoneytokenFields.Cookies, new ReadableText(cookies)),
-        (HoneytokenFields.Body, new ReadableText(body))
+        (HoneytokenFields.Body, new ReadableText(body)),
     ];
 
     // As logged: older requests have only the names of the cookies.
@@ -24,7 +24,8 @@ public sealed class RequestText(string host, string target, string? headers, str
             request.Target,
             string.Join('\n', headers[false]),
             request.Cookies ?? string.Join("; ", headers[true].Select(x => x.Value)),
-            request.Body);
+            request.Body
+        );
     }
 
     // What reaches past the question mark is in the query.
@@ -36,7 +37,9 @@ public sealed class RequestText(string host, string target, string? headers, str
 
     public HoneytokenFields Find(string value)
     {
-        var found = host.Contains(value, StringComparison.OrdinalIgnoreCase) ? HoneytokenFields.Host : HoneytokenFields.None;
+        var found = host.Contains(value, StringComparison.OrdinalIgnoreCase)
+            ? HoneytokenFields.Host
+            : HoneytokenFields.None;
         found = _target.Find(value).Aggregate(found, (x, match) => x | FieldOf(target, match));
         return _parts.Where(x => x.Text.Has(value)).Aggregate(found, (x, part) => x | part.Field);
     }

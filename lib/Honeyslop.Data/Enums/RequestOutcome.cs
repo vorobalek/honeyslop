@@ -9,5 +9,5 @@ public enum RequestOutcome
     Abandoned = 4,
     Error = 5,
     Waiting = 6,
-    Noise = 7
+    Noise = 7,
 }

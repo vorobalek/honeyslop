@@ -6,5 +6,5 @@ public enum AbuseReportState
     Sending,
     Retrying,
     Sent,
-    Failed
+    Failed,
 }

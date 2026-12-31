@@ -7,5 +7,5 @@ public enum ReportOutcome
     AlreadyReported,
     NoContact,
     Blocked,
-    NotFound
+    NotFound,
 }

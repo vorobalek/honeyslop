@@ -9,7 +9,8 @@ internal static class NoiseWriter
         string path,
         TimeSpan remaining,
         TimeProvider timeProvider,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var response = httpContext.Response;
         var length = new FileInfo(path).Length;
@@ -20,7 +21,8 @@ internal static class NoiseWriter
             (from, count) => response.SendFileAsync(path, from, count, cancellationToken),
             remaining,
             timeProvider,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     public static async Task WriteAsync(HttpContext httpContext, string path, CancellationToken cancellationToken)

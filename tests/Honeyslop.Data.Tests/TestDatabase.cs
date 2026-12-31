@@ -8,9 +8,7 @@ namespace Honeyslop.Data.Tests;
 public sealed class TestDatabase(string connectionString) : IAsyncDisposable
 {
     private readonly IHost _host = new HostBuilder()
-        .ConfigureWebHost(builder => builder
-            .AddDatabase(connectionString)
-            .Configure(_ => { }))
+        .ConfigureWebHost(builder => builder.AddDatabase(connectionString).Configure(_ => { }))
         .Build();
 
     public string ConnectionString => connectionString;

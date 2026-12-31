@@ -35,7 +35,7 @@ public sealed class NotificationTests : DatabaseTests
             Target = Unique.Target(),
             Status = EntryStatus.Pending,
             CreatedAt = now,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
         await using (var scope = Database.CreateScope())
         {
@@ -62,12 +62,14 @@ public sealed class NotificationTests : DatabaseTests
         await using (var scope = Database.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            dbContext.Settings.Add(new Setting
-            {
-                Key = $"test_{Unique.String(8)}",
-                Value = "on",
-                UpdatedAt = DateTimeOffset.UtcNow
-            });
+            dbContext.Settings.Add(
+                new Setting
+                {
+                    Key = $"test_{Unique.String(8)}",
+                    Value = "on",
+                    UpdatedAt = DateTimeOffset.UtcNow,
+                }
+            );
             await dbContext.SaveChangesAsync();
         }
 
@@ -90,15 +92,18 @@ public sealed class NotificationTests : DatabaseTests
 
         await using (var scope = Database.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IBlockedAbuseContactRepository>().AddAsync(
-                [
-                    new BlockedAbuseContact
-                    {
-                        Contact = $"@{Unique.String(8)}.example",
-                        CreatedAt = DateTimeOffset.UtcNow
-                    }
-                ],
-                CancellationToken.None);
+            await scope
+                .ServiceProvider.GetRequiredService<IBlockedAbuseContactRepository>()
+                .AddAsync(
+                    [
+                        new BlockedAbuseContact
+                        {
+                            Contact = $"@{Unique.String(8)}.example",
+                            CreatedAt = DateTimeOffset.UtcNow,
+                        },
+                    ],
+                    CancellationToken.None
+                );
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -120,19 +125,22 @@ public sealed class NotificationTests : DatabaseTests
 
         await using (var scope = Database.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IAbuseReportBounceRepository>().AddAsync(
-                [
-                    new AbuseReportBounce
-                    {
-                        ReportId = 1,
-                        Recipient = $"abuse@{Unique.String(8)}.example",
-                        Action = BounceAction.Failed,
-                        NotificationId = Unique.String(12),
-                        BouncedAt = DateTimeOffset.UtcNow,
-                        CreatedAt = DateTimeOffset.UtcNow
-                    }
-                ],
-                CancellationToken.None);
+            await scope
+                .ServiceProvider.GetRequiredService<IAbuseReportBounceRepository>()
+                .AddAsync(
+                    [
+                        new AbuseReportBounce
+                        {
+                            ReportId = 1,
+                            Recipient = $"abuse@{Unique.String(8)}.example",
+                            Action = BounceAction.Failed,
+                            NotificationId = Unique.String(12),
+                            BouncedAt = DateTimeOffset.UtcNow,
+                            CreatedAt = DateTimeOffset.UtcNow,
+                        },
+                    ],
+                    CancellationToken.None
+                );
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -154,8 +162,15 @@ public sealed class NotificationTests : DatabaseTests
 
         await using (var scope = Database.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IClientDelayRepository>()
-                .SetAsync($"203.0.113.{Random.Shared.Next(1, 254)}", 250, "operator", DateTimeOffset.UtcNow, CancellationToken.None);
+            await scope
+                .ServiceProvider.GetRequiredService<IClientDelayRepository>()
+                .SetAsync(
+                    $"203.0.113.{Random.Shared.Next(1, 254)}",
+                    250,
+                    "operator",
+                    DateTimeOffset.UtcNow,
+                    CancellationToken.None
+                );
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -177,8 +192,15 @@ public sealed class NotificationTests : DatabaseTests
 
         await using (var scope = Database.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IClientNoiseRepository>()
-                .SetAsync($"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}", NoiseTier.Tier2, "operator", DateTimeOffset.UtcNow, CancellationToken.None);
+            await scope
+                .ServiceProvider.GetRequiredService<IClientNoiseRepository>()
+                .SetAsync(
+                    $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}",
+                    NoiseTier.Tier2,
+                    "operator",
+                    DateTimeOffset.UtcNow,
+                    CancellationToken.None
+                );
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -200,15 +222,18 @@ public sealed class NotificationTests : DatabaseTests
 
         await using (var scope = Database.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IClientProbeRepository>().TryAddAsync(
-                new ClientProbe
-                {
-                    ClientIp = $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}",
-                    DelayMilliseconds = 15_000,
-                    ProbeEvery = 20,
-                    UpdatedAt = DateTimeOffset.UtcNow
-                },
-                CancellationToken.None);
+            await scope
+                .ServiceProvider.GetRequiredService<IClientProbeRepository>()
+                .TryAddAsync(
+                    new ClientProbe
+                    {
+                        ClientIp = $"203.0.113.{Random.Shared.Next(1, 254)}-{Unique.String(6)}",
+                        DelayMilliseconds = 15_000,
+                        ProbeEvery = 20,
+                        UpdatedAt = DateTimeOffset.UtcNow,
+                    },
+                    CancellationToken.None
+                );
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -226,11 +251,13 @@ public sealed class NotificationTests : DatabaseTests
             DelayMilliseconds = 5_900,
             TimeoutMilliseconds = 6_000,
             ProbeEvery = 20,
-            UpdatedAt = DateTimeOffset.UtcNow
+            UpdatedAt = DateTimeOffset.UtcNow,
         };
         await using (var scope = Database.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IClientProbeRepository>().TryAddAsync(probe, CancellationToken.None);
+            await scope
+                .ServiceProvider.GetRequiredService<IClientProbeRepository>()
+                .TryAddAsync(probe, CancellationToken.None);
         }
 
         await using var connection = new NpgsqlConnection(Database.ConnectionString);
@@ -246,29 +273,36 @@ public sealed class NotificationTests : DatabaseTests
         {
             probe.AnswersSinceProbe = 3;
             probe.LastRequestId = 42;
-            Assert.IsTrue(await scope.ServiceProvider.GetRequiredService<IClientProbeRepository>().TryReplaceAsync(probe, 0, CancellationToken.None));
+            Assert.IsTrue(
+                await scope
+                    .ServiceProvider.GetRequiredService<IClientProbeRepository>()
+                    .TryReplaceAsync(probe, 0, CancellationToken.None)
+            );
         }
 
         await using (var scope = Database.CreateScope())
         {
             probe.DelayMilliseconds = 7_200;
             probe.Probing = true;
-            Assert.IsTrue(await scope.ServiceProvider.GetRequiredService<IClientProbeRepository>().TryReplaceAsync(probe, 1, CancellationToken.None));
+            Assert.IsTrue(
+                await scope
+                    .ServiceProvider.GetRequiredService<IClientProbeRepository>()
+                    .TryReplaceAsync(probe, 1, CancellationToken.None)
+            );
         }
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         // Notifications arrive in the order of their commits, so by this one the others are all here.
         await using (var scope = Database.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.ExecuteSqlRawAsync("notify done", timeout.Token);
+            await scope
+                .ServiceProvider.GetRequiredService<ApplicationDbContext>()
+                .Database.ExecuteSqlRawAsync("notify done", timeout.Token);
         }
 
         while (!received.Contains("done"))
             await connection.WaitAsync(timeout.Token);
-        CollectionAssert.AreEqual(new[]
-        {
-            "honeyslop_clients", "done"
-        }, received);
+        CollectionAssert.AreEqual(new[] { "honeyslop_clients", "done" }, received);
     }
 
     [TestMethod]

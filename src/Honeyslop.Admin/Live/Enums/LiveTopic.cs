@@ -8,5 +8,5 @@ public enum LiveTopic
     Reports,
     Clients,
     Favorites,
-    Honeytokens
+    Honeytokens,
 }

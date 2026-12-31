@@ -12,16 +12,27 @@ namespace Honeyslop.Admin.Core.Services.Internals;
 internal sealed class HoneytokensService(
     IHoneytokenRepository repository,
     IAccessGuard access,
-    IServerTimeRepository serverTime) : IHoneytokensService
+    IServerTimeRepository serverTime
+) : IHoneytokensService
 {
     public async Task<HoneytokensPageDto> GetPageAsync(HoneytokensQuery query, CancellationToken cancellationToken)
     {
         await access.EnsureCanReadAsync(cancellationToken);
         var page = Math.Max(0, query.Page);
         var (order, direction) = query.Sort.ToOrder();
-        var found = await repository.GetPageAsync(query.Search, order, direction, page, query.PageSize, cancellationToken);
+        var found = await repository.GetPageAsync(
+            query.Search,
+            order,
+            direction,
+            page,
+            query.PageSize,
+            cancellationToken
+        );
         var total = await repository.CountAsync(query.Search, cancellationToken);
-        return new HoneytokensPageDto(new PagedDto<HoneytokenDto>([.. found.Select(Show)], total, page, query.PageSize), await serverTime.GetNowAsync(cancellationToken));
+        return new HoneytokensPageDto(
+            new PagedDto<HoneytokenDto>([.. found.Select(Show)], total, page, query.PageSize),
+            await serverTime.GetNowAsync(cancellationToken)
+        );
     }
 
     public async Task<HoneytokenDto?> GetAsync(long id, CancellationToken cancellationToken)
@@ -32,8 +43,17 @@ internal sealed class HoneytokensService(
     public async Task<HoneytokenMatchDto[]> GetFoundAsync(long requestId, CancellationToken cancellationToken)
     {
         await access.EnsureCanReadAsync(cancellationToken);
-        var found = (await repository.GetFoundAsync([requestId], cancellationToken)).ToDictionary(x => x.HoneytokenId, x => x.Found);
-        return [.. (await LoadAsync(found.Keys, cancellationToken)).Select(x => new HoneytokenMatchDto(x, found[x.Id].Split()))];
+        var found = (await repository.GetFoundAsync([requestId], cancellationToken)).ToDictionary(
+            x => x.HoneytokenId,
+            x => x.Found
+        );
+        return
+        [
+            .. (await LoadAsync(found.Keys, cancellationToken)).Select(x => new HoneytokenMatchDto(
+                x,
+                found[x.Id].Split()
+            )),
+        ];
     }
 
     public async Task<INotedTexts> NoteTextsAsync(long? requestId, long? entryId, CancellationToken cancellationToken)
@@ -42,15 +62,23 @@ internal sealed class HoneytokensService(
         return new NotedTexts(
             requestId is { } request ? await repository.GetPossibleInRequestAsync(request, cancellationToken) : [],
             entryId is { } entry ? await repository.GetPossibleInEntryAsync(entry, cancellationToken) : [],
-            LoadAsync);
+            LoadAsync
+        );
     }
 
-    public async Task<HoneytokenChangeDto> CreateAsync(string? value, HoneytokenFields[]? fields, CancellationToken cancellationToken)
+    public async Task<HoneytokenChangeDto> CreateAsync(
+        string? value,
+        HoneytokenFields[]? fields,
+        CancellationToken cancellationToken
+    )
     {
         access.EnsureCanOperate();
         var clean = ReadableText.Normalize(value ?? string.Empty).Trim();
         if (clean.Length is < Honeytoken.ValueMinLength or > Honeytoken.ValueMaxLength)
-            return Refused(nameof(Honeytoken.Value), $"Must be {Honeytoken.ValueMinLength} to {Honeytoken.ValueMaxLength} characters.");
+            return Refused(
+                nameof(Honeytoken.Value),
+                $"Must be {Honeytoken.ValueMinLength} to {Honeytoken.ValueMaxLength} characters."
+            );
         if (clean.Contains('\0'))
             return Refused(nameof(Honeytoken.Value), "Must not have a null character.");
         var asked = fields is null ? HoneytokenFields.All : Join(fields);
@@ -64,7 +92,7 @@ internal sealed class HoneytokensService(
             CreatedBy = access.Viewer.Name,
             CreatedAt = await serverTime.GetNowAsync(cancellationToken),
             SearchBelowId = Honeytoken.NothingSearched,
-            SearchEntriesBelowId = Honeytoken.NothingSearched
+            SearchEntriesBelowId = Honeytoken.NothingSearched,
         };
         if (await repository.TryAddAsync(honeytoken, cancellationToken))
             return new HoneytokenChangeDto(new Dictionary<string, string>(), [honeytoken.Id]);
@@ -72,13 +100,20 @@ internal sealed class HoneytokensService(
         return Refused(nameof(Honeytoken.Value), $"It is honeytoken {existing?.Id} already.");
     }
 
-    public async Task<HoneytokenChangeDto> SetFieldsAsync(IReadOnlyCollection<long> ids, HoneytokenFields[] fields, CancellationToken cancellationToken)
+    public async Task<HoneytokenChangeDto> SetFieldsAsync(
+        IReadOnlyCollection<long> ids,
+        HoneytokenFields[] fields,
+        CancellationToken cancellationToken
+    )
     {
         access.EnsureCanOperate();
         var asked = Join(fields);
         return Problem(asked) is { } problem
             ? Refused(nameof(Honeytoken.Fields), problem)
-            : new HoneytokenChangeDto(new Dictionary<string, string>(), await repository.SetFieldsAsync(ids, asked, cancellationToken));
+            : new HoneytokenChangeDto(
+                new Dictionary<string, string>(),
+                await repository.SetFieldsAsync(ids, asked, cancellationToken)
+            );
     }
 
     public Task<int> DeleteAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken)
@@ -104,7 +139,8 @@ internal sealed class HoneytokensService(
             honeytoken.CreatedAt,
             honeytoken.SearchBelowId is not null,
             activity.Requests,
-            activity.LastSeenAt);
+            activity.LastSeenAt
+        );
     }
 
     private static HoneytokenFields Join(HoneytokenFields[] fields)
@@ -114,14 +150,13 @@ internal sealed class HoneytokensService(
 
     private static string? Problem(HoneytokenFields fields)
     {
-        return fields == HoneytokenFields.None || (fields & ~HoneytokenFields.All) != 0 ? $"Choose at least one of {string.Join(", ", HoneytokenFieldsExtensions.Every)}." : null;
+        return fields == HoneytokenFields.None || (fields & ~HoneytokenFields.All) != 0
+            ? $"Choose at least one of {string.Join(", ", HoneytokenFieldsExtensions.Every)}."
+            : null;
     }
 
     private static HoneytokenChangeDto Refused(string field, string error)
     {
-        return new HoneytokenChangeDto(new Dictionary<string, string>
-        {
-            [field] = error
-        }, []);
+        return new HoneytokenChangeDto(new Dictionary<string, string> { [field] = error }, []);
     }
 }

@@ -15,4 +15,5 @@ public sealed record RequestRowDto(
     int ResponseStatus,
     int DurationMs,
     string? UserAgent,
-    RequestHoneytokenDto[] Honeytokens);
+    RequestHoneytokenDto[] Honeytokens
+);

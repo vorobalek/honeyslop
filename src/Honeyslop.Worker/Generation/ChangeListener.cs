@@ -7,7 +7,8 @@ internal sealed partial class ChangeListener(
     ChangeFeed feed,
     IGenerationSignal generationSignal,
     ISettingsProvider settingsProvider,
-    ILogger<ChangeListener> logger) : BackgroundService
+    ILogger<ChangeListener> logger
+) : BackgroundService
 {
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -16,7 +17,8 @@ internal sealed partial class ChangeListener(
             OnConnected,
             Dispatch,
             exception => LogDisconnected(logger, exception),
-            stoppingToken);
+            stoppingToken
+        );
     }
 
     private void OnConnected()

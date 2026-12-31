@@ -10,5 +10,5 @@ public enum RequestColumn
     Outcome,
     Code,
     Duration,
-    UserAgent
+    UserAgent,
 }

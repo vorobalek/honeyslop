@@ -13,14 +13,10 @@ public static class ServiceCollectionExtensions
     {
         public IServiceCollection AddLlm(Action<LlmOptions> configure)
         {
-            services
-                .AddOptions<LlmOptions>()
-                .Configure(configure);
-            services
-                .AddHttpClient(LlmClient.HttpClientName, (serviceProvider, httpClient) => httpClient.Timeout = serviceProvider
-                    .GetRequiredService<IOptions<LlmOptions>>()
-                    .Value
-                    .Timeout);
+            services.AddOptions<LlmOptions>().Configure(configure);
+            services.AddHttpClient(LlmClient.HttpClientName, (serviceProvider, httpClient) =>
+                httpClient.Timeout = serviceProvider.GetRequiredService<IOptions<LlmOptions>>().Value.Timeout
+            );
             return services
                 .AddSingleton<ILlmEndpointProvider, LlmEndpointProvider>()
                 .AddSingleton<ILlmClient, LlmClient>()

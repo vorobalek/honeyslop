@@ -24,13 +24,13 @@ public sealed class FavoritesTests
     {
         _favorites
             .Setup(x => x.GetAnyOfAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyCollection<string> clientIps, CancellationToken _) => clientIps.Contains(Favorite) ? [Favorite] : []);
+            .ReturnsAsync(
+                (IReadOnlyCollection<string> clientIps, CancellationToken _) =>
+                    clientIps.Contains(Favorite) ? [Favorite] : []
+            );
         _settings
             .Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Settings
-            {
-                Honeyslop = HoneyslopSettings.Default
-            });
+            .ReturnsAsync(new Settings { Honeyslop = HoneyslopSettings.Default });
     }
 
     [TestMethod]
@@ -45,11 +45,7 @@ public sealed class FavoritesTests
         var entries = new Mock<IEntryRepository>();
         entries
             .Setup(x => x.GetByIdOrDefaultAsync(1, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Entry
-            {
-                Id = 1,
-                ClientIp = ip
-            });
+            .ReturnsAsync(new Entry { Id = 1, ClientIp = ip });
 
         Assert.AreEqual(favorite, (await Requests(requests).GetAsync(1, CancellationToken.None))!.Favorite);
         Assert.AreEqual(favorite, (await Reports(reports).GetAsync(1, CancellationToken.None))!.Favorite);
@@ -61,22 +57,49 @@ public sealed class FavoritesTests
     {
         var requests = new Mock<IRequestRepository>();
         requests
-            .Setup(x => x.GetPageAsync(It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<RequestOutcome?>(), It.IsAny<long?>(), It.IsAny<long?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<DateTimeOffset?>(),
-                It.IsAny<DateTimeOffset?>(), It.IsAny<RequestOrder>(), It.IsAny<SortDirection>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetPageAsync(
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<RequestOutcome?>(),
+                    It.IsAny<long?>(),
+                    It.IsAny<long?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<string?>(),
+                    It.IsAny<DateTimeOffset?>(),
+                    It.IsAny<DateTimeOffset?>(),
+                    It.IsAny<RequestOrder>(),
+                    It.IsAny<SortDirection>(),
+                    It.IsAny<int>(),
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync([Request(Favorite), Request(Ordinary), Request(Favorite)]);
         var reports = new Mock<IAbuseReportRepository>();
         reports
-            .Setup(x => x.GetPageAsync(It.IsAny<ReportOrder>(), It.IsAny<SortDirection>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetPageAsync(
+                    It.IsAny<ReportOrder>(),
+                    It.IsAny<SortDirection>(),
+                    It.IsAny<int>(),
+                    It.IsAny<int>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync([Report(Favorite), Report(Ordinary)]);
 
-        CollectionAssert.AreEqual(new[]
-        {
-            Favorite
-        }, (await Requests(requests).GetPageAsync(new RequestsQuery(new RequestFilter()), CancellationToken.None)).Favorites);
-        CollectionAssert.AreEqual(new[]
-        {
-            Favorite
-        }, (await Reports(reports).GetPageAsync(new ReportsQuery(), CancellationToken.None)).Favorites);
+        CollectionAssert.AreEqual(
+            new[] { Favorite },
+            (
+                await Requests(requests).GetPageAsync(new RequestsQuery(new RequestFilter()), CancellationToken.None)
+            ).Favorites
+        );
+        CollectionAssert.AreEqual(
+            new[] { Favorite },
+            (await Reports(reports).GetPageAsync(new ReportsQuery(), CancellationToken.None)).Favorites
+        );
     }
 
     private IRequestsService Requests(Mock<IRequestRepository> repository)
@@ -91,7 +114,8 @@ public sealed class FavoritesTests
             _favorites.Object,
             Mock.Of<ICountryLookup>(),
             Viewers.Guard(Viewers.Operator),
-            Viewers.ServerTime(DateTimeOffset.UnixEpoch));
+            Viewers.ServerTime(DateTimeOffset.UnixEpoch)
+        );
     }
 
     private IReportsService Reports(Mock<IAbuseReportRepository> repository)
@@ -104,7 +128,8 @@ public sealed class FavoritesTests
             Mock.Of<ICountryLookup>(),
             Microsoft.Extensions.Options.Options.Create(new AbuseReportOptions()),
             Viewers.Guard(Viewers.Operator),
-            Viewers.ServerTime(DateTimeOffset.UnixEpoch));
+            Viewers.ServerTime(DateTimeOffset.UnixEpoch)
+        );
     }
 
     private IEntriesService Entries(Mock<IEntryRepository> repository)
@@ -118,16 +143,13 @@ public sealed class FavoritesTests
             Viewers.ServerTime(DateTimeOffset.UnixEpoch),
             _settings.Object,
             Microsoft.Extensions.Options.Options.Create(new RequestRules()),
-            Microsoft.Extensions.Options.Options.Create(new ResponseDelayOptions()));
+            Microsoft.Extensions.Options.Options.Create(new ResponseDelayOptions())
+        );
     }
 
     private static RequestRecord Request(string ip)
     {
-        return new RequestRecord
-        {
-            Id = 1,
-            ClientIp = ip
-        };
+        return new RequestRecord { Id = 1, ClientIp = ip };
     }
 
     private static AbuseReport Report(string ip)
@@ -136,7 +158,7 @@ public sealed class FavoritesTests
         {
             Id = 1,
             ClientIp = ip,
-            Recipients = []
+            Recipients = [],
         };
     }
 }

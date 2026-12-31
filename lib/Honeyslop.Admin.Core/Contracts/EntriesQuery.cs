@@ -3,7 +3,9 @@ using Honeyslop.Admin.Core.Services;
 
 namespace Honeyslop.Admin.Core.Contracts;
 
-public sealed record EntriesQuery(EntryFilter Filter,
+public sealed record EntriesQuery(
+    EntryFilter Filter,
     Sorting<EntryColumn>? Sort = null,
     int Page = 0,
-    int PageSize = IEntriesService.PageSize);
+    int PageSize = IEntriesService.PageSize
+);

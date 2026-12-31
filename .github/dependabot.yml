@@ -1,40 +1,40 @@
 version: 2
 updates:
-  - package-ecosystem: "nuget"
-    directory: "/"
+  - package-ecosystem: 'nuget'
+    directory: '/'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
     groups:
       entity-framework:
         patterns:
-          - "Microsoft.EntityFrameworkCore*"
-          - "Npgsql*"
-          - "EFCore.*"
-  - package-ecosystem: "npm"
-    directory: "/web"
+          - 'Microsoft.EntityFrameworkCore*'
+          - 'Npgsql*'
+          - 'EFCore.*'
+  - package-ecosystem: 'npm'
+    directory: '/web'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'
     groups:
       react:
         patterns:
-          - "react"
-          - "react-dom"
-          - "@types/react"
-          - "@types/react-dom"
+          - 'react'
+          - 'react-dom'
+          - '@types/react'
+          - '@types/react-dom'
       vite:
         patterns:
-          - "vite"
-          - "@vitejs/*"
+          - 'vite'
+          - '@vitejs/*'
       playwright:
         patterns:
-          - "@playwright/*"
+          - '@playwright/*'
       tooling:
         patterns:
-          - "typescript"
-          - "prettier"
-          - "@trivago/prettier-plugin-sort-imports"
-          - "@types/node"
-  - package-ecosystem: "github-actions"
-    directory: "/.github/workflows"
+          - 'typescript'
+          - 'prettier'
+          - '@trivago/prettier-plugin-sort-imports'
+          - '@types/node'
+  - package-ecosystem: 'github-actions'
+    directory: '/.github/workflows'
     schedule:
-      interval: "weekly"
+      interval: 'weekly'

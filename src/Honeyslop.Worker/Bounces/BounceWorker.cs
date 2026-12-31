@@ -12,7 +12,8 @@ internal sealed partial class BounceWorker(
     IOptions<ImapOptions> imapOptions,
     IOptions<BounceOptions> options,
     TimeProvider timeProvider,
-    ILogger<BounceWorker> logger) : BackgroundService
+    ILogger<BounceWorker> logger
+) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -48,7 +49,8 @@ internal sealed partial class BounceWorker(
             if (read)
                 WorkerMetrics.MailboxRead.Set(timeProvider.GetUtcNow().ToUnixTimeMilliseconds() / 1000.0);
 
-            await Task.Delay(options.Value.PollInterval, timeProvider, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
+            await Task.Delay(options.Value.PollInterval, timeProvider, stoppingToken)
+                .ContinueWith(_ => { }, TaskScheduler.Default);
         }
     }
 
@@ -59,29 +61,44 @@ internal sealed partial class BounceWorker(
             await using var scope = scopeFactory.CreateAsyncScope();
             var cursors = scope.ServiceProvider.GetRequiredService<IMailboxCursorRepository>();
             var cursor = await cursors.GetOrDefaultAsync(folder, cancellationToken);
-            var batch = await mailbox.ReadAsync(folder, cursor?.UidValidity, cursor?.LastUid ?? 0, options.Value.BatchSize, cancellationToken);
+            var batch = await mailbox.ReadAsync(
+                folder,
+                cursor?.UidValidity,
+                cursor?.LastUid ?? 0,
+                options.Value.BatchSize,
+                cancellationToken
+            );
             if (cursor is not null && cursor.UidValidity == batch.UidValidity && cursor.LastUid == batch.LastUid)
                 return;
 
-            var now = await scope.ServiceProvider.GetRequiredService<IServerTimeRepository>().GetNowAsync(cancellationToken);
-            var notices = batch.Messages
-                .Select(x => (x.Uid, Notice: BounceNotice.Parse(x.Message)))
+            var now = await scope
+                .ServiceProvider.GetRequiredService<IServerTimeRepository>()
+                .GetNowAsync(cancellationToken);
+            var notices = batch
+                .Messages.Select(x => (x.Uid, Notice: BounceNotice.Parse(x.Message)))
                 .Where(x => x.Notice is not null)
                 .Select(x => (x.Uid, Notice: x.Notice!))
                 .ToArray();
             string[] referenced = [.. notices.SelectMany(x => x.Notice.LookupIds).Distinct()];
             if (referenced.Length > 0)
             {
-                var reports = await scope.ServiceProvider.GetRequiredService<IAbuseReportRepository>().GetByMessageIdsAsync(referenced, cancellationToken);
+                var reports = await scope
+                    .ServiceProvider.GetRequiredService<IAbuseReportRepository>()
+                    .GetByMessageIdsAsync(referenced, cancellationToken);
                 var bounces = notices
-                    .SelectMany(x => x.Notice.ToBounces(
-                        string.Create(CultureInfo.InvariantCulture, $"{folder}/{batch.UidValidity}/{x.Uid}"),
-                        reports,
-                        now))
+                    .SelectMany(x =>
+                        x.Notice.ToBounces(
+                            string.Create(CultureInfo.InvariantCulture, $"{folder}/{batch.UidValidity}/{x.Uid}"),
+                            reports,
+                            now
+                        )
+                    )
                     .ToArray();
                 if (bounces.Length > 0)
                 {
-                    await scope.ServiceProvider.GetRequiredService<IAbuseReportBounceRepository>().AddAsync(bounces, cancellationToken);
+                    await scope
+                        .ServiceProvider.GetRequiredService<IAbuseReportBounceRepository>()
+                        .AddAsync(bounces, cancellationToken);
                     foreach (var bounce in bounces)
                         LogBounced(logger, bounce.ReportId, bounce.Recipient, bounce.Status, bounce.Diagnostic);
                 }
@@ -100,7 +117,13 @@ internal sealed partial class BounceWorker(
     static partial void LogStarted(ILogger<BounceWorker> logger, string folders);
 
     [LoggerMessage(LogLevel.Information, "Abuse report {id} bounced from {recipient}: {status} {diagnostic}")]
-    static partial void LogBounced(ILogger<BounceWorker> logger, long id, string recipient, string? status, string? diagnostic);
+    static partial void LogBounced(
+        ILogger<BounceWorker> logger,
+        long id,
+        string recipient,
+        string? status,
+        string? diagnostic
+    );
 
     [LoggerMessage(LogLevel.Warning, "Could not read bounces from {folder}")]
     static partial void LogScanFailed(ILogger<BounceWorker> logger, string folder, Exception exception);

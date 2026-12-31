@@ -17,14 +17,13 @@ public sealed partial class ReadableText(string? text)
 
     // What a person would rather read decoded.
     public DecodedText[] Decoded =>
-    [
-        .. _readings
-            .Value
-            .Where(IsWorthReading)
-            .DistinctBy(x => x.Text)
-            .Take(MaxListed)
-            .Select(x => new DecodedText(x))
-    ];
+        [
+            .. _readings
+                .Value.Where(IsWorthReading)
+                .DistinctBy(x => x.Text)
+                .Take(MaxListed)
+                .Select(x => new DecodedText(x)),
+        ];
 
     public static string Normalize(string value)
     {
@@ -40,10 +39,21 @@ public sealed partial class ReadableText(string? text)
     {
         var matches = new List<TextMatch>();
         foreach (var reading in _readings.Value)
-            for (var index = reading.Text.IndexOf(value, comparison); index >= 0; index = reading.Text.IndexOf(value, index + value.Length, comparison))
+            for (
+                var index = reading.Text.IndexOf(value, comparison);
+                index >= 0;
+                index = reading.Text.IndexOf(value, index + value.Length, comparison)
+            )
             {
                 var (from, to) = reading.Locate(index, value.Length);
-                matches.Add(new TextMatch(from, to, reading.Encodings, reading.IsFragment ? Cut(reading.Text, index, value.Length) : null));
+                matches.Add(
+                    new TextMatch(
+                        from,
+                        to,
+                        reading.Encodings,
+                        reading.IsFragment ? Cut(reading.Text, index, value.Length) : null
+                    )
+                );
             }
 
         return [.. matches.DistinctBy(x => (x.From, x.To))];
@@ -52,13 +62,14 @@ public sealed partial class ReadableText(string? text)
     // A page with an escape somewhere in it is readable as it is.
     private static bool IsWorthReading(TextReading reading)
     {
-        return !reading.IsGuess && reading.Encodings switch
-        {
-            [.., TextEncodingKind.Base64 or TextEncodingKind.Jwt] => true,
-            [.., TextEncodingKind.Url] => !reading.Text.Contains('<'),
-            [.., TextEncodingKind.Json] => reading.Text.AsSpan().TrimStart() is ['{' or '[', ..],
-            _ => false
-        };
+        return !reading.IsGuess
+            && reading.Encodings switch
+            {
+                [.., TextEncodingKind.Base64 or TextEncodingKind.Jwt] => true,
+                [.., TextEncodingKind.Url] => !reading.Text.Contains('<'),
+                [.., TextEncodingKind.Json] => reading.Text.AsSpan().TrimStart() is ['{' or '[', ..],
+                _ => false,
+            };
     }
 
     private static string Cut(string text, int index, int length)
@@ -70,14 +81,8 @@ public sealed partial class ReadableText(string? text)
 
     private static TextReading[] Read(string text)
     {
-        var readings = new List<TextReading>
-        {
-            TextReading.Of(text)
-        };
-        var seen = new HashSet<string>(StringComparer.Ordinal)
-        {
-            readings[0].Text
-        };
+        var readings = new List<TextReading> { TextReading.Of(text) };
+        var seen = new HashSet<string>(StringComparer.Ordinal) { readings[0].Text };
         var decodedLength = 0;
         // Those added on the way are read too, an encoding deeper.
         for (var index = 0; index < readings.Count; index++)
@@ -107,16 +112,22 @@ public sealed partial class ReadableText(string? text)
         if (reading.DecodeJson() is { } json)
             yield return json;
         var tokens = JwtRegex().Matches(reading.Text);
-        foreach (var run in BasicRegex().Matches(reading.Text)
-                     .Concat(Base64Regex().Matches(reading.Text))
-                     .Concat(Base64UrlRegex().Matches(reading.Text))
-                     .Select(x => x.Groups["encoded"]))
+        foreach (
+            var run in BasicRegex()
+                .Matches(reading.Text)
+                .Concat(Base64Regex().Matches(reading.Text))
+                .Concat(Base64UrlRegex().Matches(reading.Text))
+                .Select(x => x.Groups["encoded"])
+        )
             if (DecodeBase64(run.Value) is { } decoded)
                 yield return reading.Decode(
                     decoded,
                     run.Index,
                     run.Length,
-                    tokens.Any(x => x.Index <= run.Index && run.Index + run.Length <= x.Index + x.Length) ? TextEncodingKind.Jwt : TextEncodingKind.Base64);
+                    tokens.Any(x => x.Index <= run.Index && run.Index + run.Length <= x.Index + x.Length)
+                        ? TextEncodingKind.Jwt
+                        : TextEncodingKind.Base64
+                );
     }
 
     // Null unless it is a text: most of what looks like Base64 is not.
@@ -135,7 +146,10 @@ public sealed partial class ReadableText(string? text)
         return text.Any(x => char.IsControl(x) && x is not ('\t' or '\r' or '\n')) ? null : text;
     }
 
-    [GeneratedRegex(@"\bBasic\s+(?<encoded>[A-Za-z0-9+/]{2,}={0,2})", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"\bBasic\s+(?<encoded>[A-Za-z0-9+/]{2,}={0,2})",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex BasicRegex();
 
     // Shorter ones are too often words that happen to decode.

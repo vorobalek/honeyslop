@@ -57,12 +57,19 @@ internal sealed class TextReading
             return null;
         var reading = new TextReading([.. Encodings, TextEncodingKind.Url], IsFragment, IsGuess || plusIsSpace);
         var bytes = new List<byte>();
-        for (var index = 0; index < Text.Length;)
+        for (var index = 0; index < Text.Length; )
         {
             bytes.Clear();
-            while (index + bytes.Count * 3 + 2 < Text.Length &&
-                   Text[index + bytes.Count * 3] == '%' &&
-                   byte.TryParse(Text.AsSpan(index + bytes.Count * 3 + 1, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var escaped))
+            while (
+                index + bytes.Count * 3 + 2 < Text.Length
+                && Text[index + bytes.Count * 3] == '%'
+                && byte.TryParse(
+                    Text.AsSpan(index + bytes.Count * 3 + 1, 2),
+                    NumberStyles.AllowHexSpecifier,
+                    CultureInfo.InvariantCulture,
+                    out var escaped
+                )
+            )
                 bytes.Add(escaped);
             if (bytes.Count == 0)
             {
@@ -94,17 +101,24 @@ internal sealed class TextReading
         if (!Text.Contains('\\'))
             return null;
         var reading = new TextReading([.. Encodings, TextEncodingKind.Json], IsFragment, IsGuess);
-        for (var index = 0; index < Text.Length;)
+        for (var index = 0; index < Text.Length; )
         {
             var (symbol, length) = (Text[index], 1);
             if (symbol == '\\' && index + 1 < Text.Length)
                 (symbol, length) = Text[index + 1] switch
                 {
-                    'u' when index + 5 < Text.Length && ushort.TryParse(Text.AsSpan(index + 2, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var code) => ((char)code, 6),
+                    'u'
+                        when index + 5 < Text.Length
+                            && ushort.TryParse(
+                                Text.AsSpan(index + 2, 4),
+                                NumberStyles.AllowHexSpecifier,
+                                CultureInfo.InvariantCulture,
+                                out var code
+                            ) => ((char)code, 6),
                     'n' => ('\n', 2),
                     'r' => ('\r', 2),
                     't' => ('\t', 2),
-                    var escaped => (escaped, 2)
+                    var escaped => (escaped, 2),
                 };
             reading.Copy(this, symbol, index, length);
             index += length;

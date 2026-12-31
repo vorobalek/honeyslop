@@ -10,10 +10,5 @@ public sealed class ReportOptions
     public TimeSpan LeaseTimeout { get; set; } = TimeSpan.FromMinutes(2);
 
     public TimeSpan[] RetryDelays { get; set; } =
-    [
-        TimeSpan.FromMinutes(1),
-        TimeSpan.FromMinutes(5),
-        TimeSpan.FromMinutes(15),
-        TimeSpan.FromHours(1)
-    ];
+    [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromHours(1)];
 }

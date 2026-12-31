@@ -7,5 +7,5 @@ public enum ComponentKind
     Trap = 2,
     Worker = 3,
     Generator = 4,
-    Migrator = 5
+    Migrator = 5,
 }

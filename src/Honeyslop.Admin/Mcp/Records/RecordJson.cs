@@ -9,17 +9,14 @@ namespace Honeyslop.Admin.Mcp.Records;
 
 internal static class RecordJson
 {
-    public static JsonSerializerOptions Options { get; } = new(JsonSerializerDefaults.Web)
-    {
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        Converters =
+    public static JsonSerializerOptions Options { get; } =
+        new(JsonSerializerDefaults.Web)
         {
-            new JsonStringEnumConverter(null, false),
-            new UtcConverter()
-        }
-    };
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+            Converters = { new JsonStringEnumConverter(null, false), new UtcConverter() },
+        };
 
     public static T Read<T>(JsonObject? json, string what)
         where T : new()
@@ -33,7 +30,11 @@ internal static class RecordJson
         catch (JsonException exception)
         {
             var name = exception.Path is { Length: > 2 } path ? path[2..] : null;
-            throw new MalformedCallException(name is null ? $"The {what} cannot be read." : $"The {what} cannot take {name}: there is no such name or the value is wrong.");
+            throw new MalformedCallException(
+                name is null
+                    ? $"The {what} cannot be read."
+                    : $"The {what} cannot take {name}: there is no such name or the value is wrong."
+            );
         }
     }
 
@@ -42,12 +43,16 @@ internal static class RecordJson
     {
         return Enum.TryParse<T>(value, true, out var parsed) && Enum.IsDefined(parsed) && !char.IsDigit(value[0])
             ? parsed
-            : throw new MalformedCallException($"{what} is one of {string.Join(", ", Enum.GetNames<T>().Select(JsonNamingPolicy.CamelCase.ConvertName))}.");
+            : throw new MalformedCallException(
+                $"{what} is one of {string.Join(", ", Enum.GetNames<T>().Select(JsonNamingPolicy.CamelCase.ConvertName))}."
+            );
     }
 
     public static long ReadId(string id)
     {
-        return long.TryParse(id, out var value) ? value : throw new MalformedCallException($"The id {id} is not a number.");
+        return long.TryParse(id, out var value)
+            ? value
+            : throw new MalformedCallException($"The id {id} is not a number.");
     }
 
     public static string Name<T>(T value)
@@ -66,7 +71,9 @@ internal static class RecordJson
     {
         if (errors.Count == 0)
             return;
-        throw new McpException(string.Join(' ', errors.Select(x => $"{NameOf(x.Key)}: {x.Value}")) + " Nothing was changed.");
+        throw new McpException(
+            string.Join(' ', errors.Select(x => $"{NameOf(x.Key)}: {x.Value}")) + " Nothing was changed."
+        );
     }
 
     // The services name what is wrong by their own fields, the caller knows the ones of the call.
@@ -78,7 +85,7 @@ internal static class RecordJson
             nameof(Entry.Noise) => "noise",
             nameof(Honeytoken.Value) => "value",
             nameof(Honeytoken.Fields) => "in",
-            _ => field
+            _ => field,
         };
     }
 }

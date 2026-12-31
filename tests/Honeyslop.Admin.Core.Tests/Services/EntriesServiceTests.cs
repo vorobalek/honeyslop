@@ -26,16 +26,26 @@ public sealed class EntriesServiceTests
     [TestInitialize]
     public void Initialize()
     {
-        _settings.Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Settings());
+        _settings
+            .Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Settings());
         _entries
-            .Setup(x => x.TryReplaceAsync(It.IsAny<IReadOnlyCollection<Entry>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
-            .Callback<IReadOnlyCollection<Entry>, DateTimeOffset, CancellationToken>((replacements, _, _) =>
-            {
-                _replacements = [.. replacements];
-                var id = 100;
-                foreach (var replacement in _replacements)
-                    replacement.Id = ++id;
-            })
+            .Setup(x =>
+                x.TryReplaceAsync(
+                    It.IsAny<IReadOnlyCollection<Entry>>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback<IReadOnlyCollection<Entry>, DateTimeOffset, CancellationToken>(
+                (replacements, _, _) =>
+                {
+                    _replacements = [.. replacements];
+                    var id = 100;
+                    foreach (var replacement in _replacements)
+                        replacement.Id = ++id;
+                }
+            )
             .ReturnsAsync(true);
     }
 
@@ -44,13 +54,11 @@ public sealed class EntriesServiceTests
     {
         Active(Ready(1, "/SDK/webLanguage"), Ready(2, "/.aws/credentials"));
 
-        var change = await Service(Viewers.Operator).RegenerateAsync([1, 2, 3], "  Answer as a Hikvision camera  ", default, CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .RegenerateAsync([1, 2, 3], "  Answer as a Hikvision camera  ", default, CancellationToken.None);
 
         Assert.IsTrue(change.Changed);
-        CollectionAssert.AreEqual(new long[]
-        {
-            101, 102
-        }, change.Ids);
+        CollectionAssert.AreEqual(new long[] { 101, 102 }, change.Ids);
         Assert.HasCount(2, _replacements);
         foreach (var replacement in _replacements)
         {
@@ -88,16 +96,19 @@ public sealed class EntriesServiceTests
     {
         Active(Ready(1, "/SDK/webLanguage"));
         _entries
-            .Setup(x => x.TryReplaceAsync(It.IsAny<IReadOnlyCollection<Entry>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.TryReplaceAsync(
+                    It.IsAny<IReadOnlyCollection<Entry>>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync(false);
 
         var change = await Service(Viewers.Operator).RegenerateAsync([1], null, default, CancellationToken.None);
 
         Assert.IsFalse(change.Changed);
-        CollectionAssert.AreEqual(new[]
-        {
-            "Entries"
-        }, change.Errors.Keys.ToArray());
+        CollectionAssert.AreEqual(new[] { "Entries" }, change.Errors.Keys.ToArray());
         Assert.IsEmpty(change.Ids);
     }
 
@@ -109,11 +120,16 @@ public sealed class EntriesServiceTests
         var change = await Service(Viewers.Operator).RegenerateAsync([1], null, default, CancellationToken.None);
 
         Assert.IsFalse(change.Changed);
-        CollectionAssert.AreEqual(new[]
-        {
-            "Entries"
-        }, change.Errors.Keys.ToArray());
-        _entries.Verify(x => x.TryReplaceAsync(It.IsAny<IReadOnlyCollection<Entry>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        CollectionAssert.AreEqual(new[] { "Entries" }, change.Errors.Keys.ToArray());
+        _entries.Verify(
+            x =>
+                x.TryReplaceAsync(
+                    It.IsAny<IReadOnlyCollection<Entry>>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
     }
 
     [TestMethod]
@@ -121,25 +137,26 @@ public sealed class EntriesServiceTests
     {
         Active(Ready(1, "/"));
 
-        var change = await Service(Viewers.Operator).ReplaceAsync(
-            [1],
-            new EntryResponseDto(99, [
-                new ResponseHeader
-                {
-                    Name = "Content-Length",
-                    Value = "5"
-                }
-            ], "hello"),
-            default,
-            CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .ReplaceAsync(
+                [1],
+                new EntryResponseDto(99, [new ResponseHeader { Name = "Content-Length", Value = "5" }], "hello"),
+                default,
+                CancellationToken.None
+            );
 
         Assert.IsFalse(change.Changed);
-        CollectionAssert.AreEquivalent(new[]
-        {
-            "Status", "Headers"
-        }, change.Errors.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { "Status", "Headers" }, change.Errors.Keys.ToArray());
         StringAssert.Contains(change.Errors["Headers"], "Content-Length is set by the server");
-        _entries.Verify(x => x.TryReplaceAsync(It.IsAny<IReadOnlyCollection<Entry>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        _entries.Verify(
+            x =>
+                x.TryReplaceAsync(
+                    It.IsAny<IReadOnlyCollection<Entry>>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
     }
 
     [TestMethod]
@@ -147,17 +164,17 @@ public sealed class EntriesServiceTests
     {
         Active(Ready(1, "/.git-credentials"));
 
-        var change = await Service(Viewers.Operator).ReplaceAsync(
-            [1],
-            new EntryResponseDto(200, [
-                new ResponseHeader
-                {
-                    Name = "Server",
-                    Value = "nginx/1.18.0"
-                }
-            ], "https://deploy:token@github.com"),
-            default,
-            CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .ReplaceAsync(
+                [1],
+                new EntryResponseDto(
+                    200,
+                    [new ResponseHeader { Name = "Server", Value = "nginx/1.18.0" }],
+                    "https://deploy:token@github.com"
+                ),
+                default,
+                CancellationToken.None
+            );
 
         Assert.IsTrue(change.Changed);
         var replacement = _replacements.Single();
@@ -166,11 +183,9 @@ public sealed class EntriesServiceTests
         Assert.AreEqual("https://deploy:token@github.com", replacement.ResponseBody);
         Assert.AreEqual(Now, replacement.GeneratedAt);
         CollectionAssert.AreEqual(
-            new[]
-            {
-                "Server: nginx/1.18.0", "Content-Type: text/html; charset=utf-8"
-            },
-            replacement.ResponseHeaders.Select(x => $"{x.Name}: {x.Value}").ToArray());
+            new[] { "Server: nginx/1.18.0", "Content-Type: text/html; charset=utf-8" },
+            replacement.ResponseHeaders.Select(x => $"{x.Name}: {x.Value}").ToArray()
+        );
     }
 
     [TestMethod]
@@ -178,18 +193,23 @@ public sealed class EntriesServiceTests
     {
         var added = Adding(true);
 
-        var change = await Service(Viewers.Operator).CreateAsync(
-            new EntryRequestDto("head", " Camera.Example ", "/SDK/webLanguage", "User-Agent: Go-http-client/1.1\r\n\n  Accept: */*  ", null),
-            "Answer as a Hikvision camera",
-            default,
-            CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .CreateAsync(
+                new EntryRequestDto(
+                    "head",
+                    " Camera.Example ",
+                    "/SDK/webLanguage",
+                    "User-Agent: Go-http-client/1.1\r\n\n  Accept: */*  ",
+                    null
+                ),
+                "Answer as a Hikvision camera",
+                default,
+                CancellationToken.None
+            );
 
         Assert.IsTrue(change.Changed);
         var entry = added();
-        CollectionAssert.AreEqual(new[]
-        {
-            entry.Id
-        }, change.Ids);
+        CollectionAssert.AreEqual(new[] { entry.Id }, change.Ids);
         Assert.AreEqual("GET", entry.Method);
         Assert.AreEqual("camera.example", entry.Host);
         CollectionAssert.AreEqual(RequestKey.Create("GET", "camera.example", "/SDK/webLanguage").Hash, entry.KeyHash);
@@ -207,19 +227,17 @@ public sealed class EntriesServiceTests
     public async Task CreateAsync_StaticPath_IsRefused(string target, string? pattern, bool changed)
     {
         Adding(true);
-        _settings.Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Settings
-        {
-            Honeyslop = HoneyslopSettings.Default with
-            {
-                StaticPattern = pattern
-            }
-        });
+        _settings
+            .Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Settings { Honeyslop = HoneyslopSettings.Default with { StaticPattern = pattern } });
 
-        var change = await Service(Viewers.Operator).CreateAsync(
-            new EntryRequestDto("GET", "camera.example", target, null, null),
-            null,
-            default,
-            CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .CreateAsync(
+                new EntryRequestDto("GET", "camera.example", target, null, null),
+                null,
+                default,
+                CancellationToken.None
+            );
 
         Assert.AreEqual(changed, change.Changed);
     }
@@ -229,11 +247,13 @@ public sealed class EntriesServiceTests
     {
         var added = Adding(true);
 
-        var change = await Service(Viewers.Operator).CreateWithResponseAsync(
-            new EntryAddressDto("GET", "camera.example", "/SDK/webLanguage"),
-            new EntryResponseDto(200, [], "<Language><type>English</type></Language>"),
-            default,
-            CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .CreateWithResponseAsync(
+                new EntryAddressDto("GET", "camera.example", "/SDK/webLanguage"),
+                new EntryResponseDto(200, [], "<Language><type>English</type></Language>"),
+                default,
+                CancellationToken.None
+            );
 
         Assert.IsTrue(change.Changed);
         var entry = added();
@@ -248,9 +268,11 @@ public sealed class EntriesServiceTests
     {
         var added = Adding(true);
 
-        var change = await Service(Viewers.Operator).CreateForStaticWithResponseAsync(new EntryResponseDto(200, [], "file"), default, CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .CreateForStaticWithResponseAsync(new EntryResponseDto(200, [], "file"), default, CancellationToken.None);
         var first = added();
-        await Service(Viewers.Operator).CreateForStaticWithResponseAsync(new EntryResponseDto(200, [], "file"), default, CancellationToken.None);
+        await Service(Viewers.Operator)
+            .CreateForStaticWithResponseAsync(new EntryResponseDto(200, [], "file"), default, CancellationToken.None);
 
         Assert.IsTrue(change.Changed);
         Assert.AreEqual((EntryStatus.Ready, "file"), (first.Status, first.ResponseBody));
@@ -265,11 +287,17 @@ public sealed class EntriesServiceTests
     {
         var added = Adding(true);
 
-        var change = await Service(Viewers.Operator).CreateForStaticAsync(" a blank page ", default, CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .CreateForStaticAsync(" a blank page ", default, CancellationToken.None);
 
         Assert.IsTrue(change.Changed);
-        Assert.AreEqual((true, EntryStatus.Pending, "a blank page"), (added().ForStatic, added().Status, added().Guidance));
-        Assert.IsNull(added().Method ?? added().Host ?? added().Target ?? added().RequestHeaders ?? added().RequestBody);
+        Assert.AreEqual(
+            (true, EntryStatus.Pending, "a blank page"),
+            (added().ForStatic, added().Status, added().Guidance)
+        );
+        Assert.IsNull(
+            added().Method ?? added().Host ?? added().Target ?? added().RequestHeaders ?? added().RequestBody
+        );
     }
 
     [TestMethod]
@@ -287,9 +315,16 @@ public sealed class EntriesServiceTests
     public async Task CreateForStaticAsync_Anonymous_IsDenied()
     {
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            Service(ViewerDto.Anonymous).CreateForStaticWithResponseAsync(new EntryResponseDto(200, [], "file"), default, CancellationToken.None));
+            Service(ViewerDto.Anonymous)
+                .CreateForStaticWithResponseAsync(
+                    new EntryResponseDto(200, [], "file"),
+                    default,
+                    CancellationToken.None
+                )
+        );
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            Service(ViewerDto.Anonymous).CreateForStaticAsync("a blank page", default, CancellationToken.None));
+            Service(ViewerDto.Anonymous).CreateForStaticAsync("a blank page", default, CancellationToken.None)
+        );
     }
 
     [TestMethod]
@@ -298,7 +333,15 @@ public sealed class EntriesServiceTests
         var key = EntryKey.ForStatic();
         _entries
             .Setup(x => x.GetChangeableAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new Entry { Id = 4, KeyHash = key.Hash, ForStatic = true, Status = EntryStatus.Ready }]);
+            .ReturnsAsync([
+                new Entry
+                {
+                    Id = 4,
+                    KeyHash = key.Hash,
+                    ForStatic = true,
+                    Status = EntryStatus.Ready,
+                },
+            ]);
 
         var regenerated = await Service(Viewers.Operator).RegenerateAsync([4], null, default, CancellationToken.None);
         Assert.IsFalse(regenerated.Changed);
@@ -308,7 +351,8 @@ public sealed class EntriesServiceTests
         Assert.AreEqual((true, "a blank page"), (_replacements.Single().ForStatic, _replacements.Single().Guidance));
         _replacements = [];
 
-        await Service(Viewers.Operator).ReplaceAsync([4], new EntryResponseDto(200, [], "new"), default, CancellationToken.None);
+        await Service(Viewers.Operator)
+            .ReplaceAsync([4], new EntryResponseDto(200, [], "new"), default, CancellationToken.None);
         Assert.AreSame(key.Hash, _replacements.Single().KeyHash);
         Assert.IsTrue(_replacements.Single().ForStatic);
     }
@@ -316,17 +360,16 @@ public sealed class EntriesServiceTests
     [TestMethod]
     public async Task CreateAsync_InvalidRequest_SaysWhatIsWrongWithEachField()
     {
-        var change = await Service(Viewers.Operator).CreateAsync(
-            new EntryRequestDto("TRACE", "http://camera.example:80", "/logo.png", "not a header", null),
-            null,
-            default,
-            CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .CreateAsync(
+                new EntryRequestDto("TRACE", "http://camera.example:80", "/logo.png", "not a header", null),
+                null,
+                default,
+                CancellationToken.None
+            );
 
         Assert.IsFalse(change.Changed);
-        CollectionAssert.AreEquivalent(new[]
-        {
-            "Method", "Host", "RequestHeaders"
-        }, change.Errors.Keys.ToArray());
+        CollectionAssert.AreEquivalent(new[] { "Method", "Host", "RequestHeaders" }, change.Errors.Keys.ToArray());
         _entries.Verify(x => x.TryAddAsync(It.IsAny<Entry>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -338,14 +381,16 @@ public sealed class EntriesServiceTests
     public void CreateAsync_TargetTheTrapWouldNotGenerateFor_IsRefused(string target)
     {
         var change = Service(Viewers.Operator)
-            .CreateAsync(new EntryRequestDto("GET", "camera.example", target, null, null), null, default, CancellationToken.None)
+            .CreateAsync(
+                new EntryRequestDto("GET", "camera.example", target, null, null),
+                null,
+                default,
+                CancellationToken.None
+            )
             .GetAwaiter()
             .GetResult();
 
-        CollectionAssert.AreEqual(new[]
-        {
-            "Target"
-        }, change.Errors.Keys.ToArray());
+        CollectionAssert.AreEqual(new[] { "Target" }, change.Errors.Keys.ToArray());
     }
 
     [TestMethod]
@@ -356,25 +401,31 @@ public sealed class EntriesServiceTests
             .Setup(x => x.GetByKeyHashOrDefaultAsync(It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Ready(42, "/SDK/webLanguage"));
 
-        var change = await Service(Viewers.Operator).CreateAsync(
-            new EntryRequestDto("GET", "camera.example", "/SDK/webLanguage", null, null),
-            null,
-            default,
-            CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .CreateAsync(
+                new EntryRequestDto("GET", "camera.example", "/SDK/webLanguage", null, null),
+                null,
+                default,
+                CancellationToken.None
+            );
 
         Assert.IsFalse(change.Changed);
         StringAssert.Contains(change.Errors["Entries"], "42");
-        CollectionAssert.AreEqual(new long[]
-        {
-            42
-        }, change.Ids);
+        CollectionAssert.AreEqual(new long[] { 42 }, change.Ids);
     }
 
     [TestMethod]
     public async Task CreateAsync_Anonymous_IsDenied()
     {
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            Service(ViewerDto.Anonymous).CreateAsync(new EntryRequestDto("GET", "camera.example", "/", null, null), null, default, CancellationToken.None));
+            Service(ViewerDto.Anonymous)
+                .CreateAsync(
+                    new EntryRequestDto("GET", "camera.example", "/", null, null),
+                    null,
+                    default,
+                    CancellationToken.None
+                )
+        );
     }
 
     [TestMethod]
@@ -398,7 +449,8 @@ public sealed class EntriesServiceTests
         current.Noise = NoiseTier.Tier1;
         Active(current);
 
-        await Service(Viewers.Operator).RegenerateAsync([1], null, ServingChange.WithNoise(NoiseTier.Tier2), CancellationToken.None);
+        await Service(Viewers.Operator)
+            .RegenerateAsync([1], null, ServingChange.WithNoise(NoiseTier.Tier2), CancellationToken.None);
 
         var replacement = _replacements.Single();
         Assert.AreEqual((30_000, NoiseTier.Tier2), (replacement.ResponseDelayMilliseconds, replacement.Noise));
@@ -412,7 +464,10 @@ public sealed class EntriesServiceTests
     public async Task WrongServing_ChangesNothingWhateverElseIsAsked(int milliseconds, int tier, string field)
     {
         NoiseEnabled();
-        var serving = new ServingChange(new Optional<int?>(true, milliseconds), new Optional<NoiseTier?>(true, (NoiseTier)tier));
+        var serving = new ServingChange(
+            new Optional<int?>(true, milliseconds),
+            new Optional<NoiseTier?>(true, (NoiseTier)tier)
+        );
         var response = new EntryResponseDto(200, [], "new");
         var service = Service(Viewers.Operator);
 
@@ -421,10 +476,20 @@ public sealed class EntriesServiceTests
             await service.SetServingAsync([1], serving, CancellationToken.None),
             await service.RegenerateAsync([1], null, serving, CancellationToken.None),
             await service.ReplaceAsync([1], response, serving, CancellationToken.None),
-            await service.CreateAsync(new EntryRequestDto("GET", "camera.example", "/", null, null), null, serving, CancellationToken.None),
-            await service.CreateWithResponseAsync(new EntryAddressDto("GET", "camera.example", "/"), response, serving, CancellationToken.None),
+            await service.CreateAsync(
+                new EntryRequestDto("GET", "camera.example", "/", null, null),
+                null,
+                serving,
+                CancellationToken.None
+            ),
+            await service.CreateWithResponseAsync(
+                new EntryAddressDto("GET", "camera.example", "/"),
+                response,
+                serving,
+                CancellationToken.None
+            ),
             await service.CreateForStaticAsync("a blank page", serving, CancellationToken.None),
-            await service.CreateForStaticWithResponseAsync(response, serving, CancellationToken.None)
+            await service.CreateForStaticWithResponseAsync(response, serving, CancellationToken.None),
         ];
 
         foreach (var change in changes)
@@ -436,26 +501,41 @@ public sealed class EntriesServiceTests
     public async Task SetServingAsync_ReturnsTheEntriesItChanged()
     {
         _entries
-            .Setup(x => x.SetServingAsync(It.IsAny<IReadOnlyCollection<long>>(), new Optional<int?>(true, 15), default, Now, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.SetServingAsync(
+                    It.IsAny<IReadOnlyCollection<long>>(),
+                    new Optional<int?>(true, 15),
+                    default,
+                    Now,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync([2]);
 
-        var change = await Service(Viewers.Operator).SetServingAsync([1, 2], ServingChange.Delay(15), CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .SetServingAsync([1, 2], ServingChange.Delay(15), CancellationToken.None);
 
         Assert.IsTrue(change.Changed);
-        CollectionAssert.AreEqual(new long[]
-        {
-            2
-        }, change.Ids);
+        CollectionAssert.AreEqual(new long[] { 2 }, change.Ids);
     }
 
     [TestMethod]
     public async Task SetServingAsync_WhenNothingIsServed_IsRefused()
     {
         _entries
-            .Setup(x => x.SetServingAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<Optional<int?>>(), It.IsAny<Optional<NoiseTier?>>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.SetServingAsync(
+                    It.IsAny<IReadOnlyCollection<long>>(),
+                    It.IsAny<Optional<int?>>(),
+                    It.IsAny<Optional<NoiseTier?>>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync([]);
 
-        var change = await Service(Viewers.Operator).SetServingAsync([1], ServingChange.Delay(null), CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .SetServingAsync([1], ServingChange.Delay(null), CancellationToken.None);
 
         Assert.AreEqual("Entries", change.Errors.Keys.Single());
     }
@@ -464,11 +544,21 @@ public sealed class EntriesServiceTests
     public async Task SetServingAsync_NoiseDefenceOff_RefusesATierButStillClearsOne()
     {
         _entries
-            .Setup(x => x.SetServingAsync(It.IsAny<IReadOnlyCollection<long>>(), default, new Optional<NoiseTier?>(true, null), Now, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.SetServingAsync(
+                    It.IsAny<IReadOnlyCollection<long>>(),
+                    default,
+                    new Optional<NoiseTier?>(true, null),
+                    Now,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync([1]);
 
-        var set = await Service(Viewers.Operator).SetServingAsync([1], ServingChange.WithNoise(NoiseTier.Tier1), CancellationToken.None);
-        var cleared = await Service(Viewers.Operator).SetServingAsync([1], ServingChange.WithNoise(null), CancellationToken.None);
+        var set = await Service(Viewers.Operator)
+            .SetServingAsync([1], ServingChange.WithNoise(NoiseTier.Tier1), CancellationToken.None);
+        var cleared = await Service(Viewers.Operator)
+            .SetServingAsync([1], ServingChange.WithNoise(null), CancellationToken.None);
 
         Assert.AreEqual("Noise defence is off in the settings.", set.Errors[nameof(Entry.Noise)]);
         Assert.IsTrue(cleared.Changed);
@@ -478,17 +568,21 @@ public sealed class EntriesServiceTests
     public async Task SetServingAsync_Anonymous_IsDenied()
     {
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            Service(ViewerDto.Anonymous).SetServingAsync([1], ServingChange.WithNoise(NoiseTier.Tier1), CancellationToken.None));
+            Service(ViewerDto.Anonymous)
+                .SetServingAsync([1], ServingChange.WithNoise(NoiseTier.Tier1), CancellationToken.None)
+        );
     }
 
     [TestMethod]
     public async Task ReplaceAsync_HeaderTheTrapCannotSend_IsRefused()
     {
-        var change = await Service(Viewers.Operator).ReplaceAsync(
-            [1],
-            new EntryResponseDto(200, [new ResponseHeader { Name = "X-Place", Value = "caf\u00e9" }], "new"),
-            default,
-            CancellationToken.None);
+        var change = await Service(Viewers.Operator)
+            .ReplaceAsync(
+                [1],
+                new EntryResponseDto(200, [new ResponseHeader { Name = "X-Place", Value = "caf\u00e9" }], "new"),
+                default,
+                CancellationToken.None
+            );
 
         Assert.AreEqual("Headers", change.Errors.Keys.Single());
     }
@@ -497,7 +591,8 @@ public sealed class EntriesServiceTests
     public async Task RegenerateAsync_Anonymous_IsDenied()
     {
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            Service(ViewerDto.Anonymous).RegenerateAsync([1], null, default, CancellationToken.None));
+            Service(ViewerDto.Anonymous).RegenerateAsync([1], null, default, CancellationToken.None)
+        );
     }
 
     private Func<Entry> Adding(bool added)
@@ -505,11 +600,13 @@ public sealed class EntriesServiceTests
         Entry? captured = null;
         _entries
             .Setup(x => x.TryAddAsync(It.IsAny<Entry>(), It.IsAny<CancellationToken>()))
-            .Callback<Entry, CancellationToken>((entry, _) =>
-            {
-                entry.Id = 77;
-                captured = entry;
-            })
+            .Callback<Entry, CancellationToken>(
+                (entry, _) =>
+                {
+                    entry.Id = 77;
+                    captured = entry;
+                }
+            )
             .ReturnsAsync(added);
         return () => captured ?? throw new AssertFailedException("Nothing was added.");
     }
@@ -523,9 +620,12 @@ public sealed class EntriesServiceTests
         entry.ChangedBy = "operator";
         entry.Guidance = "return rendered HTML";
         _entries.Setup(x => x.GetByIdOrDefaultAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(entry);
-        _settings.Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Settings());
+        _settings
+            .Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Settings());
 
-        var details = await Service(signedIn ? Viewers.Operator : ViewerDto.Anonymous).GetAsync(5, CancellationToken.None);
+        var details = await Service(signedIn ? Viewers.Operator : ViewerDto.Anonymous)
+            .GetAsync(5, CancellationToken.None);
 
         Assert.AreEqual(signedIn ? "operator" : null, details!.Entry.ChangedBy);
         Assert.AreEqual(signedIn ? "return rendered HTML" : null, details.Entry.Guidance);
@@ -551,19 +651,15 @@ public sealed class EntriesServiceTests
             RequestHeaders = "User-Agent: Go-http-client/1.1",
             ResponseStatus = 404,
             ResponseBody = "404 Not Found",
-            Hits = 7
+            Hits = 7,
         };
     }
 
     private void NoiseEnabled()
     {
-        _settings.Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Settings
-        {
-            Honeyslop = HoneyslopSettings.Default with
-            {
-                NoiseEnabled = true
-            }
-        });
+        _settings
+            .Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Settings { Honeyslop = HoneyslopSettings.Default with { NoiseEnabled = true } });
     }
 
     private IEntriesService Service(ViewerDto viewer)
@@ -577,6 +673,7 @@ public sealed class EntriesServiceTests
             Viewers.ServerTime(Now),
             _settings.Object,
             Microsoft.Extensions.Options.Options.Create(new RequestRules()),
-            Microsoft.Extensions.Options.Options.Create(new ResponseDelayOptions()));
+            Microsoft.Extensions.Options.Options.Create(new ResponseDelayOptions())
+        );
     }
 }

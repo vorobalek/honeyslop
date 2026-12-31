@@ -12,7 +12,11 @@ public sealed record LoggedHeader(string Name, string Value)
         [
             .. (headers ?? string.Empty)
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                .Select(x => x.Split(Separator, 2) is [var name, var value] ? new LoggedHeader(name, value) : new LoggedHeader(string.Empty, x))
+                .Select(x =>
+                    x.Split(Separator, 2) is [var name, var value]
+                        ? new LoggedHeader(name, value)
+                        : new LoggedHeader(string.Empty, x)
+                ),
         ];
     }
 

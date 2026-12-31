@@ -5,10 +5,7 @@ using Honeyslop.Data.Enums;
 namespace Honeyslop.Admin.Mcp.Records;
 
 // A list as column names once and a row of values per record: naming every field in every record takes several times more.
-internal sealed record RecordTable(int Total,
-    string[] Columns,
-    object?[][] Rows,
-    string? More)
+internal sealed record RecordTable(int Total, string[] Columns, object?[][] Rows, string? More)
 {
     // Columns no row has a value for. Left out without a word they read as unknown.
     public string[]? Empty { get; init; }
@@ -19,7 +16,10 @@ internal sealed record RecordTable(int Total,
     // Asked for by id and not there.
     public string[]? Unknown { get; init; }
 
-    public static async Task<RecordTable> FromAsync(string[] ids, Func<string, Task<IReadOnlyDictionary<string, object?>?>> find)
+    public static async Task<RecordTable> FromAsync(
+        string[] ids,
+        Func<string, Task<IReadOnlyDictionary<string, object?>?>> find
+    )
     {
         var rows = new List<IReadOnlyDictionary<string, object?>>();
         var unknown = new List<string>();
@@ -28,10 +28,7 @@ internal sealed record RecordTable(int Total,
                 rows.Add(row);
             else
                 unknown.Add(id);
-        return From([.. rows], rows.Count) with
-        {
-            Unknown = unknown.Count > 0 ? [.. unknown] : null
-        };
+        return From([.. rows], rows.Count) with { Unknown = unknown.Count > 0 ? [.. unknown] : null };
     }
 
     public static RecordTable From<T>(PagedDto<T> page, Func<T, IReadOnlyDictionary<string, object?>> row)
@@ -42,14 +39,17 @@ internal sealed record RecordTable(int Total,
 
     public static RecordTable From(IReadOnlyDictionary<string, object?>[] rows, int total, string? more = null)
     {
-        var columns = rows
-            .SelectMany(x => x.Where(y => y.Value is not null).Select(y => y.Key))
-            .ToHashSet();
+        var columns = rows.SelectMany(x => x.Where(y => y.Value is not null).Select(y => y.Key)).ToHashSet();
         string[] ordered = [.. rows.SelectMany(x => x.Keys).Distinct().Where(columns.Contains)];
         string[] empty = [.. rows.SelectMany(x => x.Keys).Distinct().Except(ordered)];
-        return new RecordTable(total, ordered, [.. rows.Select(x => ordered.Select(y => x.GetValueOrDefault(y)).ToArray())], more)
+        return new RecordTable(
+            total,
+            ordered,
+            [.. rows.Select(x => ordered.Select(y => x.GetValueOrDefault(y)).ToArray())],
+            more
+        )
         {
-            Empty = empty.Length > 0 ? empty : null
+            Empty = empty.Length > 0 ? empty : null,
         };
     }
 

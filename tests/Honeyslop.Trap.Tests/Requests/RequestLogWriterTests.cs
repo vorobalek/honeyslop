@@ -27,19 +27,23 @@ public sealed class RequestLogWriterTests
         var nextId = 1L;
         _requests
             .Setup(x => x.AddRangeAsync(It.IsAny<IReadOnlyCollection<RequestRecord>>(), It.IsAny<CancellationToken>()))
-            .Callback<IReadOnlyCollection<RequestRecord>, CancellationToken>((records, _) =>
-            {
-                foreach (var record in records)
-                    record.Id = nextId++;
-                _order.Add("stored");
-            })
+            .Callback<IReadOnlyCollection<RequestRecord>, CancellationToken>(
+                (records, _) =>
+                {
+                    foreach (var record in records)
+                        record.Id = nextId++;
+                    _order.Add("stored");
+                }
+            )
             .Returns(Task.CompletedTask);
         _honeytokens
             .Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
             .Callback(() => _order.Add("read"))
             .ReturnsAsync([new Honeytoken { Id = 7, Value = "s3cret" }, new Honeytoken { Id = 8, Value = "absent" }]);
         _honeytokens
-            .Setup(x => x.AddFoundAsync(It.IsAny<IReadOnlyCollection<RequestHoneytoken>>(), It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.AddFoundAsync(It.IsAny<IReadOnlyCollection<RequestHoneytoken>>(), It.IsAny<CancellationToken>())
+            )
             .Callback<IReadOnlyCollection<RequestHoneytoken>, CancellationToken>((x, _) => found = [.. x])
             .Returns(Task.CompletedTask);
         var (waiting, other) = (new RequestRecord(), new RequestRecord());
@@ -51,7 +55,10 @@ public sealed class RequestLogWriterTests
         await WriteAsync();
 
         CollectionAssert.AreEqual(new[] { "stored", "read" }, _order);
-        Assert.AreEqual((1L, 7L, HoneytokenFields.Cookies), found.Select(x => (x.RequestId, x.HoneytokenId, x.Found)).Single());
+        Assert.AreEqual(
+            (1L, 7L, HoneytokenFields.Cookies),
+            found.Select(x => (x.RequestId, x.HoneytokenId, x.Found)).Single()
+        );
     }
 
     [TestMethod]
@@ -61,8 +68,13 @@ public sealed class RequestLogWriterTests
 
         await WriteAsync();
 
-        _requests.Verify(x => x.UpdateRangeAsync(It.IsAny<IReadOnlyCollection<RequestRecord>>(), It.IsAny<CancellationToken>()));
-        _honeytokens.Verify(x => x.AddFoundAsync(It.IsAny<IReadOnlyCollection<RequestHoneytoken>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _requests.Verify(x =>
+            x.UpdateRangeAsync(It.IsAny<IReadOnlyCollection<RequestRecord>>(), It.IsAny<CancellationToken>())
+        );
+        _honeytokens.Verify(
+            x => x.AddFoundAsync(It.IsAny<IReadOnlyCollection<RequestHoneytoken>>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
     }
 
     // The settings are read last, for delay learning.
@@ -70,12 +82,20 @@ public sealed class RequestLogWriterTests
     {
         var settings = new Mock<ISettingsProvider>();
         var written = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        settings.Setup(x => x.GetAsync(It.IsAny<CancellationToken>())).Callback(written.SetResult).ReturnsAsync(HoneyslopSettings.Default);
+        settings
+            .Setup(x => x.GetAsync(It.IsAny<CancellationToken>()))
+            .Callback(written.SetResult)
+            .ReturnsAsync(HoneyslopSettings.Default);
         await using var services = new ServiceCollection()
             .AddSingleton(_requests.Object)
             .AddSingleton(_honeytokens.Object)
             .BuildServiceProvider();
-        using var writer = new RequestLogWriter(_log, services.GetRequiredService<IServiceScopeFactory>(), settings.Object, NullLogger<RequestLogWriter>.Instance);
+        using var writer = new RequestLogWriter(
+            _log,
+            services.GetRequiredService<IServiceScopeFactory>(),
+            settings.Object,
+            NullLogger<RequestLogWriter>.Instance
+        );
         await writer.StartAsync(CancellationToken.None);
         await written.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await writer.StopAsync(CancellationToken.None);

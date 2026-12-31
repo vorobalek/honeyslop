@@ -8,5 +8,11 @@ public interface IClientDelayRepository
     Task<ClientDelay?> GetOrDefaultAsync(string clientIp, CancellationToken cancellationToken);
     Task<ClientDelay[]> GetAnyOfAsync(IReadOnlyCollection<string> clientIps, CancellationToken cancellationToken);
     Task<int> ClearAsync(CancellationToken cancellationToken);
-    Task SetAsync(string clientIp, int? milliseconds, string? changedBy, DateTimeOffset now, CancellationToken cancellationToken);
+    Task SetAsync(
+        string clientIp,
+        int? milliseconds,
+        string? changedBy,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    );
 }

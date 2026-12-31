@@ -6,7 +6,8 @@ namespace Honeyslop.Worker.Honeytokens;
 internal sealed partial class HoneytokenSearchWorker(
     IServiceScopeFactory scopeFactory,
     TimeProvider timeProvider,
-    ILogger<HoneytokenSearchWorker> logger) : BackgroundService
+    ILogger<HoneytokenSearchWorker> logger
+) : BackgroundService
 {
     private const int Page = 1000;
     private static readonly TimeSpan Idle = TimeSpan.FromSeconds(5);
@@ -19,7 +20,9 @@ internal sealed partial class HoneytokenSearchWorker(
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
-                worked = await scope.ServiceProvider.GetRequiredService<IHoneytokenRepository>().SearchPastAsync(Page, stoppingToken);
+                worked = await scope
+                    .ServiceProvider.GetRequiredService<IHoneytokenRepository>()
+                    .SearchPastAsync(Page, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -31,7 +34,8 @@ internal sealed partial class HoneytokenSearchWorker(
             }
 
             if (!worked)
-                await Task.Delay(Idle, timeProvider, stoppingToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                await Task.Delay(Idle, timeProvider, stoppingToken)
+                    .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 

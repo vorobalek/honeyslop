@@ -11,15 +11,8 @@ public sealed class SentResponseTests
     {
         Id = 5,
         ResponseStatus = 203,
-        ResponseHeaders =
-        [
-            new ResponseHeader
-            {
-                Name = "Server",
-                Value = "Apache"
-            }
-        ],
-        ResponseBody = "KEY=1"
+        ResponseHeaders = [new ResponseHeader { Name = "Server", Value = "Apache" }],
+        ResponseBody = "KEY=1",
     };
 
     [TestMethod]
@@ -33,7 +26,10 @@ public sealed class SentResponseTests
 
         Assert.AreEqual(203, sent.Status);
         Assert.AreEqual("KEY=1", sent.Body);
-        Assert.AreEqual("Server Content-Security-Policy X-Content-Type-Options", string.Join(' ', sent.Headers.Select(x => x.Name)));
+        Assert.AreEqual(
+            "Server Content-Security-Policy X-Content-Type-Options",
+            string.Join(' ', sent.Headers.Select(x => x.Name))
+        );
     }
 
     [TestMethod]
@@ -67,7 +63,12 @@ public sealed class SentResponseTests
         Assert.IsNull(SentResponse.To(Request(outcome, 499, started), Ready));
     }
 
-    private static RequestRecord Request(RequestOutcome outcome, int status, bool? started = null, string method = "GET")
+    private static RequestRecord Request(
+        RequestOutcome outcome,
+        int status,
+        bool? started = null,
+        string method = "GET"
+    )
     {
         return new RequestRecord
         {
@@ -75,7 +76,7 @@ public sealed class SentResponseTests
             Outcome = outcome,
             ResponseStatus = status,
             ResponseStarted = started,
-            EntryId = 5
+            EntryId = 5,
         };
     }
 }

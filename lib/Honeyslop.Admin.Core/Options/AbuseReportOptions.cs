@@ -13,9 +13,10 @@ public sealed class AbuseReportOptions
             return null;
         if (string.IsNullOrWhiteSpace(senderName))
             return FromAddress;
-        var name = senderName.IndexOfAny(Specials) < 0
-            ? senderName
-            : $"\"{senderName.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"";
+        var name =
+            senderName.IndexOfAny(Specials) < 0
+                ? senderName
+                : $"\"{senderName.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"";
         return $"{name} <{FromAddress}>";
     }
 }

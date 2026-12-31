@@ -17,4 +17,5 @@ public sealed record EntryViewDto(
     bool NoiseEnabled,
     EntryNotesDto Notes,
     HoneytokenDto[] Honeytokens,
-    DateTimeOffset AsOf);
+    DateTimeOffset AsOf
+);

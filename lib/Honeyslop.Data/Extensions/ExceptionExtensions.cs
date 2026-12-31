@@ -8,9 +8,6 @@ internal static class ExceptionExtensions
     extension(DbUpdateException exception)
     {
         public bool IsUniqueViolation =>
-            exception.InnerException is PostgresException
-            {
-                SqlState: PostgresErrorCodes.UniqueViolation
-            };
+            exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
     }
 }

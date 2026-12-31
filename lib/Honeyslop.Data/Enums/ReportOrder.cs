@@ -10,5 +10,5 @@ public enum ReportOrder
     SentAt,
     AttachedRequests,
     Attempts,
-    Error
+    Error,
 }

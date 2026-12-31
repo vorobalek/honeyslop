@@ -8,7 +8,8 @@ namespace Honeyslop.Data.Providers.Internals;
 internal sealed partial class SettingsProvider(
     IServiceScopeFactory serviceScopeFactory,
     TimeProvider timeProvider,
-    ILogger<SettingsProvider> logger) : ISettingsProvider
+    ILogger<SettingsProvider> logger
+) : ISettingsProvider
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(10);
 
@@ -31,8 +32,7 @@ internal sealed partial class SettingsProvider(
             {
                 await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
                 var settings = await asyncScope
-                    .ServiceProvider
-                    .GetRequiredService<ISettingsRepository>()
+                    .ServiceProvider.GetRequiredService<ISettingsRepository>()
                     .GetAsync(null, cancellationToken);
                 _settings = settings.Honeyslop;
             }

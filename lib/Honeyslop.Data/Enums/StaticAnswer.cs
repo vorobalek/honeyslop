@@ -4,5 +4,5 @@ public enum StaticAnswer
 {
     Status = 0,
     Entry = 1,
-    Noise = 2
+    Noise = 2,
 }

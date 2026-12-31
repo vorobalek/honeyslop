@@ -10,8 +10,8 @@ public sealed class SmtpOptions
     public bool StartTls { get; set; } = true;
 
     public bool Configured =>
-        !string.IsNullOrWhiteSpace(Host) &&
-        !string.IsNullOrWhiteSpace(Username) &&
-        !string.IsNullOrWhiteSpace(Password) &&
-        !string.IsNullOrWhiteSpace(From);
+        !string.IsNullOrWhiteSpace(Host)
+        && !string.IsNullOrWhiteSpace(Username)
+        && !string.IsNullOrWhiteSpace(Password)
+        && !string.IsNullOrWhiteSpace(From);
 }

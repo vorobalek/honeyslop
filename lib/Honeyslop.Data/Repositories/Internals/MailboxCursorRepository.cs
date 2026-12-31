@@ -8,13 +8,16 @@ internal sealed class MailboxCursorRepository(ApplicationDbContext dbContext) : 
 {
     public Task<MailboxCursor?> GetOrDefaultAsync(string folder, CancellationToken cancellationToken)
     {
-        return dbContext
-            .MailboxCursors
-            .AsNoTracking()
-            .SingleOrDefaultAsync(x => x.Folder == folder, cancellationToken);
+        return dbContext.MailboxCursors.AsNoTracking().SingleOrDefaultAsync(x => x.Folder == folder, cancellationToken);
     }
 
-    public async Task SaveAsync(string folder, long uidValidity, long lastUid, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task SaveAsync(
+        string folder,
+        long uidValidity,
+        long lastUid,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
     {
         if (await MoveAsync(folder, uidValidity, lastUid, now, cancellationToken) > 0)
             return;
@@ -26,7 +29,7 @@ internal sealed class MailboxCursorRepository(ApplicationDbContext dbContext) : 
                 Folder = folder,
                 UidValidity = uidValidity,
                 LastUid = lastUid,
-                UpdatedAt = now
+                UpdatedAt = now,
             };
             await dbContext.MailboxCursors.AddAsync(cursor, cancellationToken);
             try
@@ -43,16 +46,23 @@ internal sealed class MailboxCursorRepository(ApplicationDbContext dbContext) : 
         await MoveAsync(folder, uidValidity, lastUid, now, cancellationToken);
     }
 
-    private Task<int> MoveAsync(string folder, long uidValidity, long lastUid, DateTimeOffset now, CancellationToken cancellationToken)
+    private Task<int> MoveAsync(
+        string folder,
+        long uidValidity,
+        long lastUid,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
     {
         return dbContext
-            .MailboxCursors
-            .Where(x => x.Folder == folder && (x.UidValidity != uidValidity || x.LastUid < lastUid))
+            .MailboxCursors.Where(x => x.Folder == folder && (x.UidValidity != uidValidity || x.LastUid < lastUid))
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(x => x.UidValidity, uidValidity)
-                    .SetProperty(x => x.LastUid, lastUid)
-                    .SetProperty(x => x.UpdatedAt, now),
-                cancellationToken);
+                setters =>
+                    setters
+                        .SetProperty(x => x.UidValidity, uidValidity)
+                        .SetProperty(x => x.LastUid, lastUid)
+                        .SetProperty(x => x.UpdatedAt, now),
+                cancellationToken
+            );
     }
 }

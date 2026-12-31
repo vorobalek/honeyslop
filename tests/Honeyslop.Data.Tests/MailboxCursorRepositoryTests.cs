@@ -44,12 +44,16 @@ public sealed class MailboxCursorRepositoryTests : DatabaseTests
     private async Task<MailboxCursor?> GetAsync(string folder)
     {
         await using var scope = Database.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<IMailboxCursorRepository>().GetOrDefaultAsync(folder, CancellationToken.None);
+        return await scope
+            .ServiceProvider.GetRequiredService<IMailboxCursorRepository>()
+            .GetOrDefaultAsync(folder, CancellationToken.None);
     }
 
     private async Task SaveAsync(string folder, long uidValidity, long lastUid, DateTimeOffset now)
     {
         await using var scope = Database.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IMailboxCursorRepository>().SaveAsync(folder, uidValidity, lastUid, now, CancellationToken.None);
+        await scope
+            .ServiceProvider.GetRequiredService<IMailboxCursorRepository>()
+            .SaveAsync(folder, uidValidity, lastUid, now, CancellationToken.None);
     }
 }

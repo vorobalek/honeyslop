@@ -21,13 +21,25 @@ public sealed class DelayLearningWorkerTests
     public async Task RunOnceAsync_NewClient_LearnsItsHistoryUpToTheFirstUnfinishedRequest()
     {
         var setup = new Setup();
-        setup.History(0, Timing(10, RequestOutcome.Abandoned, 6_000), Timing(11, RequestOutcome.Hit, 5_900), Timing(12, RequestOutcome.Waiting, 0, Now.AddMinutes(-1)), Timing(13, RequestOutcome.Hit, 5_900));
+        setup.History(
+            0,
+            Timing(10, RequestOutcome.Abandoned, 6_000),
+            Timing(11, RequestOutcome.Hit, 5_900),
+            Timing(12, RequestOutcome.Waiting, 0, Now.AddMinutes(-1)),
+            Timing(13, RequestOutcome.Hit, 5_900)
+        );
 
         Assert.IsTrue(await setup.Worker().RunOnceAsync(CancellationToken.None));
 
         var added = setup.Added.Single();
-        Assert.AreEqual((6_000, (int?)6_000, 11L), (added.DelayMilliseconds + 100, added.TimeoutMilliseconds, added.LastRequestId));
-        setup.Probes.Verify(x => x.TryReplaceAsync(It.IsAny<ClientProbe>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        Assert.AreEqual(
+            (6_000, (int?)6_000, 11L),
+            (added.DelayMilliseconds + 100, added.TimeoutMilliseconds, added.LastRequestId)
+        );
+        setup.Probes.Verify(
+            x => x.TryReplaceAsync(It.IsAny<ClientProbe>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
         setup.Jobs.Verify(x => x.CompleteAsync(7, "test", It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -43,15 +55,22 @@ public sealed class DelayLearningWorkerTests
                 TimeoutMilliseconds = 6_000,
                 ProbeEvery = 20,
                 LastRequestId = 11,
-                Version = 3
-            }
+                Version = 3,
+            },
         };
-        setup.History(11, Timing(12, RequestOutcome.Waiting, 0, Now.AddHours(-1)), Timing(13, RequestOutcome.Hit, 5_900));
+        setup.History(
+            11,
+            Timing(12, RequestOutcome.Waiting, 0, Now.AddHours(-1)),
+            Timing(13, RequestOutcome.Hit, 5_900)
+        );
 
         Assert.IsTrue(await setup.Worker().RunOnceAsync(CancellationToken.None));
 
         var replaced = setup.Replaced.Single();
-        Assert.AreEqual((3, 13L, 1), (replaced.Version, replaced.Probe.LastRequestId, replaced.Probe.AnswersSinceProbe));
+        Assert.AreEqual(
+            (3, 13L, 1),
+            (replaced.Version, replaced.Probe.LastRequestId, replaced.Probe.AnswersSinceProbe)
+        );
     }
 
     [TestMethod]
@@ -63,12 +82,16 @@ public sealed class DelayLearningWorkerTests
             Timing(10, RequestOutcome.Noise, 6_000, status: 499),
             Timing(11, RequestOutcome.Noise, 5_900),
             Timing(12, RequestOutcome.Noise, 0, Now.AddMinutes(-1)),
-            Timing(13, RequestOutcome.Noise, 5_900));
+            Timing(13, RequestOutcome.Noise, 5_900)
+        );
 
         Assert.IsTrue(await setup.Worker().RunOnceAsync(CancellationToken.None));
 
         var added = setup.Added.Single();
-        Assert.AreEqual((5_900, (int?)6_000, 1, 11L), (added.DelayMilliseconds, added.TimeoutMilliseconds, added.AnswersSinceProbe, added.LastRequestId));
+        Assert.AreEqual(
+            (5_900, (int?)6_000, 1, 11L),
+            (added.DelayMilliseconds, added.TimeoutMilliseconds, added.AnswersSinceProbe, added.LastRequestId)
+        );
     }
 
     [TestMethod]
@@ -82,23 +105,38 @@ public sealed class DelayLearningWorkerTests
 
         Assert.AreEqual(500L, setup.Added.Single().LastRequestId);
         var replaced = setup.Replaced.Single();
-        Assert.AreEqual((0, 501L, (int?)8_000), (replaced.Version, replaced.Probe.LastRequestId, replaced.Probe.TimeoutMilliseconds));
+        Assert.AreEqual(
+            (0, 501L, (int?)8_000),
+            (replaced.Version, replaced.Probe.LastRequestId, replaced.Probe.TimeoutMilliseconds)
+        );
     }
 
     [TestMethod]
     public async Task RunOnceAsync_TrickOff_TakesNothing()
     {
-        var setup = new Setup
-        {
-            Enabled = false
-        };
+        var setup = new Setup { Enabled = false };
 
         Assert.IsFalse(await setup.Worker().RunOnceAsync(CancellationToken.None));
 
-        setup.Jobs.Verify(x => x.TryClaimNextAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        setup.Jobs.Verify(
+            x =>
+                x.TryClaimNextAsync(
+                    It.IsAny<string>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<DateTimeOffset>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
     }
 
-    private static RequestRecord Timing(long id, RequestOutcome outcome, int durationMs, DateTimeOffset? receivedAt = null, int status = 200)
+    private static RequestRecord Timing(
+        long id,
+        RequestOutcome outcome,
+        int durationMs,
+        DateTimeOffset? receivedAt = null,
+        int status = 200
+    )
     {
         return new RequestRecord
         {
@@ -107,7 +145,7 @@ public sealed class DelayLearningWorkerTests
             Outcome = outcome,
             ResponseStatus = status,
             DurationMs = durationMs,
-            ReceivedAt = receivedAt ?? Now.AddHours(-2)
+            ReceivedAt = receivedAt ?? Now.AddHours(-2),
         };
     }
 
@@ -131,16 +169,24 @@ public sealed class DelayLearningWorkerTests
         public DelayLearningWorker Worker()
         {
             Requests
-                .Setup(x => x.GetTimingsAsync(It.IsAny<string>(), It.Is<long>(id => id > 500), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .Setup(x =>
+                    x.GetTimingsAsync(
+                        It.IsAny<string>(),
+                        It.Is<long>(id => id > 500),
+                        It.IsAny<int>(),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
                 .ReturnsAsync([]);
-            Jobs
-                .Setup(x => x.TryClaimNextAsync("test", Now, Now.AddMinutes(-1), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new DelayLearningJob
-                {
-                    Id = 7,
-                    ClientIp = Ip,
-                    InWork = true
-                });
+            Jobs.Setup(x => x.TryClaimNextAsync("test", Now, Now.AddMinutes(-1), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(
+                    new DelayLearningJob
+                    {
+                        Id = 7,
+                        ClientIp = Ip,
+                        InWork = true,
+                    }
+                );
             Probes.Setup(x => x.GetOrDefaultAsync(Ip, It.IsAny<CancellationToken>())).ReturnsAsync(Current);
             Probes
                 .Setup(x => x.TryAddAsync(It.IsAny<ClientProbe>(), It.IsAny<CancellationToken>()))
@@ -155,12 +201,14 @@ public sealed class DelayLearningWorkerTests
             var settings = new Mock<ISettingsProvider>();
             settings
                 .Setup(x => x.GetAsync(It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new HoneyslopSettings
-                {
-                    AutoDelayEnabled = Enabled,
-                    AutoDelayMinMilliseconds = 0,
-                    AutoDelayMaxMilliseconds = 30_000
-                });
+                .ReturnsAsync(
+                    new HoneyslopSettings
+                    {
+                        AutoDelayEnabled = Enabled,
+                        AutoDelayMinMilliseconds = 0,
+                        AutoDelayMaxMilliseconds = 30_000,
+                    }
+                );
             var services = new ServiceCollection()
                 .AddSingleton(Jobs.Object)
                 .AddSingleton(Probes.Object)
@@ -170,12 +218,10 @@ public sealed class DelayLearningWorkerTests
             return new DelayLearningWorker(
                 services.GetRequiredService<IServiceScopeFactory>(),
                 settings.Object,
-                new OptionsWrapper<WorkerOptions>(new WorkerOptions
-                {
-                    InstanceName = "test"
-                }),
+                new OptionsWrapper<WorkerOptions>(new WorkerOptions { InstanceName = "test" }),
                 TimeProvider.System,
-                NullLogger<DelayLearningWorker>.Instance);
+                NullLogger<DelayLearningWorker>.Instance
+            );
         }
     }
 }

@@ -6,4 +6,5 @@ public sealed record LlmCompletion(
     string? Model,
     int? PromptTokens,
     int? CompletionTokens,
-    string? Endpoint = null);
+    string? Endpoint = null
+);

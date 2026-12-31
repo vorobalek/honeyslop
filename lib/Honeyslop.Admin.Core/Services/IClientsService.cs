@@ -12,7 +12,12 @@ public interface IClientsService
     Task<ClientAbuseDto?> GetAbuseAsync(string ip, CancellationToken cancellationToken);
     Task<RequestLogArchive?> GetArchiveAsync(string ip, CancellationToken cancellationToken);
     Task<ReportRequestDto> ReportAsync(string ip, string? senderName, CancellationToken cancellationToken);
-    Task<ClientChangeDto> SetAsync(string ip, ServingChange serving, bool? favorite, CancellationToken cancellationToken);
+    Task<ClientChangeDto> SetAsync(
+        string ip,
+        ServingChange serving,
+        bool? favorite,
+        CancellationToken cancellationToken
+    );
     Task<ClientDelaysChangeDto> ResetResponseDelaysAsync(CancellationToken cancellationToken);
     Task<ClientDelaysChangeDto> RelearnDelaysAsync(CancellationToken cancellationToken);
 }

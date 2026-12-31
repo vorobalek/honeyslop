@@ -18,7 +18,9 @@ public sealed class RequestRules
     public void Apply(int maxTargetLength, string? staticExtensions, string? staticPattern)
     {
         MaxTargetLength = Math.Clamp(maxTargetLength, 1, Entry.TargetMaxLength);
-        StaticExtensions = staticExtensions is null ? StaticFileExtensions.Default : StaticFileExtensions.Parse(staticExtensions);
+        StaticExtensions = staticExtensions is null
+            ? StaticFileExtensions.Default
+            : StaticFileExtensions.Parse(staticExtensions);
         StaticPattern = string.IsNullOrWhiteSpace(staticPattern) ? null : staticPattern;
         if (StaticPattern is not null && !StaticFilePattern.TryCompile(StaticPattern, out _, out var problem))
             throw new InvalidOperationException($"STATIC_PATTERN: {problem}");
@@ -50,7 +52,7 @@ public sealed class RequestRules
             "PUT" => "PUT",
             "PATCH" => "PATCH",
             "DELETE" => "DELETE",
-            _ => null
+            _ => null,
         };
     }
 
@@ -97,9 +99,7 @@ public sealed class RequestRules
         var path = pathEnd >= 0 ? target[..pathEnd] : target;
         var segment = Uri.UnescapeDataString(path[(path.LastIndexOf('/') + 1)..]);
         var dot = segment.LastIndexOf('.');
-        return dot >= 0 && dot < segment.Length - 1
-            ? segment[(dot + 1)..].TrimEnd().ToLowerInvariant()
-            : null;
+        return dot >= 0 && dot < segment.Length - 1 ? segment[(dot + 1)..].TrimEnd().ToLowerInvariant() : null;
     }
 
     private sealed record Cached<T>(string Text, T Value);

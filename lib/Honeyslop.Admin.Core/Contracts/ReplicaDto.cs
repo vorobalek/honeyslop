@@ -1,4 +1,3 @@
 namespace Honeyslop.Admin.Core.Contracts;
 
-public sealed record ReplicaDto(string Name,
-    string? Commit);
+public sealed record ReplicaDto(string Name, string? Commit);

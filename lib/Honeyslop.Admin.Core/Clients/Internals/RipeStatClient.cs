@@ -2,8 +2,7 @@ using System.Text.Json;
 
 namespace Honeyslop.Admin.Core.Clients.Internals;
 
-internal sealed class RipeStatClient(HttpClient httpClient,
-    IUserAgentProvider userAgentProvider) : IRipeStatClient
+internal sealed class RipeStatClient(HttpClient httpClient, IUserAgentProvider userAgentProvider) : IRipeStatClient
 {
     public static readonly Uri BaseAddress = new("https://stat.ripe.net/data/");
 
@@ -11,7 +10,8 @@ internal sealed class RipeStatClient(HttpClient httpClient,
     {
         using var request = new HttpRequestMessage(
             HttpMethod.Get,
-            $"{dataCall}/data.json?resource={Uri.EscapeDataString(resource)}&sourceapp=honeyslop");
+            $"{dataCall}/data.json?resource={Uri.EscapeDataString(resource)}&sourceapp=honeyslop"
+        );
         request.Headers.TryAddWithoutValidation("User-Agent", await userAgentProvider.GetAsync(cancellationToken));
         using var response = await httpClient.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();

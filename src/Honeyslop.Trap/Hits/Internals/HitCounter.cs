@@ -31,11 +31,13 @@ internal sealed class HitCounter : IHitCounter
         _batches.AddOrUpdate(
             added.EntryId,
             static (_, x) => x,
-            static (_, batch, x) => batch with
-            {
-                Count = batch.Count + x.Count,
-                LastHitAt = x.LastHitAt > batch.LastHitAt ? x.LastHitAt : batch.LastHitAt
-            },
-            added);
+            static (_, batch, x) =>
+                batch with
+                {
+                    Count = batch.Count + x.Count,
+                    LastHitAt = x.LastHitAt > batch.LastHitAt ? x.LastHitAt : batch.LastHitAt,
+                },
+            added
+        );
     }
 }

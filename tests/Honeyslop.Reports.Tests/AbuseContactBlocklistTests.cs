@@ -7,11 +7,12 @@ public sealed class AbuseContactBlocklistTests
     public void Parse_SplitsTrimsLowersAndDropsRepeats()
     {
         CollectionAssert.AreEqual(
-            new[]
-            {
-                "abuse@bouncing.example", "@spam.example"
-            },
-            AbuseContactBlocklist.Parse([" Abuse@Bouncing.example;@spam.example\n\n abuse@bouncing.example, ", "@SPAM.example"]));
+            new[] { "abuse@bouncing.example", "@spam.example" },
+            AbuseContactBlocklist.Parse([
+                " Abuse@Bouncing.example;@spam.example\n\n abuse@bouncing.example, ",
+                "@SPAM.example",
+            ])
+        );
     }
 
     [TestMethod]
@@ -30,17 +31,18 @@ public sealed class AbuseContactBlocklistTests
     public void Candidates_AreEachAddressAndItsDomain()
     {
         CollectionAssert.AreEqual(
-            new[]
-            {
-                "abuse@bouncing.example", "@bouncing.example", "noc@bouncing.example", "postmaster"
-            },
-            AbuseContactBlocklist.Candidates([" Abuse@Bouncing.example", "noc@bouncing.example", "postmaster"]));
+            new[] { "abuse@bouncing.example", "@bouncing.example", "noc@bouncing.example", "postmaster" },
+            AbuseContactBlocklist.Candidates([" Abuse@Bouncing.example", "noc@bouncing.example", "postmaster"])
+        );
     }
 
     [TestMethod]
     public void Problem_NamesTheFirstEntryThatIsNeitherAnAddressNorADomain()
     {
         Assert.IsNull(AbuseContactBlocklist.Problem(["abuse@bouncing.example", "@spam.example"]));
-        StringAssert.Contains(AbuseContactBlocklist.Problem(["abuse@bouncing.example", "bouncing.example"]), "bouncing.example");
+        StringAssert.Contains(
+            AbuseContactBlocklist.Problem(["abuse@bouncing.example", "bouncing.example"]),
+            "bouncing.example"
+        );
     }
 }

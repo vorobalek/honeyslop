@@ -34,12 +34,48 @@ public sealed class AbuseReportRepositoryTests : DatabaseTests
         await using var scope = Database.CreateScope();
         var repository = scope.Reports();
 
-        var first = await repository.TryClaimNextAsync("reporter-a", now, now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
-        var whileAlive = await repository.TryClaimNextAsync("reporter-b", now.AddSeconds(30), now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
+        var first = await repository.TryClaimNextAsync(
+            "reporter-a",
+            now,
+            now.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
+        var whileAlive = await repository.TryClaimNextAsync(
+            "reporter-b",
+            now.AddSeconds(30),
+            now.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
         var later = now.AddMinutes(3);
-        var takenOver = await repository.TryClaimNextAsync("reporter-b", later, later.AddMinutes(-2), MaxAttempts, CancellationToken.None);
-        var lateCompletion = await repository.CompleteAsync(first!.Id, "reporter-a", "<late@test>", "late <a@test>", 1, 10, later, CancellationToken.None);
-        var completion = await repository.CompleteAsync(first.Id, "reporter-b", "<sent@test>", "\"Example Sender\" <security@example.test>", 2, 20, later, CancellationToken.None);
+        var takenOver = await repository.TryClaimNextAsync(
+            "reporter-b",
+            later,
+            later.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
+        var lateCompletion = await repository.CompleteAsync(
+            first!.Id,
+            "reporter-a",
+            "<late@test>",
+            "late <a@test>",
+            1,
+            10,
+            later,
+            CancellationToken.None
+        );
+        var completion = await repository.CompleteAsync(
+            first.Id,
+            "reporter-b",
+            "<sent@test>",
+            "\"Example Sender\" <security@example.test>",
+            2,
+            20,
+            later,
+            CancellationToken.None
+        );
         var stored = (await repository.GetByClientAsync(clientIp, CancellationToken.None)).Single();
 
         Assert.AreEqual(clientIp, first.ClientIp);
@@ -64,10 +100,35 @@ public sealed class AbuseReportRepositoryTests : DatabaseTests
         await using var scope = Database.CreateScope();
         var repository = scope.Reports();
 
-        var claimed = await repository.TryClaimNextAsync("reporter", now, now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
-        await repository.RetryAsync(claimed!.Id, "reporter", "421 try later", now.AddMinutes(1), now, CancellationToken.None);
-        var tooEarly = await repository.TryClaimNextAsync("reporter", now.AddSeconds(30), now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
-        var onTime = await repository.TryClaimNextAsync("reporter", now.AddMinutes(1), now, MaxAttempts, CancellationToken.None);
+        var claimed = await repository.TryClaimNextAsync(
+            "reporter",
+            now,
+            now.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
+        await repository.RetryAsync(
+            claimed!.Id,
+            "reporter",
+            "421 try later",
+            now.AddMinutes(1),
+            now,
+            CancellationToken.None
+        );
+        var tooEarly = await repository.TryClaimNextAsync(
+            "reporter",
+            now.AddSeconds(30),
+            now.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
+        var onTime = await repository.TryClaimNextAsync(
+            "reporter",
+            now.AddMinutes(1),
+            now,
+            MaxAttempts,
+            CancellationToken.None
+        );
 
         Assert.IsNull(tooEarly);
         Assert.AreEqual(claimed.Id, onTime!.Id);
@@ -86,11 +147,25 @@ public sealed class AbuseReportRepositoryTests : DatabaseTests
         for (var attempt = 0; attempt < MaxAttempts; attempt++)
         {
             var at = now.AddMinutes(attempt * 5);
-            Assert.IsNotNull(await repository.TryClaimNextAsync($"reporter-{attempt}", at, at.AddMinutes(-2), MaxAttempts, CancellationToken.None));
+            Assert.IsNotNull(
+                await repository.TryClaimNextAsync(
+                    $"reporter-{attempt}",
+                    at,
+                    at.AddMinutes(-2),
+                    MaxAttempts,
+                    CancellationToken.None
+                )
+            );
         }
 
         var end = now.AddMinutes(MaxAttempts * 5);
-        var exhausted = await repository.TryClaimNextAsync("reporter", end, end.AddMinutes(-2), MaxAttempts, CancellationToken.None);
+        var exhausted = await repository.TryClaimNextAsync(
+            "reporter",
+            end,
+            end.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
         var failed = await repository.FailExhaustedAsync(MaxAttempts, end.AddMinutes(-2), end, CancellationToken.None);
         var stored = (await repository.GetByClientAsync(clientIp, CancellationToken.None)).Single();
 
@@ -110,13 +185,53 @@ public sealed class AbuseReportRepositoryTests : DatabaseTests
 
         for (var index = 0; index < 4; index++)
             await AddAsync(Report(UniqueIp(), now));
-        var sending = await repository.TryClaimNextAsync("reporter", now, now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
-        var retrying = await repository.TryClaimNextAsync("reporter", now, now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
-        var sent = await repository.TryClaimNextAsync("reporter", now, now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
-        await repository.RetryAsync(retrying!.Id, "reporter", "421 try later", now.AddMinutes(1), now, CancellationToken.None);
-        await repository.CompleteAsync(sent!.Id, "reporter", "<sent@test>", "security@example.test", 1, 1, now, CancellationToken.None);
+        var sending = await repository.TryClaimNextAsync(
+            "reporter",
+            now,
+            now.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
+        var retrying = await repository.TryClaimNextAsync(
+            "reporter",
+            now,
+            now.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
+        var sent = await repository.TryClaimNextAsync(
+            "reporter",
+            now,
+            now.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
+        await repository.RetryAsync(
+            retrying!.Id,
+            "reporter",
+            "421 try later",
+            now.AddMinutes(1),
+            now,
+            CancellationToken.None
+        );
+        await repository.CompleteAsync(
+            sent!.Id,
+            "reporter",
+            "<sent@test>",
+            "security@example.test",
+            1,
+            1,
+            now,
+            CancellationToken.None
+        );
         await AddAsync(Report(UniqueIp(), now));
-        var failed = await repository.TryClaimNextAsync("reporter", now, now.AddMinutes(-2), MaxAttempts, CancellationToken.None);
+        var failed = await repository.TryClaimNextAsync(
+            "reporter",
+            now,
+            now.AddMinutes(-2),
+            MaxAttempts,
+            CancellationToken.None
+        );
         await repository.FailAsync(failed!.Id, "reporter", "550 rejected", now, CancellationToken.None);
         var after = await repository.CountByStateAsync(CancellationToken.None);
 
@@ -137,7 +252,9 @@ public sealed class AbuseReportRepositoryTests : DatabaseTests
         await AddAsync(Report(UniqueIp(), now));
 
         await using var scope = Database.CreateScope();
-        var found = await scope.Reports().GetByMessageIdsAsync([messageId, "unknown@example.test"], CancellationToken.None);
+        var found = await scope
+            .Reports()
+            .GetByMessageIdsAsync([messageId, "unknown@example.test"], CancellationToken.None);
 
         Assert.AreEqual(report.Id, found.Single().Id);
     }
@@ -159,7 +276,7 @@ public sealed class AbuseReportRepositoryTests : DatabaseTests
             RequestedBy = "test",
             Status = AbuseReportStatus.Pending,
             CreatedAt = now,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
     }
 

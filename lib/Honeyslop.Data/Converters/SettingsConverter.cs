@@ -48,15 +48,17 @@ internal static class SettingsConverter
             UserAgent = values.GetValueOrDefault(UserAgent),
             ResponseDelayMilliseconds = ReadOptionalInteger(values, ResponseDelayMilliseconds),
             AutoDelayEnabled = ReadFlag(values, AutoDelayEnabled, defaults.AutoDelayEnabled),
-            AutoDelayMinMilliseconds = ReadOptionalInteger(values, AutoDelayMinMilliseconds) ?? defaults.AutoDelayMinMilliseconds,
-            AutoDelayMaxMilliseconds = ReadOptionalInteger(values, AutoDelayMaxMilliseconds) ?? defaults.AutoDelayMaxMilliseconds,
+            AutoDelayMinMilliseconds = ReadOptionalInteger(values, AutoDelayMinMilliseconds)
+                ?? defaults.AutoDelayMinMilliseconds,
+            AutoDelayMaxMilliseconds = ReadOptionalInteger(values, AutoDelayMaxMilliseconds)
+                ?? defaults.AutoDelayMaxMilliseconds,
             NoiseEnabled = ReadFlag(values, NoiseEnabled, defaults.NoiseEnabled),
             StaticExtensions = values.GetValueOrDefault(StaticExtensions),
             StaticPattern = values.GetValueOrDefault(StaticPattern),
             StaticAnswer = ReadEnum(values, StaticAnswerKind, defaults.StaticAnswer),
             StaticStatus = ReadOptionalInteger(values, StaticStatus) ?? defaults.StaticStatus,
             StaticEntryId = ReadId(values, StaticEntryId),
-            StaticNoise = ReadEnum(values, StaticNoise, defaults.StaticNoise)
+            StaticNoise = ReadEnum(values, StaticNoise, defaults.StaticNoise),
         };
     }
 
@@ -85,25 +87,18 @@ internal static class SettingsConverter
             [StaticAnswerKind] = settings.StaticAnswer.ToString(),
             [StaticStatus] = settings.StaticStatus.ToString(CultureInfo.InvariantCulture),
             [StaticEntryId] = settings.StaticEntryId?.ToString(CultureInfo.InvariantCulture),
-            [StaticNoise] = settings.StaticNoise.ToString()
+            [StaticNoise] = settings.StaticNoise.ToString(),
         };
     }
 
     public static UserSettings ToUserSettings(string userId, IReadOnlyDictionary<string, string> values)
     {
-        return new UserSettings
-        {
-            UserId = userId,
-            SenderName = values.GetValueOrDefault(SenderName)
-        };
+        return new UserSettings { UserId = userId, SenderName = values.GetValueOrDefault(SenderName) };
     }
 
     public static Dictionary<string, string?> ToValues(UserSettings settings)
     {
-        return new Dictionary<string, string?>(StringComparer.Ordinal)
-        {
-            [SenderName] = settings.SenderName
-        };
+        return new Dictionary<string, string?>(StringComparer.Ordinal) { [SenderName] = settings.SenderName };
     }
 
     private static string Seconds(TimeSpan duration)
@@ -113,16 +108,15 @@ internal static class SettingsConverter
 
     private static bool ReadFlag(IReadOnlyDictionary<string, string> values, string key, bool fallback)
     {
-        return values.TryGetValue(key, out var value) && bool.TryParse(value, out var parsed)
-            ? parsed
-            : fallback;
+        return values.TryGetValue(key, out var value) && bool.TryParse(value, out var parsed) ? parsed : fallback;
     }
 
     private static TimeSpan ReadSeconds(IReadOnlyDictionary<string, string> values, string key, TimeSpan fallback)
     {
-        return values.TryGetValue(key, out var value) &&
-               long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds) &&
-               seconds >= 0
+        return
+            values.TryGetValue(key, out var value)
+            && long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)
+            && seconds >= 0
             ? TimeSpan.FromSeconds(seconds)
             : fallback;
     }
@@ -130,23 +124,27 @@ internal static class SettingsConverter
     private static T ReadEnum<T>(IReadOnlyDictionary<string, string> values, string key, T fallback)
         where T : struct, Enum
     {
-        return values.TryGetValue(key, out var value) && Enum.TryParse<T>(value, out var parsed) && Enum.IsDefined(parsed)
+        return
+            values.TryGetValue(key, out var value) && Enum.TryParse<T>(value, out var parsed) && Enum.IsDefined(parsed)
             ? parsed
             : fallback;
     }
 
     private static long? ReadId(IReadOnlyDictionary<string, string> values, string key)
     {
-        return values.TryGetValue(key, out var value) && long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+        return
+            values.TryGetValue(key, out var value)
+            && long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
             ? id
             : null;
     }
 
     private static int? ReadOptionalInteger(IReadOnlyDictionary<string, string> values, string key)
     {
-        return values.TryGetValue(key, out var value) &&
-               int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) &&
-               number >= 0
+        return
+            values.TryGetValue(key, out var value)
+            && int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number)
+            && number >= 0
             ? number
             : null;
     }

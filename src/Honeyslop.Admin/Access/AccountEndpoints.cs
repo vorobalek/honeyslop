@@ -9,11 +9,9 @@ internal static class AccountEndpoints
     public static IResult SignIn(string? returnUrl)
     {
         return Results.Challenge(
-            new AuthenticationProperties
-            {
-                RedirectUri = LocalUrlOrRoot(returnUrl)
-            },
-            [OpenIdConnectDefaults.AuthenticationScheme]);
+            new AuthenticationProperties { RedirectUri = LocalUrlOrRoot(returnUrl) },
+            [OpenIdConnectDefaults.AuthenticationScheme]
+        );
     }
 
     public static async Task<IResult> SignOutAsync(HttpContext httpContext)

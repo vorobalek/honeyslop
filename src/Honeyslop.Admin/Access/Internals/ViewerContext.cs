@@ -8,9 +8,10 @@ internal sealed class ViewerContext(IHttpContextAccessor httpContextAccessor) : 
 {
     private ClaimsPrincipal? _user;
 
-    public ViewerDto Viewer => (_user ?? httpContextAccessor.HttpContext?.User) is { } user
-        ? new ViewerDto(user.UserId, user.DisplayName, user.CanOperate)
-        : ViewerDto.Anonymous;
+    public ViewerDto Viewer =>
+        (_user ?? httpContextAccessor.HttpContext?.User) is { } user
+            ? new ViewerDto(user.UserId, user.DisplayName, user.CanOperate)
+            : ViewerDto.Anonymous;
 
     public void Use(ClaimsPrincipal user)
     {

@@ -23,7 +23,10 @@ public sealed class ResponseHeaderRulesTests
     public void CleanValue_KeepsWhatFits()
     {
         Assert.AreEqual("PHP/8.1Injected", ResponseHeaderRules.CleanValue(" PHP/8.1\r\nInjected \u2713"));
-        Assert.AreEqual(ResponseHeader.ValueMaxLength, ResponseHeaderRules.CleanValue(new string('a', ResponseHeader.ValueMaxLength + 1)).Length);
+        Assert.AreEqual(
+            ResponseHeader.ValueMaxLength,
+            ResponseHeaderRules.CleanValue(new string('a', ResponseHeader.ValueMaxLength + 1)).Length
+        );
     }
 
     [TestMethod]

@@ -40,20 +40,23 @@ public sealed class SettingsRepositoryTests : DatabaseTests
             StaticAnswer = StaticAnswer.Noise,
             StaticStatus = 403,
             StaticEntryId = 12,
-            StaticNoise = NoiseTier.Tier3
+            StaticNoise = NoiseTier.Tier3,
         };
         await repository.SaveAsync(saved, DateTimeOffset.UtcNow, CancellationToken.None);
-        await repository.SaveAsync(saved with
-        {
-            GenerationEnabled = true
-        }, DateTimeOffset.UtcNow, CancellationToken.None);
+        await repository.SaveAsync(
+            saved with
+            {
+                GenerationEnabled = true,
+            },
+            DateTimeOffset.UtcNow,
+            CancellationToken.None
+        );
 
         await using var readScope = Database.CreateScope();
-        var loaded = await readScope.ServiceProvider.GetRequiredService<ISettingsRepository>().GetAsync(null, CancellationToken.None);
-        Assert.AreEqual(saved with
-        {
-            GenerationEnabled = true
-        }, loaded.Honeyslop);
+        var loaded = await readScope
+            .ServiceProvider.GetRequiredService<ISettingsRepository>()
+            .GetAsync(null, CancellationToken.None);
+        Assert.AreEqual(saved with { GenerationEnabled = true }, loaded.Honeyslop);
     }
 
     [TestMethod]
@@ -63,17 +66,10 @@ public sealed class SettingsRepositoryTests : DatabaseTests
         var other = $"user-{Unique.String(8)}";
         var now = DateTimeOffset.UtcNow;
 
-        await SaveAsync(new UserSettings
-        {
-            UserId = user,
-            SenderName = "Example Researcher, security team"
-        }, now);
+        await SaveAsync(new UserSettings { UserId = user, SenderName = "Example Researcher, security team" }, now);
         var saved = await GetAsync(user);
         var otherUser = await GetAsync(other);
-        await SaveAsync(new UserSettings
-        {
-            UserId = user
-        }, now);
+        await SaveAsync(new UserSettings { UserId = user }, now);
         var cleared = await GetAsync(user);
 
         Assert.AreEqual("Example Researcher, security team", saved.User?.SenderName);
@@ -88,15 +84,15 @@ public sealed class SettingsRepositoryTests : DatabaseTests
         var names = Enumerable.Range(0, 6).Select(i => $"Example Researcher {i}").ToArray();
         var go = new TaskCompletionSource();
 
-        var saving = names.Select(name => Task.Run(async () =>
-        {
-            await go.Task;
-            await SaveAsync(new UserSettings
-            {
-                UserId = user,
-                SenderName = name
-            }, DateTimeOffset.UtcNow);
-        })).ToArray();
+        var saving = names
+            .Select(name =>
+                Task.Run(async () =>
+                {
+                    await go.Task;
+                    await SaveAsync(new UserSettings { UserId = user, SenderName = name }, DateTimeOffset.UtcNow);
+                })
+            )
+            .ToArray();
         go.SetResult();
         await Task.WhenAll(saving);
 
@@ -106,12 +102,16 @@ public sealed class SettingsRepositoryTests : DatabaseTests
     private async Task SaveAsync(UserSettings settings, DateTimeOffset now)
     {
         await using var scope = Database.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<ISettingsRepository>().SaveAsync(settings, now, CancellationToken.None);
+        await scope
+            .ServiceProvider.GetRequiredService<ISettingsRepository>()
+            .SaveAsync(settings, now, CancellationToken.None);
     }
 
     private async Task<Settings> GetAsync(string userId)
     {
         await using var scope = Database.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<ISettingsRepository>().GetAsync(userId, CancellationToken.None);
+        return await scope
+            .ServiceProvider.GetRequiredService<ISettingsRepository>()
+            .GetAsync(userId, CancellationToken.None);
     }
 }

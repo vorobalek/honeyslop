@@ -10,21 +10,23 @@ internal sealed class ClientNoiseRepository(ApplicationDbContext dbContext) : IC
 {
     public Task<ClientNoise[]> GetAllAsync(CancellationToken cancellationToken)
     {
-        return dbContext
-            .ClientNoises
-            .AsNoTracking()
-            .ToArrayAsync(cancellationToken);
+        return dbContext.ClientNoises.AsNoTracking().ToArrayAsync(cancellationToken);
     }
 
     public Task<ClientNoise?> GetOrDefaultAsync(string clientIp, CancellationToken cancellationToken)
     {
         return dbContext
-            .ClientNoises
-            .AsNoTracking()
+            .ClientNoises.AsNoTracking()
             .SingleOrDefaultAsync(x => x.ClientIp == clientIp, cancellationToken);
     }
 
-    public async Task SetAsync(string clientIp, NoiseTier? tier, string? changedBy, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task SetAsync(
+        string clientIp,
+        NoiseTier? tier,
+        string? changedBy,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
     {
         var changer = changedBy?.Truncate(Entry.ChangedByMaxLength);
         if (tier is not { } chosen)
@@ -40,7 +42,7 @@ internal sealed class ClientNoiseRepository(ApplicationDbContext dbContext) : IC
             ClientIp = clientIp,
             Tier = chosen,
             ChangedBy = changer,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
         await dbContext.ClientNoises.AddAsync(added, cancellationToken);
         try
@@ -54,16 +56,23 @@ internal sealed class ClientNoiseRepository(ApplicationDbContext dbContext) : IC
         }
     }
 
-    private Task<int> UpdateAsync(string clientIp, NoiseTier tier, string? changedBy, DateTimeOffset now, CancellationToken cancellationToken)
+    private Task<int> UpdateAsync(
+        string clientIp,
+        NoiseTier tier,
+        string? changedBy,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
     {
         return dbContext
-            .ClientNoises
-            .Where(x => x.ClientIp == clientIp)
+            .ClientNoises.Where(x => x.ClientIp == clientIp)
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(x => x.Tier, tier)
-                    .SetProperty(x => x.ChangedBy, changedBy)
-                    .SetProperty(x => x.UpdatedAt, now),
-                cancellationToken);
+                setters =>
+                    setters
+                        .SetProperty(x => x.Tier, tier)
+                        .SetProperty(x => x.ChangedBy, changedBy)
+                        .SetProperty(x => x.UpdatedAt, now),
+                cancellationToken
+            );
     }
 }

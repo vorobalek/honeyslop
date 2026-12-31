@@ -10,5 +10,5 @@ public enum RecordKind
     Contacts,
     Settings,
     Generators,
-    Versions
+    Versions,
 }

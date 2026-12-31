@@ -8,7 +8,8 @@ internal sealed partial class WhoisLookup(
     IRipeStatClient ripeStatClient,
     IClientWhoisRepository repository,
     IServerTimeRepository serverTime,
-    ILogger<WhoisLookup> logger) : IWhoisLookup
+    ILogger<WhoisLookup> logger
+) : IWhoisLookup
 {
     public static readonly TimeSpan RefreshAfter = TimeSpan.FromHours(12);
 
@@ -31,9 +32,11 @@ internal sealed partial class WhoisLookup(
             await repository.SaveAsync(clientIp, JsonSerializer.Serialize(info), now, cancellationToken);
             return info;
         }
-        catch (Exception exception) when (cached is not null &&
-                                          exception is HttpRequestException or JsonException or TaskCanceledException &&
-                                          !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
+            when (cached is not null
+                && exception is HttpRequestException or JsonException or TaskCanceledException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
             LogRefreshFailed(logger, clientIp, exception);
             return cached;

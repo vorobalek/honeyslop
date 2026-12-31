@@ -13,5 +13,6 @@ public interface IClientSettingsRepository
         bool? favorite,
         string? changedBy,
         DateTimeOffset now,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 }

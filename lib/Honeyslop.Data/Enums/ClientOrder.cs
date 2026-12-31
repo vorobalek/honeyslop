@@ -8,5 +8,5 @@ public enum ClientOrder
     Hosts,
     Targets,
     FirstSeenAt,
-    LastUserAgent
+    LastUserAgent,
 }

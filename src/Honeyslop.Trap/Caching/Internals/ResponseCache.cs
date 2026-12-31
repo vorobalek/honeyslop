@@ -20,10 +20,7 @@ internal sealed class ResponseCache : IResponseCache, IDisposable
     public ResponseCache(IOptions<TrapOptions> options)
     {
         _duration = options.Value.MemoryCacheDuration;
-        _cache = new MemoryCache(new MemoryCacheOptions
-        {
-            SizeLimit = options.Value.MemoryCacheSizeLimit
-        });
+        _cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = options.Value.MemoryCacheSizeLimit });
     }
 
     public void Dispose()
@@ -57,14 +54,9 @@ internal sealed class ResponseCache : IResponseCache, IDisposable
                 {
                     AbsoluteExpirationRelativeToNow = _duration,
                     Size = response.Body.Length + 1024,
-                    PostEvictionCallbacks =
-                    {
-                        new PostEvictionCallbackRegistration
-                        {
-                            EvictionCallback = Forget
-                        }
-                    }
-                });
+                    PostEvictionCallbacks = { new PostEvictionCallbackRegistration { EvictionCallback = Forget } },
+                }
+            );
         }
     }
 
@@ -73,9 +65,11 @@ internal sealed class ResponseCache : IResponseCache, IDisposable
         lock (_lock)
         {
             _version++;
-            if (_keys.TryRemove(entryId, out var key) &&
-                _cache.TryGetValue(key, out CachedResponse? cached) &&
-                cached!.EntryId == entryId)
+            if (
+                _keys.TryRemove(entryId, out var key)
+                && _cache.TryGetValue(key, out CachedResponse? cached)
+                && cached!.EntryId == entryId
+            )
                 _cache.Remove(key);
         }
     }

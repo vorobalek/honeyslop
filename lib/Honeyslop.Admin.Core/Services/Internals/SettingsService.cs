@@ -24,7 +24,8 @@ internal sealed partial class SettingsService(
     IOptions<RequestRules> requestRules,
     IEntryRepository entryRepository,
     IAccessGuard access,
-    IServerTimeRepository serverTime) : ISettingsService
+    IServerTimeRepository serverTime
+) : ISettingsService
 {
     public async Task<SettingsDto> GetAsync(CancellationToken cancellationToken)
     {
@@ -38,7 +39,8 @@ internal sealed partial class SettingsService(
             StaticFileExtensions.Format(requestRules.Value.StaticExtensions),
             requestRules.Value.StaticPattern,
             viewer.CanOperate ? reportOptions.Value.DefaultSenderName : null,
-            settings.User?.SenderName);
+            settings.User?.SenderName
+        );
     }
 
     public async Task<SettingsSaveDto> SaveAsync(HoneyslopSettings settings, CancellationToken cancellationToken)
@@ -48,15 +50,22 @@ internal sealed partial class SettingsService(
         {
             UserAgent = string.IsNullOrWhiteSpace(settings.UserAgent) ? null : settings.UserAgent.Trim(),
             StaticExtensions = CleanExtensions(settings.StaticExtensions),
-            StaticPattern = string.IsNullOrWhiteSpace(settings.StaticPattern) ? null : settings.StaticPattern.Trim()
+            StaticPattern = string.IsNullOrWhiteSpace(settings.StaticPattern) ? null : settings.StaticPattern.Trim(),
         };
         var errors = Validate(settings);
-        if (settings.StaticAnswer == StaticAnswer.Entry && await StaticEntryProblemAsync(settings.StaticEntryId, cancellationToken) is { } problem)
+        if (
+            settings.StaticAnswer == StaticAnswer.Entry
+            && await StaticEntryProblemAsync(settings.StaticEntryId, cancellationToken) is { } problem
+        )
             errors[nameof(settings.StaticEntryId)] = problem;
         if (errors.Count > 0)
             return new SettingsSaveDto(errors, null);
 
-        await settingsRepository.SaveAsync(settings, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
+        await settingsRepository.SaveAsync(
+            settings,
+            await serverTime.GetNowAsync(cancellationToken),
+            cancellationToken
+        );
         publicView.Reset();
         return new SettingsSaveDto(errors, await cacheMaintenance.RunAsync(settings, cancellationToken));
     }
@@ -67,18 +76,20 @@ internal sealed partial class SettingsService(
         if (access.Viewer.UserId is not { } userId)
             throw new AccessDeniedException("Personal settings need a signed-in user.");
         var cleaned = SenderName.Clean(senderName);
-        await settingsRepository.SaveAsync(new UserSettings
-        {
-            UserId = userId,
-            SenderName = cleaned
-        }, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
+        await settingsRepository.SaveAsync(
+            new UserSettings { UserId = userId, SenderName = cleaned },
+            await serverTime.GetNowAsync(cancellationToken),
+            cancellationToken
+        );
         return cleaned;
     }
 
     private string? CleanExtensions(string? text)
     {
         var extensions = StaticFileExtensions.Parse(text ?? string.Empty);
-        return extensions.Count == 0 || extensions.SetEquals(requestRules.Value.StaticExtensions) ? null : StaticFileExtensions.Format(extensions);
+        return extensions.Count == 0 || extensions.SetEquals(requestRules.Value.StaticExtensions)
+            ? null
+            : StaticFileExtensions.Format(extensions);
     }
 
     private async Task<string?> StaticEntryProblemAsync(long? id, CancellationToken cancellationToken)
@@ -108,20 +119,32 @@ internal sealed partial class SettingsService(
         if (settings.RequestRetention < TimeSpan.Zero)
             errors[nameof(settings.RequestRetention)] = "Must be zero or positive.";
         if (settings.ResponseDelayMilliseconds is < 0 or > Entry.ResponseDelayMaxMilliseconds)
-            errors[nameof(settings.ResponseDelayMilliseconds)] = $"Must be from 0 to {Entry.ResponseDelayMaxMilliseconds} milliseconds.";
-        if (settings.AutoDelayMinMilliseconds < 0 || settings.AutoDelayMinMilliseconds >= settings.AutoDelayMaxMilliseconds)
+            errors[nameof(settings.ResponseDelayMilliseconds)] =
+                $"Must be from 0 to {Entry.ResponseDelayMaxMilliseconds} milliseconds.";
+        if (
+            settings.AutoDelayMinMilliseconds < 0
+            || settings.AutoDelayMinMilliseconds >= settings.AutoDelayMaxMilliseconds
+        )
             errors[nameof(settings.AutoDelayMinMilliseconds)] = "Must be zero or more and below the maximum.";
         if (settings.AutoDelayMaxMilliseconds > Entry.ResponseDelayMaxMilliseconds)
-            errors[nameof(settings.AutoDelayMaxMilliseconds)] = $"Must be at most {Entry.ResponseDelayMaxMilliseconds} milliseconds.";
+            errors[nameof(settings.AutoDelayMaxMilliseconds)] =
+                $"Must be at most {Entry.ResponseDelayMaxMilliseconds} milliseconds.";
         if (settings.UserAgent is not null && !UserAgentHeader.IsValid(settings.UserAgent))
             errors[nameof(settings.UserAgent)] = "Must be a valid User-Agent header of at most 512 characters.";
         if (settings.StaticExtensions?.Length > StaticFileExtensions.MaxLength)
             errors[nameof(settings.StaticExtensions)] = $"Must be at most {StaticFileExtensions.MaxLength} characters.";
-        else if (settings.StaticExtensions is not null && StaticFileExtensions.Parse(settings.StaticExtensions).FirstOrDefault(x => !Extension().IsMatch(x)) is { } wrong)
+        else if (
+            settings.StaticExtensions is not null
+            && StaticFileExtensions.Parse(settings.StaticExtensions).FirstOrDefault(x => !Extension().IsMatch(x))
+                is { } wrong
+        )
             errors[nameof(settings.StaticExtensions)] = $"\"{wrong}\" is not an extension, separate them with commas.";
         if (settings.StaticPattern?.Length > StaticFilePattern.MaxLength)
             errors[nameof(settings.StaticPattern)] = $"Must be at most {StaticFilePattern.MaxLength} characters.";
-        else if (settings.StaticPattern is not null && !StaticFilePattern.TryCompile(settings.StaticPattern, out _, out var problem))
+        else if (
+            settings.StaticPattern is not null
+            && !StaticFilePattern.TryCompile(settings.StaticPattern, out _, out var problem)
+        )
             errors[nameof(settings.StaticPattern)] = problem;
         if (!Enum.IsDefined(settings.StaticAnswer))
             errors[nameof(settings.StaticAnswer)] = "Must be a status, an entry or noise.";

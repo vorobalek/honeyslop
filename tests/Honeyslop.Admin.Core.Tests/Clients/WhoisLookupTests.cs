@@ -59,10 +59,7 @@ public sealed class WhoisLookupTests
     [TestMethod]
     public async Task LookupAsync_RipeStatFailsOnAStaleAnswer_ShowsTheStaleOne()
     {
-        var handler = new RipeStatHandler
-        {
-            Status = HttpStatusCode.ServiceUnavailable
-        };
+        var handler = new RipeStatHandler { Status = HttpStatusCode.ServiceUnavailable };
         var repository = new StoredWhois();
         repository.Store("8.8.8.8", Stored("stored/24"), Now.AddDays(-3));
 
@@ -74,13 +71,11 @@ public sealed class WhoisLookupTests
     [TestMethod]
     public async Task LookupAsync_RipeStatFailsWithNothingStored_Throws()
     {
-        var handler = new RipeStatHandler
-        {
-            Status = HttpStatusCode.ServiceUnavailable
-        };
+        var handler = new RipeStatHandler { Status = HttpStatusCode.ServiceUnavailable };
 
         await Assert.ThrowsExactlyAsync<HttpRequestException>(() =>
-            Lookup(handler, new StoredWhois()).LookupAsync("8.8.8.8", CancellationToken.None));
+            Lookup(handler, new StoredWhois()).LookupAsync("8.8.8.8", CancellationToken.None)
+        );
     }
 
     private static WhoisLookup Lookup(HttpMessageHandler handler, IClientWhoisRepository repository)
@@ -129,7 +124,7 @@ public sealed class WhoisLookupTests
             {
                 ClientIp = clientIp,
                 Info = info,
-                UpdatedAt = now
+                UpdatedAt = now,
             };
             return Task.CompletedTask;
         }
@@ -140,7 +135,7 @@ public sealed class WhoisLookupTests
             {
                 ClientIp = clientIp,
                 Info = JsonSerializer.Serialize(info),
-                UpdatedAt = updatedAt
+                UpdatedAt = updatedAt,
             };
         }
     }
@@ -151,7 +146,10 @@ public sealed class WhoisLookupTests
         public List<Uri> Requests { get; } = [];
         public List<string> UserAgents { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             lock (Requests)
             {
@@ -164,12 +162,11 @@ public sealed class WhoisLookupTests
                 "/data/prefix-overview/data.json" => RipeStatFixtures.PrefixOverview,
                 "/data/abuse-contact-finder/data.json" => RipeStatFixtures.AbuseContactFinder,
                 "/data/whois/data.json" => RipeStatFixtures.Whois,
-                _ => "{}"
+                _ => "{}",
             };
-            return Task.FromResult(new HttpResponseMessage(Status)
-            {
-                Content = new StringContent(body, Encoding.UTF8, "application/json")
-            });
+            return Task.FromResult(
+                new HttpResponseMessage(Status) { Content = new StringContent(body, Encoding.UTF8, "application/json") }
+            );
         }
     }
 }

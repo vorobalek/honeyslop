@@ -12,18 +12,21 @@ public static class OrderExtensions
         {
             return sort is null
                 ? (EntryOrder.Id, SortDirection.Desc)
-                : (sort.Column switch
-                {
-                    EntryColumn.Status => EntryOrder.Status,
-                    EntryColumn.Method => EntryOrder.Method,
-                    EntryColumn.Host => EntryOrder.Host,
-                    EntryColumn.Path => EntryOrder.Target,
-                    EntryColumn.Code => EntryOrder.ResponseStatus,
-                    EntryColumn.Size => EntryOrder.ResponseSize,
-                    EntryColumn.Hits => EntryOrder.Hits,
-                    EntryColumn.LastHit => EntryOrder.LastHitAt,
-                    _ => EntryOrder.Id
-                }, sort.Direction);
+                : (
+                    sort.Column switch
+                    {
+                        EntryColumn.Status => EntryOrder.Status,
+                        EntryColumn.Method => EntryOrder.Method,
+                        EntryColumn.Host => EntryOrder.Host,
+                        EntryColumn.Path => EntryOrder.Target,
+                        EntryColumn.Code => EntryOrder.ResponseStatus,
+                        EntryColumn.Size => EntryOrder.ResponseSize,
+                        EntryColumn.Hits => EntryOrder.Hits,
+                        EntryColumn.LastHit => EntryOrder.LastHitAt,
+                        _ => EntryOrder.Id,
+                    },
+                    sort.Direction
+                );
         }
     }
 
@@ -33,18 +36,21 @@ public static class OrderExtensions
         {
             return sort is null
                 ? (RequestOrder.ReceivedAt, SortDirection.Desc)
-                : (sort.Column switch
-                {
-                    RequestColumn.Client => RequestOrder.ClientIp,
-                    RequestColumn.Method => RequestOrder.Method,
-                    RequestColumn.Host => RequestOrder.Host,
-                    RequestColumn.Path => RequestOrder.Target,
-                    RequestColumn.Outcome => RequestOrder.Outcome,
-                    RequestColumn.Code => RequestOrder.ResponseStatus,
-                    RequestColumn.Duration => RequestOrder.DurationMs,
-                    RequestColumn.UserAgent => RequestOrder.UserAgent,
-                    _ => RequestOrder.ReceivedAt
-                }, sort.Direction);
+                : (
+                    sort.Column switch
+                    {
+                        RequestColumn.Client => RequestOrder.ClientIp,
+                        RequestColumn.Method => RequestOrder.Method,
+                        RequestColumn.Host => RequestOrder.Host,
+                        RequestColumn.Path => RequestOrder.Target,
+                        RequestColumn.Outcome => RequestOrder.Outcome,
+                        RequestColumn.Code => RequestOrder.ResponseStatus,
+                        RequestColumn.Duration => RequestOrder.DurationMs,
+                        RequestColumn.UserAgent => RequestOrder.UserAgent,
+                        _ => RequestOrder.ReceivedAt,
+                    },
+                    sort.Direction
+                );
         }
     }
 
@@ -54,16 +60,19 @@ public static class OrderExtensions
         {
             return sort is null
                 ? (ClientOrder.LastSeenAt, SortDirection.Desc)
-                : (sort.Column switch
-                {
-                    ClientColumn.Client => ClientOrder.ClientIp,
-                    ClientColumn.Requests => ClientOrder.Requests,
-                    ClientColumn.Hosts => ClientOrder.Hosts,
-                    ClientColumn.Paths => ClientOrder.Targets,
-                    ClientColumn.FirstSeen => ClientOrder.FirstSeenAt,
-                    ClientColumn.UserAgent => ClientOrder.LastUserAgent,
-                    _ => ClientOrder.LastSeenAt
-                }, sort.Direction);
+                : (
+                    sort.Column switch
+                    {
+                        ClientColumn.Client => ClientOrder.ClientIp,
+                        ClientColumn.Requests => ClientOrder.Requests,
+                        ClientColumn.Hosts => ClientOrder.Hosts,
+                        ClientColumn.Paths => ClientOrder.Targets,
+                        ClientColumn.FirstSeen => ClientOrder.FirstSeenAt,
+                        ClientColumn.UserAgent => ClientOrder.LastUserAgent,
+                        _ => ClientOrder.LastSeenAt,
+                    },
+                    sort.Direction
+                );
         }
     }
 
@@ -73,14 +82,17 @@ public static class OrderExtensions
         {
             return sort is null
                 ? (HoneytokenOrder.Id, SortDirection.Desc)
-                : (sort.Column switch
-                {
-                    HoneytokenColumn.Value => HoneytokenOrder.Value,
-                    HoneytokenColumn.Requests => HoneytokenOrder.Requests,
-                    HoneytokenColumn.LastSeen => HoneytokenOrder.LastSeenAt,
-                    HoneytokenColumn.By => HoneytokenOrder.CreatedBy,
-                    _ => HoneytokenOrder.Id
-                }, sort.Direction);
+                : (
+                    sort.Column switch
+                    {
+                        HoneytokenColumn.Value => HoneytokenOrder.Value,
+                        HoneytokenColumn.Requests => HoneytokenOrder.Requests,
+                        HoneytokenColumn.LastSeen => HoneytokenOrder.LastSeenAt,
+                        HoneytokenColumn.By => HoneytokenOrder.CreatedBy,
+                        _ => HoneytokenOrder.Id,
+                    },
+                    sort.Direction
+                );
         }
     }
 
@@ -90,18 +102,21 @@ public static class OrderExtensions
         {
             return sort is null
                 ? (ReportOrder.Id, SortDirection.Desc)
-                : (sort.Column switch
-                {
-                    ReportColumn.Client => ReportOrder.ClientIp,
-                    ReportColumn.By => ReportOrder.RequestedBy,
-                    ReportColumn.To => ReportOrder.Recipient,
-                    ReportColumn.Status => ReportOrder.Status,
-                    ReportColumn.Sent => ReportOrder.SentAt,
-                    ReportColumn.Requests => ReportOrder.AttachedRequests,
-                    ReportColumn.Attempts => ReportOrder.Attempts,
-                    ReportColumn.Error => ReportOrder.Error,
-                    _ => ReportOrder.Id
-                }, sort.Direction);
+                : (
+                    sort.Column switch
+                    {
+                        ReportColumn.Client => ReportOrder.ClientIp,
+                        ReportColumn.By => ReportOrder.RequestedBy,
+                        ReportColumn.To => ReportOrder.Recipient,
+                        ReportColumn.Status => ReportOrder.Status,
+                        ReportColumn.Sent => ReportOrder.SentAt,
+                        ReportColumn.Requests => ReportOrder.AttachedRequests,
+                        ReportColumn.Attempts => ReportOrder.Attempts,
+                        ReportColumn.Error => ReportOrder.Error,
+                        _ => ReportOrder.Id,
+                    },
+                    sort.Direction
+                );
         }
     }
 }

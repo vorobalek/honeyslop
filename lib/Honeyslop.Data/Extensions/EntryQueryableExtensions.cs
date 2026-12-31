@@ -30,15 +30,21 @@ internal static class EntryQueryableExtensions
                 EntryState.Ready => query.Where(x => x.Status == EntryStatus.Ready),
                 EntryState.Failed => query.Where(x => x.Status == EntryStatus.Failed),
                 EntryState.Expired => query.Where(x => x.Status == EntryStatus.Expired),
-                _ => query.Where(x => x.Status != EntryStatus.Expired)
+                _ => query.Where(x => x.Status != EntryStatus.Expired),
             };
 
             return origin switch
             {
-                EntryOrigin.Written => query.Where(x => x.ResponseStatus != null && x.Model == null && x.Generator == null),
-                EntryOrigin.Guided => query.Where(x => x.Guidance != null && (x.ResponseStatus == null || x.Model != null || x.Generator != null)),
-                EntryOrigin.Generated => query.Where(x => x.Guidance == null && (x.ResponseStatus == null || x.Model != null || x.Generator != null)),
-                _ => query
+                EntryOrigin.Written => query.Where(x =>
+                    x.ResponseStatus != null && x.Model == null && x.Generator == null
+                ),
+                EntryOrigin.Guided => query.Where(x =>
+                    x.Guidance != null && (x.ResponseStatus == null || x.Model != null || x.Generator != null)
+                ),
+                EntryOrigin.Generated => query.Where(x =>
+                    x.Guidance == null && (x.ResponseStatus == null || x.Model != null || x.Generator != null)
+                ),
+                _ => query,
             };
         }
 
@@ -47,10 +53,10 @@ internal static class EntryQueryableExtensions
             return query
                 .Where(x => x.Status != EntryStatus.Expired)
                 .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(x => x.Status, EntryStatus.Expired)
-                        .SetProperty(x => x.UpdatedAt, now),
-                    cancellationToken);
+                    setters =>
+                        setters.SetProperty(x => x.Status, EntryStatus.Expired).SetProperty(x => x.UpdatedAt, now),
+                    cancellationToken
+                );
         }
     }
 
@@ -66,7 +72,8 @@ internal static class EntryQueryableExtensions
             string? method,
             string? userAgent,
             DateTimeOffset? since,
-            DateTimeOffset? until)
+            DateTimeOffset? until
+        )
         {
             if (!string.IsNullOrWhiteSpace(clientIp))
             {
@@ -104,7 +111,9 @@ internal static class EntryQueryableExtensions
             if (!string.IsNullOrWhiteSpace(userAgent))
             {
                 var pattern = userAgent.Trim().ContainsPattern;
-                query = query.Where(x => x.UserAgent != null && EF.Functions.ILike(x.UserAgent, pattern, LikePatterns.Escape));
+                query = query.Where(x =>
+                    x.UserAgent != null && EF.Functions.ILike(x.UserAgent, pattern, LikePatterns.Escape)
+                );
             }
 
             if (since is not null)

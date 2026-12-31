@@ -24,22 +24,25 @@ public sealed class SettingsServiceTests
     [TestMethod]
     public async Task SaveAsync_TooShortClaimTimeout_IsRejectedAndNothingIsSaved()
     {
-        var save = await Service(Viewers.Operator).SaveAsync(
-            HoneyslopSettings.Default with
-            {
-                ClaimTimeout = TimeSpan.FromSeconds(5),
-                UserAgent = "bad\nagent"
-            },
-            CancellationToken.None);
+        var save = await Service(Viewers.Operator)
+            .SaveAsync(
+                HoneyslopSettings.Default with
+                {
+                    ClaimTimeout = TimeSpan.FromSeconds(5),
+                    UserAgent = "bad\nagent",
+                },
+                CancellationToken.None
+            );
 
         Assert.IsFalse(save.Saved);
         CollectionAssert.AreEquivalent(
-            new[]
-            {
-                nameof(HoneyslopSettings.ClaimTimeout), nameof(HoneyslopSettings.UserAgent)
-            },
-            save.Errors.Keys.ToArray());
-        _settings.Verify(x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+            new[] { nameof(HoneyslopSettings.ClaimTimeout), nameof(HoneyslopSettings.UserAgent) },
+            save.Errors.Keys.ToArray()
+        );
+        _settings.Verify(
+            x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
     }
 
     [TestMethod]
@@ -49,14 +52,14 @@ public sealed class SettingsServiceTests
             .Setup(x => x.RunAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new MaintenanceResultDto(1, 2, 3, 4));
 
-        var save = await Service(Viewers.Operator).SaveAsync(HoneyslopSettings.Default with
-        {
-            UserAgent = "  "
-        }, CancellationToken.None);
+        var save = await Service(Viewers.Operator)
+            .SaveAsync(HoneyslopSettings.Default with { UserAgent = "  " }, CancellationToken.None);
 
         Assert.IsTrue(save.Saved);
         Assert.AreEqual(new MaintenanceResultDto(1, 2, 3, 4), save.Maintenance);
-        _settings.Verify(x => x.SaveAsync(HoneyslopSettings.Default, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()));
+        _settings.Verify(x =>
+            x.SaveAsync(HoneyslopSettings.Default, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())
+        );
         _publicView.Verify(x => x.Reset());
     }
 
@@ -65,18 +68,23 @@ public sealed class SettingsServiceTests
     [DataRow(600_001)]
     public async Task SaveAsync_ResponseDelayOutOfRange_IsRejected(int milliseconds)
     {
-        var result = await Service(Viewers.Operator).SaveAsync(
-            HoneyslopSettings.Default with
-            {
-                ResponseDelayMilliseconds = milliseconds
-            },
-            CancellationToken.None);
+        var result = await Service(Viewers.Operator)
+            .SaveAsync(
+                HoneyslopSettings.Default with
+                {
+                    ResponseDelayMilliseconds = milliseconds,
+                },
+                CancellationToken.None
+            );
 
-        CollectionAssert.AreEqual(new[]
-        {
-            nameof(HoneyslopSettings.ResponseDelayMilliseconds)
-        }, result.Errors.Keys.ToArray());
-        _settings.Verify(x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        CollectionAssert.AreEqual(
+            new[] { nameof(HoneyslopSettings.ResponseDelayMilliseconds) },
+            result.Errors.Keys.ToArray()
+        );
+        _settings.Verify(
+            x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
     }
 
     [TestMethod]
@@ -85,60 +93,74 @@ public sealed class SettingsServiceTests
     [DataRow(0, 600_001, "AutoDelayMaxMilliseconds")]
     public async Task SaveAsync_WrongAutoDelayRange_IsRejected(int min, int max, string field)
     {
-        var result = await Service(Viewers.Operator).SaveAsync(
-            HoneyslopSettings.Default with
-            {
-                AutoDelayEnabled = true,
-                AutoDelayMinMilliseconds = min,
-                AutoDelayMaxMilliseconds = max
-            },
-            CancellationToken.None);
+        var result = await Service(Viewers.Operator)
+            .SaveAsync(
+                HoneyslopSettings.Default with
+                {
+                    AutoDelayEnabled = true,
+                    AutoDelayMinMilliseconds = min,
+                    AutoDelayMaxMilliseconds = max,
+                },
+                CancellationToken.None
+            );
 
-        CollectionAssert.AreEqual(new[]
-        {
-            field
-        }, result.Errors.Keys.ToArray());
-        _settings.Verify(x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        CollectionAssert.AreEqual(new[] { field }, result.Errors.Keys.ToArray());
+        _settings.Verify(
+            x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
     }
 
     [TestMethod]
     public async Task SaveAsync_WrongStaticFileSettings_AreRejected()
     {
-        var result = await Service(Viewers.Operator).SaveAsync(
-            HoneyslopSettings.Default with
-            {
-                StaticExtensions = "png, tar.gz",
-                StaticPattern = "^(?!/api)",
-                StaticAnswer = StaticAnswer.Entry,
-                StaticEntryId = 5,
-                StaticStatus = 100,
-                StaticNoise = (NoiseTier)9
-            },
-            CancellationToken.None);
+        var result = await Service(Viewers.Operator)
+            .SaveAsync(
+                HoneyslopSettings.Default with
+                {
+                    StaticExtensions = "png, tar.gz",
+                    StaticPattern = "^(?!/api)",
+                    StaticAnswer = StaticAnswer.Entry,
+                    StaticEntryId = 5,
+                    StaticStatus = 100,
+                    StaticNoise = (NoiseTier)9,
+                },
+                CancellationToken.None
+            );
 
-        CollectionAssert.AreEquivalent(new[]
-        {
-            nameof(HoneyslopSettings.StaticExtensions), nameof(HoneyslopSettings.StaticPattern), nameof(HoneyslopSettings.StaticEntryId), nameof(HoneyslopSettings.StaticStatus), nameof(HoneyslopSettings.StaticNoise)
-        }, result.Errors.Keys.ToArray());
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                nameof(HoneyslopSettings.StaticExtensions),
+                nameof(HoneyslopSettings.StaticPattern),
+                nameof(HoneyslopSettings.StaticEntryId),
+                nameof(HoneyslopSettings.StaticStatus),
+                nameof(HoneyslopSettings.StaticNoise),
+            },
+            result.Errors.Keys.ToArray()
+        );
         Assert.AreEqual("Entry 5 does not exist.", result.Errors[nameof(HoneyslopSettings.StaticEntryId)]);
-        _settings.Verify(x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        _settings.Verify(
+            x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
     }
 
     [TestMethod]
     public async Task SaveAsync_StaticFilesWithAnEntry_KeepsItAndDropsExtensionsEqualToTheDefault()
     {
         _entries.Setup(x => x.GetByIdOrDefaultAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(new Entry());
-        var wanted = HoneyslopSettings.Default with
-        {
-            StaticAnswer = StaticAnswer.Entry,
-            StaticEntryId = 5
-        };
+        var wanted = HoneyslopSettings.Default with { StaticAnswer = StaticAnswer.Entry, StaticEntryId = 5 };
 
-        var result = await Service(Viewers.Operator).SaveAsync(wanted with
-        {
-            StaticExtensions = StaticFileExtensions.Format(StaticFileExtensions.Default.Reverse()) + "\n",
-            StaticPattern = " "
-        }, CancellationToken.None);
+        var result = await Service(Viewers.Operator)
+            .SaveAsync(
+                wanted with
+                {
+                    StaticExtensions = StaticFileExtensions.Format(StaticFileExtensions.Default.Reverse()) + "\n",
+                    StaticPattern = " ",
+                },
+                CancellationToken.None
+            );
 
         Assert.IsTrue(result.Saved);
         _settings.Verify(x => x.SaveAsync(wanted, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()));
@@ -147,7 +169,9 @@ public sealed class SettingsServiceTests
     [TestMethod]
     public async Task GetAsync_ShowsTheDefaultDelayFromTheEnvironment()
     {
-        _settings.Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Settings());
+        _settings
+            .Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Settings());
 
         var view = await Service(Viewers.Operator).GetAsync(CancellationToken.None);
 
@@ -157,7 +181,9 @@ public sealed class SettingsServiceTests
     [TestMethod]
     public async Task GetAsync_Anonymous_DoesNotSeeTheDefaultSenderName()
     {
-        _settings.Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Settings());
+        _settings
+            .Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Settings());
 
         var view = await Service(ViewerDto.Anonymous).GetAsync(CancellationToken.None);
 
@@ -169,16 +195,21 @@ public sealed class SettingsServiceTests
     public async Task SaveAsync_Anonymous_IsDenied()
     {
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            Service(ViewerDto.Anonymous).SaveAsync(HoneyslopSettings.Default, CancellationToken.None));
+            Service(ViewerDto.Anonymous).SaveAsync(HoneyslopSettings.Default, CancellationToken.None)
+        );
 
-        _settings.Verify(x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        _settings.Verify(
+            x => x.SaveAsync(It.IsAny<HoneyslopSettings>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
     }
 
     [TestMethod]
     public async Task SavePersonalAsync_Anonymous_IsDenied()
     {
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
-            Service(ViewerDto.Anonymous).SavePersonalAsync("Name", CancellationToken.None));
+            Service(ViewerDto.Anonymous).SavePersonalAsync("Name", CancellationToken.None)
+        );
     }
 
     private SettingsService Service(ViewerDto viewer)
@@ -187,21 +218,13 @@ public sealed class SettingsServiceTests
             _settings.Object,
             _maintenance.Object,
             _publicView.Object,
-            Microsoft.Extensions.Options.Options.Create(new AbuseReportOptions
-            {
-                DefaultSenderName = "Default Name"
-            }),
-            Microsoft.Extensions.Options.Options.Create(new UserAgentOptions
-            {
-                Default = "Honeyslop"
-            }),
-            Microsoft.Extensions.Options.Options.Create(new ResponseDelayOptions
-            {
-                DefaultMilliseconds = 2000
-            }),
+            Microsoft.Extensions.Options.Options.Create(new AbuseReportOptions { DefaultSenderName = "Default Name" }),
+            Microsoft.Extensions.Options.Options.Create(new UserAgentOptions { Default = "Honeyslop" }),
+            Microsoft.Extensions.Options.Options.Create(new ResponseDelayOptions { DefaultMilliseconds = 2000 }),
             Microsoft.Extensions.Options.Options.Create(new RequestRules()),
             _entries.Object,
             Viewers.Guard(viewer),
-            Viewers.ServerTime(DateTimeOffset.UnixEpoch));
+            Viewers.ServerTime(DateTimeOffset.UnixEpoch)
+        );
     }
 }

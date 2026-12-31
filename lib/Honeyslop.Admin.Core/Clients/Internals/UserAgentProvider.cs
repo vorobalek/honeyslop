@@ -4,8 +4,8 @@ using Microsoft.Extensions.Options;
 
 namespace Honeyslop.Admin.Core.Clients.Internals;
 
-internal sealed class UserAgentProvider(ISettingsRepository settingsRepository,
-    IOptions<UserAgentOptions> options) : IUserAgentProvider
+internal sealed class UserAgentProvider(ISettingsRepository settingsRepository, IOptions<UserAgentOptions> options)
+    : IUserAgentProvider
 {
     private readonly Lock _lock = new();
     private Task<string>? _userAgent;
@@ -20,6 +20,7 @@ internal sealed class UserAgentProvider(ISettingsRepository settingsRepository,
 
     private async Task<string> LoadAsync(CancellationToken cancellationToken)
     {
-        return (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop.UserAgent ?? options.Value.Default;
+        return (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop.UserAgent
+            ?? options.Value.Default;
     }
 }

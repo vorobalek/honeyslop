@@ -18,10 +18,7 @@ public sealed class WatchHandlersTests
     private static readonly JsonSerializerOptions HubOptions = new(JsonSerializerDefaults.Web)
     {
         AllowOutOfOrderMetadataProperties = true,
-        Converters =
-        {
-            new JsonStringEnumConverter()
-        }
+        Converters = { new JsonStringEnumConverter() },
     };
 
     private readonly ServiceProvider _services = new ServiceCollection().AddLiveWatches().BuildServiceProvider();
@@ -29,7 +26,10 @@ public sealed class WatchHandlersTests
     [TestMethod]
     public void EveryView_HasAHandler()
     {
-        var views = typeof(WatchRequest).GetCustomAttributes<JsonDerivedTypeAttribute>().Select(x => x.DerivedType).ToArray();
+        var views = typeof(WatchRequest)
+            .GetCustomAttributes<JsonDerivedTypeAttribute>()
+            .Select(x => x.DerivedType)
+            .ToArray();
 
         var handled = _services.GetServices<IWatchHandler>().Select(x => x.RequestType).ToArray();
 
@@ -47,7 +47,8 @@ public sealed class WatchHandlersTests
     [TestMethod]
     public void Query_ArrivesWithItsFilterAndSorting()
     {
-        const string json = "{\"view\":\"entries\",\"query\":{\"filter\":{\"host\":\"cam\",\"target\":null,\"state\":\"Ready\"},\"sort\":{\"column\":\"Hits\",\"direction\":\"Desc\"},\"page\":2}}";
+        const string json =
+            "{\"view\":\"entries\",\"query\":{\"filter\":{\"host\":\"cam\",\"target\":null,\"state\":\"Ready\"},\"sort\":{\"column\":\"Hits\",\"direction\":\"Desc\"},\"page\":2}}";
 
         var request = JsonSerializer.Deserialize<WatchRequest>(json, HubOptions) as EntriesWatch;
 
@@ -61,7 +62,20 @@ public sealed class WatchHandlersTests
     public async Task Handler_BuildsTheViewFromTheTypedRequest()
     {
         var views = new Mock<IViewBuilder>();
-        var view = new EntryViewDto(null!, default, false, null, false, null, null, 0, false, null!, [], DateTimeOffset.UnixEpoch);
+        var view = new EntryViewDto(
+            null!,
+            default,
+            false,
+            null,
+            false,
+            null,
+            null,
+            0,
+            false,
+            null!,
+            [],
+            DateTimeOffset.UnixEpoch
+        );
         views.Setup(x => x.GetEntryAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(view);
         var handler = _services.GetRequiredService<IWatchHandlers>().For(new EntryWatch(5));
 
@@ -81,9 +95,6 @@ public sealed class WatchHandlersTests
             .Select(x => x.RequestType)
             .ToArray();
 
-        CollectionAssert.AreEquivalent(new[]
-        {
-            typeof(ClientAbuseWatch), typeof(SettingsWatch)
-        }, personal);
+        CollectionAssert.AreEquivalent(new[] { typeof(ClientAbuseWatch), typeof(SettingsWatch) }, personal);
     }
 }

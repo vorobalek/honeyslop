@@ -50,10 +50,13 @@ public sealed class HoneytokensServiceTests
     [TestMethod]
     public async Task CreateAsync_NowhereToLookOrThereAlready_IsRefused()
     {
-        _repository.Setup(x => x.GetByValueOrDefaultAsync("s3cret-value", It.IsAny<CancellationToken>())).ReturnsAsync(new Honeytoken { Id = 7 });
+        _repository
+            .Setup(x => x.GetByValueOrDefaultAsync("s3cret-value", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Honeytoken { Id = 7 });
 
         var nowhere = await Service(Viewers.Operator).CreateAsync("s3cret-value", [], CancellationToken.None);
-        var twice = await Service(Viewers.Operator).CreateAsync("s3cret-value", [HoneytokenFields.Body], CancellationToken.None);
+        var twice = await Service(Viewers.Operator)
+            .CreateAsync("s3cret-value", [HoneytokenFields.Body], CancellationToken.None);
 
         Assert.IsTrue(nowhere.Errors.ContainsKey(nameof(Honeytoken.Fields)));
         Assert.Contains("7", twice.Errors[nameof(Honeytoken.Value)]);
@@ -64,9 +67,15 @@ public sealed class HoneytokensServiceTests
     {
         var service = Service(ViewerDto.Anonymous);
 
-        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() => service.CreateAsync("s3cret-value", null, CancellationToken.None));
-        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() => service.SetFieldsAsync([1], [HoneytokenFields.Body], CancellationToken.None));
-        await Assert.ThrowsExactlyAsync<AccessDeniedException>(async () => await service.DeleteAsync([1], CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
+            service.CreateAsync("s3cret-value", null, CancellationToken.None)
+        );
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
+            service.SetFieldsAsync([1], [HoneytokenFields.Body], CancellationToken.None)
+        );
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(async () =>
+            await service.DeleteAsync([1], CancellationToken.None)
+        );
         _repository.VerifyNoOtherCalls();
     }
 
@@ -78,10 +87,18 @@ public sealed class HoneytokensServiceTests
         _repository.Setup(x => x.GetPossibleInEntryAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync([all[0]]);
         _repository
             .Setup(x => x.GetActivityAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyCollection<long> ids, CancellationToken _) =>
-            [
-                .. all.Where(x => ids.Contains(x.Id)).Select(x => new HoneytokenActivity { Honeytoken = x, Requests = 4, LastSeenAt = Now })
-            ]);
+            .ReturnsAsync(
+                (IReadOnlyCollection<long> ids, CancellationToken _) =>
+                    [
+                        .. all.Where(x => ids.Contains(x.Id))
+                            .Select(x => new HoneytokenActivity
+                            {
+                                Honeytoken = x,
+                                Requests = 4,
+                                LastSeenAt = Now,
+                            }),
+                    ]
+            );
 
         var texts = await Service(Viewers.Operator).NoteTextsAsync(3, null, CancellationToken.None);
         Assert.IsEmpty(texts.Note(null, HoneytokenFields.Body).Marks);
@@ -118,7 +135,7 @@ public sealed class HoneytokensServiceTests
             Value = value,
             Fields = HoneytokenFields.Path | HoneytokenFields.Body,
             CreatedBy = "someone",
-            CreatedAt = Now
+            CreatedAt = Now,
         };
     }
 }

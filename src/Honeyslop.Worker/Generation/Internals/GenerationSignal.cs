@@ -12,9 +12,7 @@ internal sealed class GenerationSignal(IOptions<WorkerOptions> options) : IGener
         {
             _semaphore.Release();
         }
-        catch (SemaphoreFullException)
-        {
-        }
+        catch (SemaphoreFullException) { }
     }
 
     public Task WaitAsync(TimeSpan timeout, CancellationToken cancellationToken)

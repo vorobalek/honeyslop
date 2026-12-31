@@ -23,11 +23,18 @@ public static class DelayLearner
             ClientIp = clientIp,
             DelayMilliseconds = Middle(min, max),
             ProbeEvery = FirstProbeEvery,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
     }
 
-    public static ClientProbe Observe(ClientProbe current, bool answered, int durationMs, int min, int max, DateTimeOffset now)
+    public static ClientProbe Observe(
+        ClientProbe current,
+        bool answered,
+        int durationMs,
+        int min,
+        int max,
+        DateTimeOffset now
+    )
     {
         var probe = new ClientProbe
         {
@@ -40,7 +47,7 @@ public static class DelayLearner
             EarlyDropMilliseconds = current.EarlyDropMilliseconds,
             LastRequestId = current.LastRequestId,
             Version = current.Version,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
         if (answered)
             return Answered(probe, durationMs, min, max);
@@ -76,7 +83,11 @@ public static class DelayLearner
             probe.ProbeEvery = FirstProbeEvery;
             probe.AnswersSinceProbe = 0;
             probe.Probing = false;
-            probe.DelayMilliseconds = Clamp(Math.Max(probe.DelayMilliseconds, (int)Math.Min(int.MaxValue, durationMs * ClimbGrowth)), min, max);
+            probe.DelayMilliseconds = Clamp(
+                Math.Max(probe.DelayMilliseconds, (int)Math.Min(int.MaxValue, durationMs * ClimbGrowth)),
+                min,
+                max
+            );
             return probe;
         }
 

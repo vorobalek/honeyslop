@@ -14,7 +14,9 @@ internal static class ResourceLockExtensions
     private static void EnsureLocked(string name, int locked)
     {
         if (locked == 0)
-            throw new InvalidOperationException($"The resource lock '{name}' is missing, the database is not migrated.");
+            throw new InvalidOperationException(
+                $"The resource lock '{name}' is missing, the database is not migrated."
+            );
     }
 
     extension(ApplicationDbContext dbContext)
@@ -26,7 +28,10 @@ internal static class ResourceLockExtensions
 
         public async Task LockAsync(string name, CancellationToken cancellationToken)
         {
-            EnsureLocked(name, await dbContext.ResourceLocks.Where(x => x.Name == name).ExecuteUpdateAsync(Attempt, cancellationToken));
+            EnsureLocked(
+                name,
+                await dbContext.ResourceLocks.Where(x => x.Name == name).ExecuteUpdateAsync(Attempt, cancellationToken)
+            );
         }
     }
 }

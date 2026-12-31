@@ -8,20 +8,17 @@ internal sealed class DataProtectionKeyRepository(ApplicationDbContext dbContext
 {
     public IReadOnlyList<DataProtectionKey> GetAll()
     {
-        return
-        [
-            .. dbContext
-                .DataProtectionKeys
-                .AsNoTracking()
-                .OrderBy(x => x.Id)
-        ];
+        return [.. dbContext.DataProtectionKeys.AsNoTracking().OrderBy(x => x.Id)];
     }
 
     public bool TryAdd(DataProtectionKey key)
     {
         using var transaction = dbContext.Database.BeginTransaction();
         dbContext.Lock(ResourceLock.DataProtectionKeys);
-        if (key.ActivationDate is { } activation && dbContext.DataProtectionKeys.Any(x => x.ExpirationDate > activation))
+        if (
+            key.ActivationDate is { } activation
+            && dbContext.DataProtectionKeys.Any(x => x.ExpirationDate > activation)
+        )
             return false;
         dbContext.DataProtectionKeys.Add(key);
         dbContext.SaveChanges();

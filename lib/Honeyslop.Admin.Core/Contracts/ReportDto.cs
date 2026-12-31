@@ -14,4 +14,5 @@ public sealed record ReportDto(
     string? Error,
     DateTimeOffset CreatedAt,
     DateTimeOffset? SentAt,
-    DateTimeOffset? RetryAt);
+    DateTimeOffset? RetryAt
+);

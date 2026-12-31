@@ -17,10 +17,15 @@ public interface IHoneytokenRepository
         SortDirection direction,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     Task<int> CountAsync(string? search, CancellationToken cancellationToken);
-    Task<long[]> SetFieldsAsync(IReadOnlyCollection<long> ids, HoneytokenFields fields, CancellationToken cancellationToken);
+    Task<long[]> SetFieldsAsync(
+        IReadOnlyCollection<long> ids,
+        HoneytokenFields fields,
+        CancellationToken cancellationToken
+    );
     Task<int> DeleteAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken);
 
     // Those the requests have where they are looked for.

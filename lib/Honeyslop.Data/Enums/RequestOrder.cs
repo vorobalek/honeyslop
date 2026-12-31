@@ -10,5 +10,5 @@ public enum RequestOrder
     Outcome,
     ResponseStatus,
     DurationMs,
-    UserAgent
+    UserAgent,
 }

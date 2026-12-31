@@ -11,4 +11,5 @@ public sealed record HoneytokenDto(
     DateTimeOffset CreatedAt,
     bool Searching,
     int Requests,
-    DateTimeOffset? LastSeenAt);
+    DateTimeOffset? LastSeenAt
+);

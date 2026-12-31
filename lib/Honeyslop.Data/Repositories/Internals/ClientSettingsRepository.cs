@@ -7,7 +7,8 @@ internal sealed class ClientSettingsRepository(
     ApplicationDbContext dbContext,
     IClientDelayRepository delays,
     IClientNoiseRepository noises,
-    IClientFavoriteRepository favorites) : IClientSettingsRepository
+    IClientFavoriteRepository favorites
+) : IClientSettingsRepository
 {
     public async Task SetAsync(
         string clientIp,
@@ -16,7 +17,8 @@ internal sealed class ClientSettingsRepository(
         bool? favorite,
         string? changedBy,
         DateTimeOffset now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         if (delayMilliseconds.Given)

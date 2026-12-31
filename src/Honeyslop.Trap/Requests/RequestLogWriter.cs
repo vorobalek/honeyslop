@@ -12,7 +12,8 @@ internal sealed partial class RequestLogWriter(
     IRequestLog requestLog,
     IServiceScopeFactory serviceScopeFactory,
     ISettingsProvider settingsProvider,
-    ILogger<RequestLogWriter> logger) : BackgroundService
+    ILogger<RequestLogWriter> logger
+) : BackgroundService
 {
     private const int BatchSize = 500;
 
@@ -23,9 +24,7 @@ internal sealed partial class RequestLogWriter(
             await foreach (var first in requestLog.ReadAllAsync(stoppingToken))
                 await WriteAsync(Batch(first), stoppingToken);
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
 
         using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var remaining = new List<RequestLogItem>();
@@ -37,10 +36,7 @@ internal sealed partial class RequestLogWriter(
 
     private List<RequestLogItem> Batch(RequestLogItem first)
     {
-        var batch = new List<RequestLogItem>
-        {
-            first
-        };
+        var batch = new List<RequestLogItem> { first };
         while (batch.Count < BatchSize && requestLog.TryRead(out var item))
             batch.Add(item);
         return batch;
@@ -100,8 +96,12 @@ internal sealed partial class RequestLogWriter(
             if (clients.Length == 0)
                 return;
             await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
-            var now = await asyncScope.ServiceProvider.GetRequiredService<IServerTimeRepository>().GetNowAsync(cancellationToken);
-            await asyncScope.ServiceProvider.GetRequiredService<IDelayLearningJobRepository>().EnqueueAsync(clients, now, cancellationToken);
+            var now = await asyncScope
+                .ServiceProvider.GetRequiredService<IServerTimeRepository>()
+                .GetNowAsync(cancellationToken);
+            await asyncScope
+                .ServiceProvider.GetRequiredService<IDelayLearningJobRepository>()
+                .EnqueueAsync(clients, now, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -120,15 +120,18 @@ internal sealed partial class RequestLogWriter(
         await repository.AddFoundAsync(
             [
                 .. added
-                    .SelectMany(x => honeytokens.Select(y => new RequestHoneytoken
-                    {
-                        RequestId = x.Record.Id,
-                        HoneytokenId = y.Id,
-                        Found = x.Text.Find(y.Value)
-                    }))
-                    .Where(x => x.Found != HoneytokenFields.None)
+                    .SelectMany(x =>
+                        honeytokens.Select(y => new RequestHoneytoken
+                        {
+                            RequestId = x.Record.Id,
+                            HoneytokenId = y.Id,
+                            Found = x.Text.Find(y.Value),
+                        })
+                    )
+                    .Where(x => x.Found != HoneytokenFields.None),
             ],
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     private static string[] Clients(List<RequestLogItem> batch)
@@ -136,11 +139,13 @@ internal sealed partial class RequestLogWriter(
         return
         [
             .. batch
-                .Where(x => x.Record.Outcome is RequestOutcome.Hit or RequestOutcome.Generated or RequestOutcome.Abandoned ||
-                            x is { IsUpdate: true, Record.Outcome: RequestOutcome.Noise })
+                .Where(x =>
+                    x.Record.Outcome is RequestOutcome.Hit or RequestOutcome.Generated or RequestOutcome.Abandoned
+                    || x is { IsUpdate: true, Record.Outcome: RequestOutcome.Noise }
+                )
                 .Select(x => x.Record.ClientIp)
                 .Where(x => x.Length > 0)
-                .Distinct(StringComparer.Ordinal)
+                .Distinct(StringComparer.Ordinal),
         ];
     }
 

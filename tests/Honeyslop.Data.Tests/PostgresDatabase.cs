@@ -17,12 +17,13 @@ public static class PostgresDatabase
 
     public static string SuperuserConnectionString => _container!.GetConnectionString();
 
-    public static string RoleConnectionString => new NpgsqlConnectionStringBuilder(SuperuserConnectionString)
-    {
-        Database = Database,
-        Username = Role,
-        Password = RolePassword
-    }.ConnectionString;
+    public static string RoleConnectionString =>
+        new NpgsqlConnectionStringBuilder(SuperuserConnectionString)
+        {
+            Database = Database,
+            Username = Role,
+            Password = RolePassword,
+        }.ConnectionString;
 
     [AssemblyInitialize]
     public static async Task InitializeAsync(TestContext _)
@@ -33,7 +34,10 @@ public static class PostgresDatabase
         await using (var connection = new NpgsqlConnection(SuperuserConnectionString))
         {
             await connection.OpenAsync();
-            await using var command = new NpgsqlCommand($"create role {Role} with login createdb password '{RolePassword}'", connection);
+            await using var command = new NpgsqlCommand(
+                $"create role {Role} with login createdb password '{RolePassword}'",
+                connection
+            );
             await command.ExecuteNonQueryAsync();
         }
 
@@ -55,12 +59,14 @@ public static class PostgresDatabase
         var name = $"test_{Guid.NewGuid():N}";
         await using var connection = new NpgsqlConnection(SuperuserConnectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand($"create database {name} with template {Database} owner {Role}", connection);
+        await using var command = new NpgsqlCommand(
+            $"create database {name} with template {Database} owner {Role}",
+            connection
+        );
         await command.ExecuteNonQueryAsync();
-        return new TestDatabase(new NpgsqlConnectionStringBuilder(RoleConnectionString)
-        {
-            Database = name
-        }.ConnectionString);
+        return new TestDatabase(
+            new NpgsqlConnectionStringBuilder(RoleConnectionString) { Database = name }.ConnectionString
+        );
     }
 
     public static IEntryRepository Repository(this AsyncServiceScope scope)

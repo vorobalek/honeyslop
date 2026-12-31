@@ -27,7 +27,10 @@ jobs:
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build image
-        run: docker build -t "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest" llm --pull --build-arg "COMMIT=${{ github.sha }}"
+        run: |
+          docker build llm --pull \
+            -t "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest" \
+            --build-arg "COMMIT=${{ github.sha }}"
 
       - name: Push image
         run: docker push "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest"

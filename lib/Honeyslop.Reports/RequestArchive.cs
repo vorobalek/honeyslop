@@ -18,10 +18,14 @@ public sealed class RequestArchive : IDisposable
     public RequestArchive(string clientIp, int total, int included)
     {
         _zip = new ZipArchive(_stream, ZipArchiveMode.Create, true);
-        _writer = new StreamWriter(_zip.CreateEntry(FileName, CompressionLevel.Optimal).Open(), new UTF8Encoding(false));
-        var scope = included < total
-            ? string.Create(CultureInfo.InvariantCulture, $"The latest {included} of the {total} requests")
-            : string.Create(CultureInfo.InvariantCulture, $"All {total} requests");
+        _writer = new StreamWriter(
+            _zip.CreateEntry(FileName, CompressionLevel.Optimal).Open(),
+            new UTF8Encoding(false)
+        );
+        var scope =
+            included < total
+                ? string.Create(CultureInfo.InvariantCulture, $"The latest {included} of the {total} requests")
+                : string.Create(CultureInfo.InvariantCulture, $"All {total} requests");
         _writer.Write($"{scope} we kept from {clientIp}, oldest first, as our servers received them.\n");
         _writer.Write("Times are UTC. Cookie values are left out, long bodies were cut when we recorded them, ");
         _writer.Write("and the headers our own proxy adds are removed.\n");

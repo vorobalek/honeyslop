@@ -14,7 +14,7 @@ them.
 ### Services
 
 |                          |                                                                                                             |
-|--------------------------|-------------------------------------------------------------------------------------------------------------|
+| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | `src/Honeyslop.Trap`     | The catch-all: answers from the cache, queues what it has not seen and waits for it                         |
 | `src/Honeyslop.Worker`   | The queues: generations, Auto-Delay learning, honeytokens in past requests, abuse reports and their bounces |
 | `src/Honeyslop.Admin`    | Admin web app from `web/` (React, updated live over SignalR), MCP at `/mcp`                                 |
@@ -79,10 +79,10 @@ The admin is on `:8090` (sign in with any user name), the trap on `:8080`, Mailp
 model server on `:18080`. `npm run dev` in `web` serves the app with hot reload against the admin at
 `HONEYSLOP_ADMIN_URL`.
 
-The header links to the commit the admin was built from, and the `?` next to it lists the replicas of every component with
-theirs. Images take it as the `COMMIT` build argument. The trap, the worker and the admin report it to the database every
-15 seconds under `POD_NAME` (the host name by default), the migrator when it finishes, and the `llm/` image as a model
-tag.
+The header links to the commit the admin was built from, and the `?` next to it lists the replicas of every component
+with theirs. Images take it as the `COMMIT` build argument. The trap, the worker and the admin report it to the database
+every 15 seconds under `POD_NAME` (the host name by default), the migrator when it finishes, and the `llm/` image as a
+model tag.
 
 ### Tests
 
@@ -93,8 +93,17 @@ dotnet test Honeyslop.sln
 
 `Honeyslop.Data.Tests` need Docker. `tests/visual/reset.sh` seeds `honeyslop_visual` for the browser checks:
 `capture.mjs` and `compare.mjs` in `tests/visual` diff screenshots of every admin page, and `npm run audit:renders` in
-`web`, after `npm run build:audit`, holds every admin action to a render budget. The `render-audit` workflow
-runs the latter on every PR and before the images are published.
+`web`, after `npm run build:audit`, holds every admin action to a render budget. The `render-audit` workflow runs the
+latter on every PR and before the images are published.
+
+### Formatting
+
+```shell
+dotnet tool restore && dotnet csharpier format .
+npm --prefix web run prettify
+```
+
+CSharpier formats C# and project files, Prettier everything else. The PR checks fail on what is not formatted.
 
 Countries come from [DB-IP](https://db-ip.com) IP to Country Lite, licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

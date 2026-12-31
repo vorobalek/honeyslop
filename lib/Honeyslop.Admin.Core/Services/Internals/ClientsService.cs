@@ -36,7 +36,8 @@ internal sealed partial class ClientsService(
     IOptions<AbuseReportOptions> reportOptions,
     IAccessGuard access,
     IServerTimeRepository serverTime,
-    ILogger<ClientsService> logger) : IClientsService
+    ILogger<ClientsService> logger
+) : IClientsService
 {
     public async Task<ClientsPageDto> GetPageAsync(ClientsQuery query, CancellationToken cancellationToken)
     {
@@ -44,20 +45,29 @@ internal sealed partial class ClientsService(
         var page = Math.Max(0, query.Page);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var since = query.Days > 0 ? asOf.AddDays(-query.Days) : DateTimeOffset.MinValue;
-        string[]? only = query.FavoritesOnly
-            ? await clientFavoriteRepository.GetAllAsync(cancellationToken)
-            : null;
+        string[]? only = query.FavoritesOnly ? await clientFavoriteRepository.GetAllAsync(cancellationToken) : null;
         var total = await requestRepository.CountClientsAsync(since, only, cancellationToken);
         var (order, direction) = query.Sort.ToOrder();
-        var clients = await requestRepository.GetClientsAsync(since, only, order, direction, page, query.PageSize, cancellationToken);
+        var clients = await requestRepository.GetClientsAsync(
+            since,
+            only,
+            order,
+            direction,
+            page,
+            query.PageSize,
+            cancellationToken
+        );
         var learning = (await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop.AutoDelayEnabled;
         return new ClientsPageDto(
             new PagedDto<ClientActivity>(clients, total, page, query.PageSize),
             countryLookup.FindAll(clients.Select(x => x.ClientIp)),
             await clientDelayRepository.FindAllAsync(clients.Select(x => x.ClientIp), cancellationToken),
-            learning ? await clientProbeRepository.FindAllAsync(clients.Select(x => x.ClientIp), cancellationToken) : new Dictionary<string, int>(),
+            learning
+                ? await clientProbeRepository.FindAllAsync(clients.Select(x => x.ClientIp), cancellationToken)
+                : new Dictionary<string, int>(),
             await clientFavoriteRepository.FindAllAsync(clients.Select(x => x.ClientIp), cancellationToken),
-            asOf);
+            asOf
+        );
     }
 
     public async Task<ClientDto?> GetAsync(string ip, CancellationToken cancellationToken)
@@ -71,9 +81,7 @@ internal sealed partial class ClientsService(
         var learned = settings.AutoDelayEnabled
             ? await clientProbeRepository.GetOrDefaultAsync(ip, cancellationToken)
             : null;
-        var noise = settings.NoiseEnabled
-            ? await clientNoiseRepository.GetOrDefaultAsync(ip, cancellationToken)
-            : null;
+        var noise = settings.NoiseEnabled ? await clientNoiseRepository.GetOrDefaultAsync(ip, cancellationToken) : null;
         return new ClientDto(
             ip,
             countryLookup.Find(ip),
@@ -83,7 +91,8 @@ internal sealed partial class ClientsService(
             learned?.TimeoutMilliseconds,
             settings.NoiseEnabled,
             noise?.Tier,
-            await clientFavoriteRepository.AnyAsync(ip, cancellationToken));
+            await clientFavoriteRepository.AnyAsync(ip, cancellationToken)
+        );
     }
 
     public async Task<ClientAbuseDto?> GetAbuseAsync(string ip, CancellationToken cancellationToken)
@@ -103,12 +112,16 @@ internal sealed partial class ClientsService(
                 await DefaultSenderNameAsync(cancellationToken),
                 reportOptions.Value.FromAddress,
                 archived,
-                RequestLogArchive.FileName(ip));
+                RequestLogArchive.FileName(ip)
+            );
         }
 
         var blocked = await BlockedContactsAsync(whois, cancellationToken);
         var bounces = whois is { AbuseContacts.Length: > 0 }
-            ? await bounceRepository.GetContactsAsync([.. whois.AbuseContacts.Select(x => x.Trim().ToLowerInvariant())], cancellationToken)
+            ? await bounceRepository.GetContactsAsync(
+                [.. whois.AbuseContacts.Select(x => x.Trim().ToLowerInvariant())],
+                cancellationToken
+            )
             : [];
         return new ClientAbuseDto(
             ip,
@@ -117,7 +130,8 @@ internal sealed partial class ClientsService(
             newSinceLastSent,
             draft,
             blocked,
-            [.. bounces.Select(x => x.ToDto([.. blocked.Select(y => y.ToLowerInvariant())]))]);
+            [.. bounces.Select(x => x.ToDto([.. blocked.Select(y => y.ToLowerInvariant())]))]
+        );
     }
 
     public async Task<RequestLogArchive?> GetArchiveAsync(string ip, CancellationToken cancellationToken)
@@ -161,14 +175,19 @@ internal sealed partial class ClientsService(
             SenderName = SenderName.Clean(senderName) ?? await DefaultSenderNameAsync(cancellationToken),
             Status = AbuseReportStatus.Pending,
             CreatedAt = now,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
         return await abuseReportRepository.TryAddAsync(report, cancellationToken)
             ? new ReportRequestDto(ReportOutcome.Queued, report.Id)
             : new ReportRequestDto(ReportOutcome.AlreadyQueued);
     }
 
-    public async Task<ClientChangeDto> SetAsync(string ip, ServingChange serving, bool? favorite, CancellationToken cancellationToken)
+    public async Task<ClientChangeDto> SetAsync(
+        string ip,
+        ServingChange serving,
+        bool? favorite,
+        CancellationToken cancellationToken
+    )
     {
         access.EnsureCanOperate();
         var errors = new Dictionary<string, string>();
@@ -184,7 +203,8 @@ internal sealed partial class ClientsService(
                 favorite,
                 access.Viewer.Name,
                 await serverTime.GetNowAsync(cancellationToken),
-                cancellationToken);
+                cancellationToken
+            );
         return new ClientChangeDto(errors);
     }
 
@@ -200,7 +220,11 @@ internal sealed partial class ClientsService(
         await delayLearningJobRepository.ClearAsync(cancellationToken);
         var forgotten = await clientProbeRepository.ClearAsync(cancellationToken);
         string[] clients = [.. (await requestRepository.GetClientIpsAsync(cancellationToken)).Where(x => x.Length > 0)];
-        await delayLearningJobRepository.EnqueueAsync(clients, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
+        await delayLearningJobRepository.EnqueueAsync(
+            clients,
+            await serverTime.GetNowAsync(cancellationToken),
+            cancellationToken
+        );
         return new ClientDelaysChangeDto(forgotten);
     }
 
@@ -214,7 +238,10 @@ internal sealed partial class ClientsService(
             : null;
     }
 
-    private async Task<(AbuseReport[] Reports, int NewSinceLastSent)> LoadReportsAsync(string ip, CancellationToken cancellationToken)
+    private async Task<(AbuseReport[] Reports, int NewSinceLastSent)> LoadReportsAsync(
+        string ip,
+        CancellationToken cancellationToken
+    )
     {
         var reports = await abuseReportRepository.GetByClientAsync(ip, cancellationToken);
         var lastSent = reports.FirstOrDefault(x => x.Status == AbuseReportStatus.Sent);
@@ -230,17 +257,29 @@ internal sealed partial class ClientsService(
         {
             return await whoisLookup.LookupAsync(ip, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException or TaskCanceledException &&
-                                          !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
+            when (exception is HttpRequestException or JsonException or TaskCanceledException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
             LogLookupFailed(logger, ip, exception);
             return null;
         }
     }
 
-    private async Task<LetterDto> WriteLetterAsync(ClientActivity summary, WhoisDto? whois, CancellationToken cancellationToken)
+    private async Task<LetterDto> WriteLetterAsync(
+        ClientActivity summary,
+        WhoisDto? whois,
+        CancellationToken cancellationToken
+    )
     {
-        var latest = await requestRepository.GetPageAsync(new RequestFilter(summary.ClientIp), null, 0, AbuseLetters.LatestRequests, cancellationToken);
+        var latest = await requestRepository.GetPageAsync(
+            new RequestFilter(summary.ClientIp),
+            null,
+            0,
+            AbuseLetters.LatestRequests,
+            cancellationToken
+        );
         return AbuseLetters.Write(summary, latest, whois);
     }
 
@@ -250,8 +289,12 @@ internal sealed partial class ClientsService(
             return [];
         string[] blocked =
         [
-            .. (await blockedContactRepository.GetAnyOfAsync(AbuseContactBlocklist.Candidates(whois.AbuseContacts), cancellationToken))
-            .Select(x => x.Contact)
+            .. (
+                await blockedContactRepository.GetAnyOfAsync(
+                    AbuseContactBlocklist.Candidates(whois.AbuseContacts),
+                    cancellationToken
+                )
+            ).Select(x => x.Contact),
         ];
         return [.. whois.AbuseContacts.Where(x => AbuseContactBlocklist.Blocks(blocked, x))];
     }

@@ -15,16 +15,27 @@ internal sealed partial class PostgresNotificationListener(
     IJsonSerializer<GenerationOutputDto> outputSerializer,
     IGenerationOutputStore outputStore,
     IPublicView publicView,
-    ILogger<PostgresNotificationListener> logger) : BackgroundService
+    ILogger<PostgresNotificationListener> logger
+) : BackgroundService
 {
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         return feed.ListenAsync(
-            [Channels.Entries, Channels.Requests, Channels.Outputs, Channels.Reports, Channels.Settings, Channels.Clients, Channels.Favorites, Channels.Honeytokens],
+            [
+                Channels.Entries,
+                Channels.Requests,
+                Channels.Outputs,
+                Channels.Reports,
+                Channels.Settings,
+                Channels.Clients,
+                Channels.Favorites,
+                Channels.Honeytokens,
+            ],
             OnConnected,
             Dispatch,
             exception => LogDisconnected(logger, exception),
-            stoppingToken);
+            stoppingToken
+        );
     }
 
     private void OnConnected()

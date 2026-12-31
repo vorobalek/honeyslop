@@ -21,8 +21,11 @@ public sealed class GeneratorRecords(IGeneratorsService generatorsService) : Rea
             overview.BusySlots,
             overview.Totals,
             overview.OldestQueuedAt,
-            Generating = RecordTable.From([.. overview.Generating.Select(EntryRecords.Row)], overview.Generating.Length),
-            Queued = RecordTable.From([.. overview.Queued.Select(EntryRecords.Row)], overview.Totals.Queued)
+            Generating = RecordTable.From(
+                [.. overview.Generating.Select(EntryRecords.Row)],
+                overview.Generating.Length
+            ),
+            Queued = RecordTable.From([.. overview.Queued.Select(EntryRecords.Row)], overview.Totals.Queued),
         };
     }
 }

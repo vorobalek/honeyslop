@@ -59,7 +59,12 @@ public sealed class DelayLearningJobRepositoryTests : DatabaseTests
         await repository.ClearAsync(CancellationToken.None);
         await repository.EnqueueAsync(["203.0.113.9"], now, CancellationToken.None);
 
-        var first = await repository.TryClaimNextAsync("dead", now.AddMinutes(-5), now.AddMinutes(-6), CancellationToken.None);
+        var first = await repository.TryClaimNextAsync(
+            "dead",
+            now.AddMinutes(-5),
+            now.AddMinutes(-6),
+            CancellationToken.None
+        );
         await repository.EnqueueAsync(["203.0.113.9"], now, CancellationToken.None);
         var alive = await repository.TryClaimNextAsync("alive", now, now.AddMinutes(-1), CancellationToken.None);
         var nothing = await repository.TryClaimNextAsync("other", now, now.AddMinutes(-1), CancellationToken.None);
@@ -77,38 +82,49 @@ public sealed class DelayLearningJobRepositoryTests : DatabaseTests
         await using (var scope = Database.CreateScope())
         {
             await Repository(scope).ClearAsync(CancellationToken.None);
-            await Repository(scope).EnqueueAsync([.. Enumerable.Range(0, 30).Select(x => $"203.0.113.{x}")], now, CancellationToken.None);
+            await Repository(scope)
+                .EnqueueAsync([.. Enumerable.Range(0, 30).Select(x => $"203.0.113.{x}")], now, CancellationToken.None);
         }
 
         var held = new HashSet<string>();
         var overlaps = 0;
-        var taken = await Task.WhenAll(Enumerable.Range(0, 4).Select(worker => Task.Run(async () =>
-        {
-            var mine = new List<string>();
-            while (true)
-            {
-                await using var scope = Database.CreateScope();
-                var job = await Repository(scope).TryClaimNextAsync($"worker-{worker}", now, now.AddMinutes(-1), CancellationToken.None);
-                if (job is null)
-                    return mine;
-                lock (held)
-                {
-                    if (!held.Add(job.ClientIp))
-                        overlaps++;
-                }
+        var taken = await Task.WhenAll(
+            Enumerable
+                .Range(0, 4)
+                .Select(worker =>
+                    Task.Run(async () =>
+                    {
+                        var mine = new List<string>();
+                        while (true)
+                        {
+                            await using var scope = Database.CreateScope();
+                            var job = await Repository(scope)
+                                .TryClaimNextAsync($"worker-{worker}", now, now.AddMinutes(-1), CancellationToken.None);
+                            if (job is null)
+                                return mine;
+                            lock (held)
+                            {
+                                if (!held.Add(job.ClientIp))
+                                    overlaps++;
+                            }
 
-                mine.Add(job.ClientIp);
-                await Repository(scope).EnqueueAsync([job.ClientIp], now, CancellationToken.None);
-                lock (held)
-                {
-                    held.Remove(job.ClientIp);
-                }
+                            mine.Add(job.ClientIp);
+                            await Repository(scope).EnqueueAsync([job.ClientIp], now, CancellationToken.None);
+                            lock (held)
+                            {
+                                held.Remove(job.ClientIp);
+                            }
 
-                Assert.IsTrue(await Repository(scope).CompleteAsync(job.Id, $"worker-{worker}", CancellationToken.None));
-                if (mine.Count > 40)
-                    return mine;
-            }
-        })));
+                            Assert.IsTrue(
+                                await Repository(scope)
+                                    .CompleteAsync(job.Id, $"worker-{worker}", CancellationToken.None)
+                            );
+                            if (mine.Count > 40)
+                                return mine;
+                        }
+                    })
+                )
+        );
 
         Assert.AreEqual(0, overlaps);
         Assert.IsTrue(taken.Sum(x => x.Count) >= 30);
@@ -121,11 +137,22 @@ public sealed class DelayLearningJobRepositoryTests : DatabaseTests
     {
         string[] clients = [.. Enumerable.Range(0, 100).Select(x => $"203.0.113.{x}")];
 
-        await Task.WhenAll(Enumerable.Range(0, 12).Select(trap => Task.Run(async () =>
-        {
-            await using var scope = Database.CreateScope();
-            await Repository(scope).EnqueueAsync(trap % 2 == 0 ? clients : [.. clients.Reverse()], DateTimeOffset.UtcNow, CancellationToken.None);
-        })));
+        await Task.WhenAll(
+            Enumerable
+                .Range(0, 12)
+                .Select(trap =>
+                    Task.Run(async () =>
+                    {
+                        await using var scope = Database.CreateScope();
+                        await Repository(scope)
+                            .EnqueueAsync(
+                                trap % 2 == 0 ? clients : [.. clients.Reverse()],
+                                DateTimeOffset.UtcNow,
+                                CancellationToken.None
+                            );
+                    })
+                )
+        );
 
         await using var check = Database.CreateScope();
         Assert.AreEqual(clients.Length, await Repository(check).CountWaitingAsync(CancellationToken.None));

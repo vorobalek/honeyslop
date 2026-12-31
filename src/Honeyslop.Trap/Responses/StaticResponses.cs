@@ -18,7 +18,7 @@ public static class StaticResponses
             ClassificationKind.MethodNotAllowed => MethodNotAllowed,
             ClassificationKind.UriTooLong => UriTooLong,
             ClassificationKind.BadRequest => BadRequest,
-            _ => NotFound
+            _ => NotFound,
         };
     }
 
@@ -30,7 +30,7 @@ public static class StaticResponses
             StatusCodes.Status404NotFound => NotFound,
             StatusCodes.Status405MethodNotAllowed => MethodNotAllowed,
             StatusCodes.Status414UriTooLong => UriTooLong,
-            _ => Create(status)
+            _ => Create(status),
         };
     }
 

@@ -68,7 +68,12 @@ public sealed class FixedResponsesTests
     [DataRow("/backup/site.sqlite")]
     public void Respond_BinaryFile_IsNotFound(string target)
     {
-        var response = Respond("shop.test", target, new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true), true);
+        var response = Respond(
+            "shop.test",
+            target,
+            new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true),
+            true
+        );
 
         Assert.AreEqual(404, response!.Status);
         StringAssert.Contains(response.Body, "<center>nginx/1.16.1</center>");
@@ -77,13 +82,17 @@ public sealed class FixedResponsesTests
     [TestMethod]
     public void Respond_BinaryFileWithoutRefusals_IsLeftToTheModel()
     {
-        Assert.IsNull(Respond("shop.test", "/.git/index", new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true), false));
+        Assert.IsNull(
+            Respond("shop.test", "/.git/index", new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true), false)
+        );
     }
 
     [TestMethod]
     public void Respond_NotAFile_IsLeftToTheModel()
     {
-        Assert.IsNull(Respond("shop.test", "/.git/HEAD", new RequestProfile(ResponseKind.Exploit, "x", "nginx/1.16.1"), true));
+        Assert.IsNull(
+            Respond("shop.test", "/.git/HEAD", new RequestProfile(ResponseKind.Exploit, "x", "nginx/1.16.1"), true)
+        );
     }
 
     [TestMethod]
@@ -93,7 +102,8 @@ public sealed class FixedResponsesTests
 
         Assert.AreEqual(
             "<html>\r\n<head><title>404 Not Found</title></head>\r\n<body>\r\n<center><h1>404 Not Found</h1></center>\r\n<hr><center>nginx/1.14.0 (Ubuntu)</center>\r\n</body>\r\n</html>\r\n",
-            response!.Body);
+            response!.Body
+        );
         Assert.AreEqual("text/html", Header(response, "Content-Type"));
     }
 
@@ -101,7 +111,10 @@ public sealed class FixedResponsesTests
     [DataRow("Apache/2.2.15 (CentOS)", "<p>The requested URL /a%20b/&lt;x&gt;.php was not found on this server.</p>")]
     [DataRow("Apache/2.4.29 (Ubuntu)", "<p>The requested URL /a%20b/&lt;x&gt;.php was not found on this server.</p>")]
     [DataRow("Apache/2.4.38 (Debian)", "<p>The requested URL was not found on this server.</p>")]
-    [DataRow("Apache/2.4.46 (Win64) OpenSSL/1.1.1g PHP/7.4.11", "<p>The requested URL was not found on this server.</p>")]
+    [DataRow(
+        "Apache/2.4.46 (Win64) OpenSSL/1.1.1g PHP/7.4.11",
+        "<p>The requested URL was not found on this server.</p>"
+    )]
     public void NotFound_Apache_NamesTheUrlBefore2438(string server, string line)
     {
         var response = FixedResponses.NotFound(server, "shop.test:8080", "/a%2520b/%3Cx%3E.php?id=1");
@@ -114,13 +127,19 @@ public sealed class FixedResponsesTests
     [TestMethod]
     public void NotFound_ApacheWithoutPort_SaysPort80()
     {
-        StringAssert.Contains(FixedResponses.NotFound("Apache/2.4.6 (CentOS) PHP/5.4.16", "85.10.202.87", "/x")!.Body, "Server at 85.10.202.87 Port 80</address>");
+        StringAssert.Contains(
+            FixedResponses.NotFound("Apache/2.4.6 (CentOS) PHP/5.4.16", "85.10.202.87", "/x")!.Body,
+            "Server at 85.10.202.87 Port 80</address>"
+        );
     }
 
     [TestMethod]
     public void NotFound_Lighttpd_IsItsOwnErrorPage()
     {
-        StringAssert.Contains(FixedResponses.NotFound("lighttpd/1.4.45", "shop.test", "/x")!.Body, "<h1>404 - Not Found</h1>");
+        StringAssert.Contains(
+            FixedResponses.NotFound("lighttpd/1.4.45", "shop.test", "/x")!.Body,
+            "<h1>404 - Not Found</h1>"
+        );
     }
 
     [TestMethod]

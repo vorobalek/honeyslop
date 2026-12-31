@@ -30,7 +30,13 @@ public sealed class LlmDispatcherTests
         sut.Idle[B] = 2;
         sut.Idle[C] = 1;
 
-        var completion = await sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None);
+        var completion = await sut.Dispatcher.CompleteAsync(
+            Prompt,
+            TimeSpan.FromMinutes(1),
+            null,
+            null,
+            CancellationToken.None
+        );
 
         Assert.AreEqual(NameOf(B), completion.Endpoint);
     }
@@ -43,11 +49,17 @@ public sealed class LlmDispatcherTests
         sut.Idle[B] = 1;
         string? dispatchedTo = null;
 
-        await sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, (name, _) =>
-        {
-            dispatchedTo = name;
-            return Task.CompletedTask;
-        }, CancellationToken.None);
+        await sut.Dispatcher.CompleteAsync(
+            Prompt,
+            TimeSpan.FromMinutes(1),
+            null,
+            (name, _) =>
+            {
+                dispatchedTo = name;
+                return Task.CompletedTask;
+            },
+            CancellationToken.None
+        );
 
         Assert.AreEqual(NameOf(B), dispatchedTo);
     }
@@ -61,19 +73,20 @@ public sealed class LlmDispatcherTests
         sut.Idle[C] = 1;
         sut.Hold = new TaskCompletionSource();
 
-        var generations = Enumerable.Range(0, 3)
-            .Select(_ => sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None))
+        var generations = Enumerable
+            .Range(0, 3)
+            .Select(_ =>
+                sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None)
+            )
             .ToArray();
         await sut.Started(3).WaitAsync(TimeSpan.FromSeconds(5));
         sut.Hold.SetResult();
         var completions = await Task.WhenAll(generations);
 
         CollectionAssert.AreEquivalent(
-            new[]
-            {
-                NameOf(A), NameOf(B), NameOf(C)
-            },
-            completions.Select(x => x.Endpoint).ToArray());
+            new[] { NameOf(A), NameOf(B), NameOf(C) },
+            completions.Select(x => x.Endpoint).ToArray()
+        );
     }
 
     [TestMethod]
@@ -83,7 +96,13 @@ public sealed class LlmDispatcherTests
         sut.Idle[A] = 0;
         sut.Idle[B] = 0;
 
-        var generation = sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None);
+        var generation = sut.Dispatcher.CompleteAsync(
+            Prompt,
+            TimeSpan.FromMinutes(1),
+            null,
+            null,
+            CancellationToken.None
+        );
         await sut.Probed(4).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.IsFalse(generation.IsCompleted);
         sut.Idle[B] = 1;
@@ -99,7 +118,13 @@ public sealed class LlmDispatcherTests
         sut.Idle[A] = null;
         sut.Idle[B] = 1;
 
-        var completion = await sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None);
+        var completion = await sut.Dispatcher.CompleteAsync(
+            Prompt,
+            TimeSpan.FromMinutes(1),
+            null,
+            null,
+            CancellationToken.None
+        );
 
         Assert.AreEqual(NameOf(B), completion.Endpoint);
     }
@@ -111,10 +136,18 @@ public sealed class LlmDispatcherTests
         sut.Idle[A] = 2;
         sut.Idle[B] = 0;
         sut.Failing.Add(A);
-        await Assert.ThrowsExactlyAsync<LlmUnavailableException>(() => sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None));
+        await Assert.ThrowsExactlyAsync<LlmUnavailableException>(() =>
+            sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None)
+        );
 
         sut.Idle[B] = 1;
-        var completion = await sut.Dispatcher.CompleteAsync(Prompt, TimeSpan.FromMinutes(1), null, null, CancellationToken.None);
+        var completion = await sut.Dispatcher.CompleteAsync(
+            Prompt,
+            TimeSpan.FromMinutes(1),
+            null,
+            null,
+            CancellationToken.None
+        );
 
         Assert.AreEqual(NameOf(B), completion.Endpoint);
     }
@@ -134,35 +167,50 @@ public sealed class LlmDispatcherTests
             var client = new Mock<ILlmClient>();
             client
                 .Setup(x => x.GetIdleSlotsAsync(It.IsAny<Uri>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync((Uri endpoint, CancellationToken _) =>
-                {
-                    var idle = Idle.GetValueOrDefault(endpoint);
-                    _probed.Add();
-                    return idle;
-                });
+                .ReturnsAsync(
+                    (Uri endpoint, CancellationToken _) =>
+                    {
+                        var idle = Idle.GetValueOrDefault(endpoint);
+                        _probed.Add();
+                        return idle;
+                    }
+                );
             client
-                .Setup(x => x.CompleteAsync(It.IsAny<Uri>(), Prompt, It.IsAny<TimeSpan>(), It.IsAny<IProgress<LlmProgress>?>(), It.IsAny<CancellationToken>()))
-                .Returns(async (Uri endpoint, LlmPrompt _, TimeSpan _, IProgress<LlmProgress>? _, CancellationToken _) =>
-                {
-                    _started.Add();
-                    if (Failing.Contains(endpoint))
-                        throw new LlmUnavailableException("connection refused");
-                    if (Hold is not null)
-                        await Hold.Task;
-                    return new LlmCompletion("{}", "stop", "honeyslop", 1, 1);
-                });
+                .Setup(x =>
+                    x.CompleteAsync(
+                        It.IsAny<Uri>(),
+                        Prompt,
+                        It.IsAny<TimeSpan>(),
+                        It.IsAny<IProgress<LlmProgress>?>(),
+                        It.IsAny<CancellationToken>()
+                    )
+                )
+                .Returns(
+                    async (Uri endpoint, LlmPrompt _, TimeSpan _, IProgress<LlmProgress>? _, CancellationToken _) =>
+                    {
+                        _started.Add();
+                        if (Failing.Contains(endpoint))
+                            throw new LlmUnavailableException("connection refused");
+                        if (Hold is not null)
+                            await Hold.Task;
+                        return new LlmCompletion("{}", "stop", "honeyslop", 1, 1);
+                    }
+                );
 
             Dispatcher = new LlmDispatcher(
                 endpointProvider.Object,
                 client.Object,
-                new OptionsWrapper<LlmOptions>(new LlmOptions
-                {
-                    SlotPollInterval = TimeSpan.FromMilliseconds(10),
-                    UnhealthyCooldown = TimeSpan.FromMinutes(1),
-                    DispatchGrace = TimeSpan.FromSeconds(30)
-                }),
+                new OptionsWrapper<LlmOptions>(
+                    new LlmOptions
+                    {
+                        SlotPollInterval = TimeSpan.FromMilliseconds(10),
+                        UnhealthyCooldown = TimeSpan.FromMinutes(1),
+                        DispatchGrace = TimeSpan.FromSeconds(30),
+                    }
+                ),
                 TimeProvider.System,
-                NullLogger<LlmDispatcher>.Instance);
+                NullLogger<LlmDispatcher>.Instance
+            );
         }
 
         public ConcurrentDictionary<Uri, int?> Idle { get; } = new();

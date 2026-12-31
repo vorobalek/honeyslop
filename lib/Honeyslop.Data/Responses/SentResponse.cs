@@ -17,27 +17,16 @@ public sealed record SentResponse(int Status, ResponseHeader[] Headers, string? 
         new()
         {
             Name = "Content-Security-Policy",
-            Value = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+            Value =
+                "sandbox; default-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:",
         },
-        new()
-        {
-            Name = "X-Content-Type-Options",
-            Value = "nosniff"
-        }
+        new() { Name = "X-Content-Type-Options", Value = "nosniff" },
     ];
 
     public static readonly ResponseHeader[] NoiseHeaders =
     [
-        new()
-        {
-            Name = "Content-Encoding",
-            Value = "gzip"
-        },
-        new()
-        {
-            Name = ResponseHeaderRules.ContentType,
-            Value = ResponseHeaderRules.DefaultContentType
-        }
+        new() { Name = "Content-Encoding", Value = "gzip" },
+        new() { Name = ResponseHeaderRules.ContentType, Value = ResponseHeaderRules.DefaultContentType },
     ];
 
     public static bool TakesBody(string method, int status)
@@ -60,9 +49,10 @@ public sealed record SentResponse(int Status, ResponseHeader[] Headers, string? 
             RequestOutcome.Static or RequestOutcome.Fallback => new SentResponse(
                 request.ResponseStatus,
                 [.. BuiltInPages.Headers, .. ProtectiveHeaders],
-                TakesBody(request.Method, request.ResponseStatus) ? BuiltInPages.Body(request.ResponseStatus) : null),
+                TakesBody(request.Method, request.ResponseStatus) ? BuiltInPages.Body(request.ResponseStatus) : null
+            ),
             RequestOutcome.Noise => new SentResponse(200, NoiseHeaders, null, request.Noise),
-            _ => null
+            _ => null,
         };
     }
 
@@ -72,7 +62,8 @@ public sealed record SentResponse(int Status, ResponseHeader[] Headers, string? 
             ? new SentResponse(
                 status,
                 [.. entry.ResponseHeaders, .. ProtectiveHeaders],
-                TakesBody(request.Method, status) ? entry.ResponseBody : null)
+                TakesBody(request.Method, status) ? entry.ResponseBody : null
+            )
             : null;
     }
 }

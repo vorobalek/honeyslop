@@ -21,25 +21,17 @@ public sealed class DataProtectionKeyRepositoryTests : DatabaseTests
         var revocation = new DataProtectionKey
         {
             FriendlyName = $"revocation-{Unique.String(8)}",
-            Xml = "<revocation />"
+            Xml = "<revocation />",
         };
 
-        var added = new[]
-        {
-            TryAdd(first), TryAdd(concurrent), TryAdd(successor), TryAdd(revocation)
-        };
+        var added = new[] { TryAdd(first), TryAdd(concurrent), TryAdd(successor), TryAdd(revocation) };
 
-        CollectionAssert.AreEqual(new[]
-        {
-            true, false, true, true
-        }, added);
+        CollectionAssert.AreEqual(new[] { true, false, true, true }, added);
         var stored = GetAll();
         CollectionAssert.AreEqual(
-            new[]
-            {
-                first.FriendlyName, successor.FriendlyName, revocation.FriendlyName
-            },
-            stored.Select(x => x.FriendlyName).ToArray());
+            new[] { first.FriendlyName, successor.FriendlyName, revocation.FriendlyName },
+            stored.Select(x => x.FriendlyName).ToArray()
+        );
         CollectionAssert.AreEqual(stored.OrderBy(x => x.Id).ToArray(), stored.ToArray());
     }
 
@@ -49,11 +41,14 @@ public sealed class DataProtectionKeyRepositoryTests : DatabaseTests
         var keys = Enumerable.Range(0, 4).Select(i => Key(Start.AddMilliseconds(i))).ToArray();
         var go = new TaskCompletionSource();
 
-        var adding = keys.Select(key => Task.Run(async () =>
-        {
-            await go.Task;
-            return TryAdd(key);
-        })).ToArray();
+        var adding = keys.Select(key =>
+                Task.Run(async () =>
+                {
+                    await go.Task;
+                    return TryAdd(key);
+                })
+            )
+            .ToArray();
         go.SetResult();
         var added = await Task.WhenAll(adding);
 
@@ -68,7 +63,7 @@ public sealed class DataProtectionKeyRepositoryTests : DatabaseTests
             FriendlyName = $"key-{Unique.String(8)}",
             Xml = "<key />",
             ActivationDate = activation,
-            ExpirationDate = activation + Lifetime
+            ExpirationDate = activation + Lifetime,
         };
     }
 

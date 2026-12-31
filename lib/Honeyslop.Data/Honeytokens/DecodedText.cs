@@ -16,10 +16,6 @@ public sealed class DecodedText
     public TextMatch InSource(TextMatch match)
     {
         var (from, to) = _reading.Locate(match.From, match.To - match.From);
-        return match with
-        {
-            From = from,
-            To = to
-        };
+        return match with { From = from, To = to };
     }
 }

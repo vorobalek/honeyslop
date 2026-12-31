@@ -13,4 +13,5 @@ public sealed record LlmServerStatus(
     double? PromptTokensPerSecond,
     double? PredictedTokensPerSecond,
     int RequestsProcessing,
-    int RequestsDeferred);
+    int RequestsDeferred
+);

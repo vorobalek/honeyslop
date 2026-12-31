@@ -3,9 +3,7 @@ using Microsoft.Extensions.Caching.Memory;
 
 namespace Honeyslop.Admin.Core.Access.Internals;
 
-internal sealed class PublicView(
-    IServiceScopeFactory serviceScopeFactory,
-    IMemoryCache memoryCache) : IPublicView
+internal sealed class PublicView(IServiceScopeFactory serviceScopeFactory, IMemoryCache memoryCache) : IPublicView
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
 
@@ -16,8 +14,7 @@ internal sealed class PublicView(
 
         await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
         var settings = await asyncScope
-            .ServiceProvider
-            .GetRequiredService<ISettingsRepository>()
+            .ServiceProvider.GetRequiredService<ISettingsRepository>()
             .GetAsync(null, cancellationToken);
         return memoryCache.Set(nameof(PublicView), settings.Honeyslop.PublicView, RefreshInterval);
     }

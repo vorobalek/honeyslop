@@ -13,7 +13,10 @@ public sealed class ChangeFeedTests : DatabaseTests
     public async Task ListenAsync_BrokenConnection_IsReportedAndBroughtBackUntilStopped()
     {
         var name = $"feed_{Unique.String(8).ToLowerInvariant()}";
-        var feed = new ChangeFeed(new NpgsqlConnectionStringBuilder(Database.ConnectionString) { ApplicationName = name }.ConnectionString, new ImmediateTime());
+        var feed = new ChangeFeed(
+            new NpgsqlConnectionStringBuilder(Database.ConnectionString) { ApplicationName = name }.ConnectionString,
+            new ImmediateTime()
+        );
         var events = Channel.CreateUnbounded<string>();
         using var stop = new CancellationTokenSource();
         var listening = feed.ListenAsync(
@@ -21,12 +24,16 @@ public sealed class ChangeFeedTests : DatabaseTests
             () => events.Writer.TryWrite("connected"),
             (channel, payload) => events.Writer.TryWrite($"{channel} {payload}"),
             _ => events.Writer.TryWrite("disconnected"),
-            stop.Token);
+            stop.Token
+        );
 
         Assert.AreEqual("connected", await NextAsync());
         await ExecuteAsync(Database.ConnectionString, $"notify {name}, '1'");
         Assert.AreEqual($"{name} 1", await NextAsync());
-        await ExecuteAsync(PostgresDatabase.SuperuserConnectionString, $"select pg_terminate_backend(pid) from pg_stat_activity where application_name = '{name}'");
+        await ExecuteAsync(
+            PostgresDatabase.SuperuserConnectionString,
+            $"select pg_terminate_backend(pid) from pg_stat_activity where application_name = '{name}'"
+        );
         Assert.AreEqual("disconnected", await NextAsync());
         Assert.AreEqual("connected", await NextAsync());
         await ExecuteAsync(Database.ConnectionString, $"notify {name}, '2'");

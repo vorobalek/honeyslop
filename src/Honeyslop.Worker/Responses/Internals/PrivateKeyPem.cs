@@ -24,7 +24,7 @@ internal static class PrivateKeyPem
         {
             "OPENSSH" => OpenSsh(rsa.ExportParameters(true)),
             "RSA" => rsa.ExportRSAPrivateKeyPem(),
-            _ => rsa.ExportPkcs8PrivateKeyPem()
+            _ => rsa.ExportPkcs8PrivateKeyPem(),
         };
     }
 
@@ -35,17 +35,35 @@ internal static class PrivateKeyPem
         var check = RandomNumberGenerator.GetBytes(4);
         byte[] secret =
         [
-            .. check, .. check, .. Text(name), .. Number(key.Modulus!), .. Number(key.Exponent!), .. Number(key.D!), .. Number(key.InverseQ!), .. Number(key.P!), .. Number(key.Q!), .. Text([])
+            .. check,
+            .. check,
+            .. Text(name),
+            .. Number(key.Modulus!),
+            .. Number(key.Exponent!),
+            .. Number(key.D!),
+            .. Number(key.InverseQ!),
+            .. Number(key.P!),
+            .. Number(key.Q!),
+            .. Text([]),
         ];
-        var padding = Enumerable.Range(1, (OpenSshBlock - secret.Length % OpenSshBlock) % OpenSshBlock).Select(x => (byte)x);
+        var padding = Enumerable
+            .Range(1, (OpenSshBlock - secret.Length % OpenSshBlock) % OpenSshBlock)
+            .Select(x => (byte)x);
         byte[] all =
         [
-            .. "openssh-key-v1\0"u8, .. Text("none"u8.ToArray()), .. Text("none"u8.ToArray()), .. Text([]), .. Length(1),
+            .. "openssh-key-v1\0"u8,
+            .. Text("none"u8.ToArray()),
+            .. Text("none"u8.ToArray()),
+            .. Text([]),
+            .. Length(1),
             .. Text([.. Text(name), .. Number(key.Exponent!), .. Number(key.Modulus!)]),
-            .. Text([.. secret, .. padding])
+            .. Text([.. secret, .. padding]),
         ];
         var lines = Convert.ToBase64String(all).Chunk(OpenSshLineLength).Select(x => new string(x));
-        return new StringBuilder("-----BEGIN OPENSSH PRIVATE KEY-----\n").AppendJoin('\n', lines).Append("\n-----END OPENSSH PRIVATE KEY-----").ToString();
+        return new StringBuilder("-----BEGIN OPENSSH PRIVATE KEY-----\n")
+            .AppendJoin('\n', lines)
+            .Append("\n-----END OPENSSH PRIVATE KEY-----")
+            .ToString();
     }
 
     private static byte[] Length(int value)

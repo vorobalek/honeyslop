@@ -27,12 +27,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
 
     public Task<RequestRecord?> GetByIdOrDefaultAsync(long id, CancellationToken cancellationToken)
     {
-        return dbContext
-            .Requests
-            .AsNoTracking()
-            .SingleOrDefaultAsync(
-                x => x.Id == id,
-                cancellationToken);
+        return dbContext.Requests.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
     public Task<RequestRecord[]> GetPageAsync(
@@ -50,7 +45,8 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         SortDirection direction,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var query = Having(honeytokenId)
             .AsNoTracking()
@@ -64,15 +60,14 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
             RequestOrder.Outcome => query.SortBy(x => x.Outcome, direction).ThenByDescending(x => x.Id),
             RequestOrder.ResponseStatus => query.SortBy(x => x.ResponseStatus, direction).ThenByDescending(x => x.Id),
             RequestOrder.DurationMs => query.SortBy(x => x.DurationMs, direction).ThenByDescending(x => x.Id),
-            RequestOrder.UserAgent => query.SortBy(x => x.UserAgent ?? string.Empty, direction).ThenByDescending(x => x.Id),
+            RequestOrder.UserAgent => query
+                .SortBy(x => x.UserAgent ?? string.Empty, direction)
+                .ThenByDescending(x => x.Id),
             // A request is logged once it is answered, so the ids do not follow the times.
             _ when direction == SortDirection.Asc => query.OrderBy(x => x.ReceivedAt).ThenBy(x => x.Id),
-            _ => query.OrderByDescending(x => x.ReceivedAt).ThenByDescending(x => x.Id)
+            _ => query.OrderByDescending(x => x.ReceivedAt).ThenByDescending(x => x.Id),
         };
-        return query
-            .Skip(pageNumber * pageSize)
-            .Take(pageSize)
-            .ToArrayAsync(cancellationToken);
+        return query.Skip(pageNumber * pageSize).Take(pageSize).ToArrayAsync(cancellationToken);
     }
 
     public Task<int> CountAsync(
@@ -87,7 +82,8 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         DateTimeOffset? since,
         DateTimeOffset? until,
         long? afterId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         return Having(honeytokenId)
             .FilterBy(clientIp, host, target, outcome, entryId, afterId, method, userAgent, since, until)
@@ -107,7 +103,8 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         DateTimeOffset? until,
         RequestDimension dimension,
         int top,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var query = Having(honeytokenId)
             .AsNoTracking()
@@ -118,9 +115,27 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
             RequestDimension.Host => ByCountAsync(query, x => x.Host, x => x, top, cancellationToken),
             RequestDimension.Path => ByCountAsync(query, x => x.Target, x => x, top, cancellationToken),
             RequestDimension.Method => ByCountAsync(query, x => x.Method, x => x, top, cancellationToken),
-            RequestDimension.UserAgent => ByCountAsync(query, x => x.UserAgent ?? string.Empty, x => x, top, cancellationToken),
-            RequestDimension.Outcome => ByCountAsync(query, x => x.Outcome, x => x.ToString().ToLowerInvariant(), top, cancellationToken),
-            RequestDimension.Status => ByCountAsync(query, x => x.ResponseStatus, x => x.ToString(CultureInfo.InvariantCulture), top, cancellationToken),
+            RequestDimension.UserAgent => ByCountAsync(
+                query,
+                x => x.UserAgent ?? string.Empty,
+                x => x,
+                top,
+                cancellationToken
+            ),
+            RequestDimension.Outcome => ByCountAsync(
+                query,
+                x => x.Outcome,
+                x => x.ToString().ToLowerInvariant(),
+                top,
+                cancellationToken
+            ),
+            RequestDimension.Status => ByCountAsync(
+                query,
+                x => x.ResponseStatus,
+                x => x.ToString(CultureInfo.InvariantCulture),
+                top,
+                cancellationToken
+            ),
             RequestDimension.Hour => ByTimeAsync(
                 query,
                 x => new
@@ -128,22 +143,24 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
                     x.ReceivedAt.Year,
                     x.ReceivedAt.Month,
                     x.ReceivedAt.Day,
-                    x.ReceivedAt.Hour
+                    x.ReceivedAt.Hour,
                 },
                 x => new DateTimeOffset(x.Year, x.Month, x.Day, x.Hour, 0, 0, TimeSpan.Zero),
                 top,
-                cancellationToken),
+                cancellationToken
+            ),
             _ => ByTimeAsync(
                 query,
                 x => new
                 {
                     x.ReceivedAt.Year,
                     x.ReceivedAt.Month,
-                    x.ReceivedAt.Day
+                    x.ReceivedAt.Day,
                 },
                 x => new DateTimeOffset(x.Year, x.Month, x.Day, 0, 0, 0, TimeSpan.Zero),
                 top,
-                cancellationToken)
+                cancellationToken
+            ),
         };
     }
 
@@ -154,7 +171,8 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         SortDirection direction,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var query = Summarize(SeenSince(since, clientIps));
         query = order switch
@@ -164,62 +182,71 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
             ClientOrder.Hosts => query.SortBy(x => x.Hosts, direction).ThenByDescending(x => x.LastSeenAt),
             ClientOrder.Targets => query.SortBy(x => x.Targets, direction).ThenByDescending(x => x.LastSeenAt),
             ClientOrder.FirstSeenAt => query.SortBy(x => x.FirstSeenAt, direction),
-            ClientOrder.LastUserAgent => query.SortBy(x => x.LastUserAgent ?? string.Empty, direction).ThenByDescending(x => x.LastSeenAt),
-            _ => query.SortBy(x => x.LastSeenAt, direction)
+            ClientOrder.LastUserAgent => query
+                .SortBy(x => x.LastUserAgent ?? string.Empty, direction)
+                .ThenByDescending(x => x.LastSeenAt),
+            _ => query.SortBy(x => x.LastSeenAt, direction),
         };
-        return query
-            .Skip(pageNumber * pageSize)
-            .Take(pageSize)
-            .ToArrayAsync(cancellationToken);
+        return query.Skip(pageNumber * pageSize).Take(pageSize).ToArrayAsync(cancellationToken);
     }
 
-    public Task<int> CountClientsAsync(DateTimeOffset since, IReadOnlyCollection<string>? clientIps, CancellationToken cancellationToken)
+    public Task<int> CountClientsAsync(
+        DateTimeOffset since,
+        IReadOnlyCollection<string>? clientIps,
+        CancellationToken cancellationToken
+    )
     {
-        return SeenSince(since, clientIps)
-            .Select(x => x.ClientIp)
-            .Distinct()
-            .CountAsync(cancellationToken);
+        return SeenSince(since, clientIps).Select(x => x.ClientIp).Distinct().CountAsync(cancellationToken);
     }
 
     public Task<ClientActivity?> GetClientOrDefaultAsync(string clientIp, CancellationToken cancellationToken)
     {
-        return Summarize(dbContext.Requests.Where(x => x.ClientIp == clientIp))
-            .SingleOrDefaultAsync(cancellationToken);
+        return Summarize(dbContext.Requests.Where(x => x.ClientIp == clientIp)).SingleOrDefaultAsync(cancellationToken);
     }
 
     public async Task<long?> GetLogStartAsync(string clientIp, int latest, CancellationToken cancellationToken)
     {
         var requests = dbContext.Requests.Where(x => x.ClientIp == clientIp);
         return await requests
-                   .OrderByDescending(x => x.Id)
-                   .Skip(latest - 1)
-                   .Select(x => (long?)x.Id)
-                   .FirstOrDefaultAsync(cancellationToken) ??
-               await requests.MinAsync(x => (long?)x.Id, cancellationToken);
+            .OrderByDescending(x => x.Id)
+            .Skip(latest - 1)
+            .Select(x => (long?)x.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? await requests.MinAsync(x => (long?)x.Id, cancellationToken);
     }
 
-    public Task<RequestRecord[]> GetLogAsync(string clientIp, long fromId, int limit, CancellationToken cancellationToken)
+    public Task<RequestRecord[]> GetLogAsync(
+        string clientIp,
+        long fromId,
+        int limit,
+        CancellationToken cancellationToken
+    )
     {
         return dbContext
-            .Requests
-            .AsNoTracking()
+            .Requests.AsNoTracking()
             .Where(x => x.ClientIp == clientIp && x.Id >= fromId)
             .OrderBy(x => x.Id)
             .Take(limit)
             .ToArrayAsync(cancellationToken);
     }
 
-    public Task<RequestRecord[]> GetTimingsAsync(string clientIp, long afterId, int limit, CancellationToken cancellationToken)
+    public Task<RequestRecord[]> GetTimingsAsync(
+        string clientIp,
+        long afterId,
+        int limit,
+        CancellationToken cancellationToken
+    )
     {
         return dbContext
-            .Requests
-            .AsNoTracking()
+            .Requests.AsNoTracking()
             .Where(x => x.ClientIp == clientIp && x.Id > afterId)
-            .Where(x => x.Outcome == RequestOutcome.Hit ||
-                        x.Outcome == RequestOutcome.Generated ||
-                        x.Outcome == RequestOutcome.Abandoned ||
-                        x.Outcome == RequestOutcome.Waiting ||
-                        x.Outcome == RequestOutcome.Noise)
+            .Where(x =>
+                x.Outcome == RequestOutcome.Hit
+                || x.Outcome == RequestOutcome.Generated
+                || x.Outcome == RequestOutcome.Abandoned
+                || x.Outcome == RequestOutcome.Waiting
+                || x.Outcome == RequestOutcome.Noise
+            )
             .OrderBy(x => x.Id)
             .Take(limit)
             .Select(x => new RequestRecord
@@ -229,37 +256,30 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
                 ClientIp = x.ClientIp,
                 Outcome = x.Outcome,
                 ResponseStatus = x.ResponseStatus,
-                DurationMs = x.DurationMs
+                DurationMs = x.DurationMs,
             })
             .ToArrayAsync(cancellationToken);
     }
 
     public Task<string[]> GetClientIpsAsync(CancellationToken cancellationToken)
     {
-        return dbContext
-            .Requests
-            .AsNoTracking()
-            .Select(x => x.ClientIp)
-            .Distinct()
-            .ToArrayAsync(cancellationToken);
+        return dbContext.Requests.AsNoTracking().Select(x => x.ClientIp).Distinct().ToArrayAsync(cancellationToken);
     }
 
     public Task<int> DeleteReceivedBeforeAsync(DateTimeOffset threshold, CancellationToken cancellationToken)
     {
-        return dbContext
-            .Requests
-            .Where(x => x.ReceivedAt < threshold)
-            .ExecuteDeleteAsync(cancellationToken);
+        return dbContext.Requests.Where(x => x.ReceivedAt < threshold).ExecuteDeleteAsync(cancellationToken);
     }
 
     private IQueryable<RequestRecord> Having(long? honeytokenId)
     {
         return honeytokenId is null
             ? dbContext.Requests
-            : dbContext.Requests.Where(x => dbContext
-                .RequestHoneytokens
-                .LookedFor(dbContext.Honeytokens)
-                .Any(y => y.RequestId == x.Id && y.HoneytokenId == honeytokenId));
+            : dbContext.Requests.Where(x =>
+                dbContext
+                    .RequestHoneytokens.LookedFor(dbContext.Honeytokens)
+                    .Any(y => y.RequestId == x.Id && y.HoneytokenId == honeytokenId)
+            );
     }
 
     private IQueryable<RequestRecord> SeenSince(DateTimeOffset since, IReadOnlyCollection<string>? clientIps)
@@ -281,7 +301,10 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
                 Targets = x.Select(y => y.Target).Distinct().Count(),
                 FirstSeenAt = x.Min(y => y.ReceivedAt),
                 LastSeenAt = x.Max(y => y.ReceivedAt),
-                LastUserAgent = x.OrderByDescending(y => y.ReceivedAt).ThenByDescending(y => y.Id).Select(y => y.UserAgent).FirstOrDefault()
+                LastUserAgent = x.OrderByDescending(y => y.ReceivedAt)
+                    .ThenByDescending(y => y.Id)
+                    .Select(y => y.UserAgent)
+                    .FirstOrDefault(),
             });
     }
 
@@ -290,7 +313,8 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         Expression<Func<RequestRecord, TKey>> key,
         Func<TKey, string> format,
         int top,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var groups = await query
             .GroupBy(key)
@@ -300,7 +324,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
                 Requests = x.Count(),
                 Clients = x.Select(y => y.ClientIp).Distinct().Count(),
                 FirstSeenAt = x.Min(y => y.ReceivedAt),
-                LastSeenAt = x.Max(y => y.ReceivedAt)
+                LastSeenAt = x.Max(y => y.ReceivedAt),
             })
             .OrderByDescending(x => x.Requests)
             .ThenByDescending(x => x.LastSeenAt)
@@ -314,8 +338,8 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
                 Requests = x.Requests,
                 Clients = x.Clients,
                 FirstSeenAt = x.FirstSeenAt,
-                LastSeenAt = x.LastSeenAt
-            })
+                LastSeenAt = x.LastSeenAt,
+            }),
         ];
     }
 
@@ -324,7 +348,8 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         Expression<Func<RequestRecord, TKey>> key,
         Func<TKey, DateTimeOffset> start,
         int top,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var groups = await query
             .GroupBy(key)
@@ -334,7 +359,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
                 Requests = x.Count(),
                 Clients = x.Select(y => y.ClientIp).Distinct().Count(),
                 FirstSeenAt = x.Min(y => y.ReceivedAt),
-                LastSeenAt = x.Max(y => y.ReceivedAt)
+                LastSeenAt = x.Max(y => y.ReceivedAt),
             })
             .OrderByDescending(x => x.LastSeenAt)
             .Take(top)
@@ -349,8 +374,8 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
                     Requests = x.Requests,
                     Clients = x.Clients,
                     FirstSeenAt = x.FirstSeenAt,
-                    LastSeenAt = x.LastSeenAt
-                })
+                    LastSeenAt = x.LastSeenAt,
+                }),
         ];
     }
 

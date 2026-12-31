@@ -6,5 +6,5 @@ public enum EntryState
     Generating,
     Ready,
     Failed,
-    Expired
+    Expired,
 }

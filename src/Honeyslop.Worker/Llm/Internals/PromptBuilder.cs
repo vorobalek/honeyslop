@@ -6,8 +6,7 @@ namespace Honeyslop.Worker.Llm.Internals;
 
 internal sealed class PromptBuilder : IPromptBuilder
 {
-    private const string Template =
-        """
+    private const string Template = """
         You are a web server. Reply to each request with the exact HTTP response that the software named in "Answer as" sends.
 
         Rules:
@@ -22,8 +21,7 @@ internal sealed class PromptBuilder : IPromptBuilder
         Reply with JSON: {"status": <integer>, "headers": {"<Header-Name>": "<value>"}, "body": "<response body>"}, including the Content-Type header.
         """;
 
-    private const string StaticTemplate =
-        """
+    private const string StaticTemplate = """
         You are a web server. Reply with the HTTP response the owner of this server asks for.
 
         Rules:
@@ -40,32 +38,51 @@ internal sealed class PromptBuilder : IPromptBuilder
 
     private const string ServedFile = "The server serves this file: reply with its full content in its real format.";
 
-    private const string Secrets = "\n- Passwords, tokens and keys look real: passwords of 10 to 20 letters and digits, hex or base64 for tokens and hashes, and the prefix the service gives its keys.";
+    private const string Secrets =
+        "\n- Passwords, tokens and keys look real: passwords of 10 to 20 letters and digits, hex or base64 for tokens and hashes, and the prefix the service gives its keys.";
 
     private static readonly Dictionary<ResponseKind, string> Kinds = new()
     {
-        [ResponseKind.Site] = "Reply with a complete HTML page with inline CSS that fits the site: its name, navigation and content.",
-        [ResponseKind.App] = "Reply with the page this software shows at that path, as complete HTML with inline CSS and its real title, product name and version.",
-        [ResponseKind.Device] = "Reply in the format this device's interface uses, with its model, firmware version and serial number.",
+        [ResponseKind.Site] =
+            "Reply with a complete HTML page with inline CSS that fits the site: its name, navigation and content.",
+        [ResponseKind.App] =
+            "Reply with the page this software shows at that path, as complete HTML with inline CSS and its real title, product name and version.",
+        [ResponseKind.Device] =
+            "Reply in the format this device's interface uses, with its model, firmware version and serial number.",
         [ResponseKind.Api] = "Reply with what this API returns, in its own format, with realistic fields and values.",
         [ResponseKind.File] = "Reply with the full content of the file in its real format.",
-        [ResponseKind.Exploit] = "Reply with the response described in \"Answer as\"."
+        [ResponseKind.Exploit] = "Reply with the response described in \"Answer as\".",
     };
 
     public LlmPrompt Build(Entry entry, AnswerPolicy policy)
     {
-        var retry = entry.Attempts > 0 && Rejections.HintFor(entry.Error) is { } hint ? RetryPrefix + hint : string.Empty;
+        var retry =
+            entry.Attempts > 0 && Rejections.HintFor(entry.Error) is { } hint ? RetryPrefix + hint : string.Empty;
         if (entry.ForStatic)
-            return new LlmPrompt(Fill(StaticTemplate, policy).Replace("{retry}", retry, StringComparison.Ordinal), "The owner asks for: " + entry.Guidance, policy.Statuses);
+            return new LlmPrompt(
+                Fill(StaticTemplate, policy).Replace("{retry}", retry, StringComparison.Ordinal),
+                "The owner asks for: " + entry.Guidance,
+                policy.Statuses
+            );
 
         var profile = policy.Profile;
         var builder = new StringBuilder()
-            .Append("Answer as: ").Append(profile.Subject).Append('\n')
-            .Append(entry.Method).Append(' ').Append(entry.Target).Append(" HTTP/1.1\n")
-            .Append("Host: ").Append(entry.Host).Append('\n');
+            .Append("Answer as: ")
+            .Append(profile.Subject)
+            .Append('\n')
+            .Append(entry.Method)
+            .Append(' ')
+            .Append(entry.Target)
+            .Append(" HTTP/1.1\n")
+            .Append("Host: ")
+            .Append(entry.Host)
+            .Append('\n');
         foreach (var header in (entry.RequestHeaders ?? string.Empty).Split('\n'))
         {
-            if (string.IsNullOrWhiteSpace(header) || header.StartsWith("Accept-Language:", StringComparison.OrdinalIgnoreCase))
+            if (
+                string.IsNullOrWhiteSpace(header)
+                || header.StartsWith("Accept-Language:", StringComparison.OrdinalIgnoreCase)
+            )
                 continue;
             builder.Append(header.TrimEnd()).Append('\n');
         }
@@ -76,10 +93,25 @@ internal sealed class PromptBuilder : IPromptBuilder
 
         var guidance = string.IsNullOrWhiteSpace(entry.Guidance)
             ? string.Empty
-            : GuidancePrefix + string.Join(' ', entry.Guidance.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            : GuidancePrefix
+                + string.Join(
+                    ' ',
+                    entry.Guidance.Split(
+                        ['\r', '\n'],
+                        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                    )
+                );
         var system = Fill(Template, policy)
-            .Replace("{kind}", profile is { Kind: ResponseKind.File, Refusable: false } ? ServedFile : Kinds[profile.Kind], StringComparison.Ordinal)
-            .Replace("{secrets}", profile.Kind is ResponseKind.File or ResponseKind.Api or ResponseKind.Exploit ? Secrets : string.Empty, StringComparison.Ordinal)
+            .Replace(
+                "{kind}",
+                profile is { Kind: ResponseKind.File, Refusable: false } ? ServedFile : Kinds[profile.Kind],
+                StringComparison.Ordinal
+            )
+            .Replace(
+                "{secrets}",
+                profile.Kind is ResponseKind.File or ResponseKind.Api or ResponseKind.Exploit ? Secrets : string.Empty,
+                StringComparison.Ordinal
+            )
             .Replace("{guidance}", guidance + retry, StringComparison.Ordinal);
         return new LlmPrompt(system, builder.ToString(), policy.Statuses);
     }

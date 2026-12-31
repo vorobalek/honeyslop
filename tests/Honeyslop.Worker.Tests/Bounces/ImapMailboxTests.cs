@@ -26,11 +26,17 @@ public sealed class ImapMailboxTests
     public static async Task InitializeAsync(TestContext _)
     {
         _greenMail = new ContainerBuilder("greenmail/standalone:2.1.14")
-            .WithEnvironment("GREENMAIL_OPTS", "-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled")
+            .WithEnvironment(
+                "GREENMAIL_OPTS",
+                "-Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.auth.disabled"
+            )
             .WithPortBinding(SmtpPort, true)
             .WithPortBinding(ImapPort, true)
             .WithPortBinding(8080, true)
-            .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(x => x.ForPort(8080).ForPath("/api/service/readiness")))
+            .WithWaitStrategy(
+                Wait.ForUnixContainer()
+                    .UntilHttpRequestIsSucceeded(x => x.ForPort(8080).ForPath("/api/service/readiness"))
+            )
             .Build();
         await _greenMail.StartAsync();
     }
@@ -53,7 +59,13 @@ public sealed class ImapMailboxTests
         var first = await mailbox.ReadAsync("INBOX", null, 0, 2, CancellationToken.None);
         var second = await mailbox.ReadAsync("INBOX", first.UidValidity, first.LastUid, 2, CancellationToken.None);
         var idle = await mailbox.ReadAsync("INBOX", second.UidValidity, second.LastUid, 2, CancellationToken.None);
-        var recreated = await mailbox.ReadAsync("INBOX", first.UidValidity + 1, second.LastUid, 10, CancellationToken.None);
+        var recreated = await mailbox.ReadAsync(
+            "INBOX",
+            first.UidValidity + 1,
+            second.LastUid,
+            10,
+            CancellationToken.None
+        );
 
         Assert.IsTrue(first.HasMore);
         Assert.AreEqual("E1xU5RK-0000000An03-1jHL@s7.hoster.example", first.Messages.Single().Message.MessageId);
@@ -67,13 +79,17 @@ public sealed class ImapMailboxTests
 
     private static ImapMailbox Mailbox()
     {
-        return new ImapMailbox(Options.Create(new ImapOptions
-        {
-            Host = _greenMail!.Hostname,
-            Port = _greenMail.GetMappedPublicPort(ImapPort),
-            Username = Address,
-            Password = "secret"
-        }));
+        return new ImapMailbox(
+            Options.Create(
+                new ImapOptions
+                {
+                    Host = _greenMail!.Hostname,
+                    Port = _greenMail.GetMappedPublicPort(ImapPort),
+                    Username = Address,
+                    Password = "secret",
+                }
+            )
+        );
     }
 
     private static async Task DeliverAsync(string text)
@@ -81,15 +97,27 @@ public sealed class ImapMailboxTests
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
         var message = await MimeMessage.LoadAsync(stream);
         using var client = new SmtpClient();
-        await client.ConnectAsync(_greenMail!.Hostname, _greenMail.GetMappedPublicPort(SmtpPort), SecureSocketOptions.None);
-        await client.SendAsync(message, MailboxAddress.Parse("mailer-daemon@hoster.example"), [MailboxAddress.Parse(Address)]);
+        await client.ConnectAsync(
+            _greenMail!.Hostname,
+            _greenMail.GetMappedPublicPort(SmtpPort),
+            SecureSocketOptions.None
+        );
+        await client.SendAsync(
+            message,
+            MailboxAddress.Parse("mailer-daemon@hoster.example"),
+            [MailboxAddress.Parse(Address)]
+        );
         await client.DisconnectAsync(true);
     }
 
     private static async Task<int> CountSeenAsync()
     {
         using var client = new ImapClient();
-        await client.ConnectAsync(_greenMail!.Hostname, _greenMail.GetMappedPublicPort(ImapPort), SecureSocketOptions.None);
+        await client.ConnectAsync(
+            _greenMail!.Hostname,
+            _greenMail.GetMappedPublicPort(ImapPort),
+            SecureSocketOptions.None
+        );
         await client.AuthenticateAsync(Address, "secret");
         await client.Inbox.OpenAsync(FolderAccess.ReadOnly);
         var summaries = await client.Inbox.FetchAsync(0, -1, MessageSummaryItems.Flags);

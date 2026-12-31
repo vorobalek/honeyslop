@@ -9,12 +9,12 @@ public static class ClaimsPrincipalExtensions
     {
         public bool CanOperate => !AppConfiguration.SignInEnabled || user.Identity?.IsAuthenticated == true;
 
-        public string? UserId => user.Identity?.IsAuthenticated == true
-            ? user.FindFirst("sub")?.Value ?? user.DisplayName
-            : null;
+        public string? UserId =>
+            user.Identity?.IsAuthenticated == true ? user.FindFirst("sub")?.Value ?? user.DisplayName : null;
 
-        public string? DisplayName => user.FindFirst("preferred_username")?.Value ??
-                                      user.FindFirst("name")?.Value ??
-                                      user.FindFirst("sub")?.Value;
+        public string? DisplayName =>
+            user.FindFirst("preferred_username")?.Value
+            ?? user.FindFirst("name")?.Value
+            ?? user.FindFirst("sub")?.Value;
     }
 }

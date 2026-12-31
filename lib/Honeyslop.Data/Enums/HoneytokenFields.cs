@@ -11,5 +11,5 @@ public enum HoneytokenFields
     Headers = 8,
     Cookies = 16,
     Body = 32,
-    All = Host | Path | Query | Headers | Cookies | Body
+    All = Host | Path | Query | Headers | Cookies | Body,
 }

@@ -8,7 +8,8 @@ namespace Honeyslop.Admin.Access.Internals;
 
 internal sealed partial class DataProtectionKeyStore(
     IServiceScopeFactory serviceScopeFactory,
-    ILogger<DataProtectionKeyStore> logger) : IXmlRepository
+    ILogger<DataProtectionKeyStore> logger
+) : IXmlRepository
 {
     public IReadOnlyCollection<XElement> GetAllElements()
     {
@@ -16,10 +17,9 @@ internal sealed partial class DataProtectionKeyStore(
         return
         [
             .. scope
-                .ServiceProvider
-                .GetRequiredService<IDataProtectionKeyRepository>()
+                .ServiceProvider.GetRequiredService<IDataProtectionKeyRepository>()
                 .GetAll()
-                .Select(x => XElement.Parse(x.Xml))
+                .Select(x => XElement.Parse(x.Xml)),
         ];
     }
 
@@ -27,15 +27,16 @@ internal sealed partial class DataProtectionKeyStore(
     {
         using var scope = serviceScopeFactory.CreateScope();
         var stored = scope
-            .ServiceProvider
-            .GetRequiredService<IDataProtectionKeyRepository>()
-            .TryAdd(new DataProtectionKey
-            {
-                FriendlyName = friendlyName,
-                Xml = element.ToString(SaveOptions.DisableFormatting),
-                ActivationDate = DateOf(element, "activationDate"),
-                ExpirationDate = DateOf(element, "expirationDate")
-            });
+            .ServiceProvider.GetRequiredService<IDataProtectionKeyRepository>()
+            .TryAdd(
+                new DataProtectionKey
+                {
+                    FriendlyName = friendlyName,
+                    Xml = element.ToString(SaveOptions.DisableFormatting),
+                    ActivationDate = DateOf(element, "activationDate"),
+                    ExpirationDate = DateOf(element, "expirationDate"),
+                }
+            );
         if (!stored)
             LogKeptStoredKey(logger, friendlyName);
     }
@@ -47,6 +48,9 @@ internal sealed partial class DataProtectionKeyStore(
             : null;
     }
 
-    [LoggerMessage(LogLevel.Information, "Another instance stored a key first, {FriendlyName} is dropped in its favour")]
+    [LoggerMessage(
+        LogLevel.Information,
+        "Another instance stored a key first, {FriendlyName} is dropped in its favour"
+    )]
     static partial void LogKeptStoredKey(ILogger<DataProtectionKeyStore> logger, string friendlyName);
 }

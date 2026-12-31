@@ -37,8 +37,8 @@ public static class WebHostBuilderExtensions
                 }
 
                 var authority = AppConfiguration.OidcAuthority!;
-                var clientSecret = AppConfiguration.OidcClientSecret ??
-                                   throw new InvalidOperationException("Environment variable 'OIDC_CLIENT_SECRET' is not defined.");
+                var clientSecret = AppConfiguration.OidcClientSecret
+                    ?? throw new InvalidOperationException("Environment variable 'OIDC_CLIENT_SECRET' is not defined.");
                 services
                     .AddAuthentication(options =>
                     {
@@ -54,7 +54,10 @@ public static class WebHostBuilderExtensions
                     .AddOpenIdConnect(options =>
                     {
                         options.Authority = authority;
-                        options.RequireHttpsMetadata = authority.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+                        options.RequireHttpsMetadata = authority.StartsWith(
+                            "https://",
+                            StringComparison.OrdinalIgnoreCase
+                        );
                         options.ClientId = AppConfiguration.OidcClientId;
                         options.ClientSecret = clientSecret;
                         options.ResponseType = OpenIdConnectResponseType.Code;
@@ -67,14 +70,17 @@ public static class WebHostBuilderExtensions
                         {
                             context.HandleResponse();
                             context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                            return context.Response.WriteAsync($"Sign-in failed: {context.Failure?.Message}", context.HttpContext.RequestAborted);
+                            return context.Response.WriteAsync(
+                                $"Sign-in failed: {context.Failure?.Message}",
+                                context.HttpContext.RequestAborted
+                            );
                         };
                     });
                 services
                     .AddAuthorizationBuilder()
-                    .SetFallbackPolicy(new AuthorizationPolicyBuilder()
-                        .AddRequirements(new AccessRequirement())
-                        .Build());
+                    .SetFallbackPolicy(
+                        new AuthorizationPolicyBuilder().AddRequirements(new AccessRequirement()).Build()
+                    );
             });
         }
     }

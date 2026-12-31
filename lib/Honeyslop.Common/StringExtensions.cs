@@ -6,9 +6,7 @@ public static class StringExtensions
     {
         public string Truncate(int maxLength)
         {
-            return value.Length <= maxLength
-                ? value
-                : value[..maxLength];
+            return value.Length <= maxLength ? value : value[..maxLength];
         }
     }
 }

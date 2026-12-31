@@ -11,16 +11,14 @@ using Microsoft.Extensions.Options;
 
 namespace Honeyslop.Llm.Internals;
 
-internal sealed class LlmClient(
-    IHttpClientFactory httpClientFactory,
-    IOptions<LlmOptions> options) : ILlmClient
+internal sealed class LlmClient(IHttpClientFactory httpClientFactory, IOptions<LlmOptions> options) : ILlmClient
 {
     public const string HttpClientName = "llm";
     private const string CommitTagPrefix = "commit:";
 
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
     };
 
     private static readonly JsonNode ResponseSchema = JsonNode.Parse(
@@ -35,7 +33,8 @@ internal sealed class LlmClient(
           "required": ["status", "headers", "body"],
           "additionalProperties": false
         }
-        """)!;
+        """
+    )!;
 
     public async Task<int?> GetIdleSlotsAsync(Uri endpoint, CancellationToken cancellationToken)
     {
@@ -52,7 +51,10 @@ internal sealed class LlmClient(
             var slots = await response.Content.ReadFromJsonAsync<SlotState[]>(SerializerOptions, timeout.Token);
             return slots?.Count(x => !x.IsProcessing);
         }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
+            when (exception is HttpRequestException or JsonException or OperationCanceledException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
             return null;
         }
@@ -65,8 +67,16 @@ internal sealed class LlmClient(
         var httpClient = httpClientFactory.CreateClient(HttpClientName);
         try
         {
-            var slots = await httpClient.GetFromJsonAsync<SlotState[]>(new Uri(endpoint, "slots"), SerializerOptions, timeout.Token) ?? [];
-            var models = await httpClient.GetFromJsonAsync<ModelList>(new Uri(endpoint, "v1/models"), SerializerOptions, timeout.Token);
+            var slots = await httpClient.GetFromJsonAsync<SlotState[]>(
+                new Uri(endpoint, "slots"),
+                SerializerOptions,
+                timeout.Token
+            ) ?? [];
+            var models = await httpClient.GetFromJsonAsync<ModelList>(
+                new Uri(endpoint, "v1/models"),
+                SerializerOptions,
+                timeout.Token
+            );
             var metrics = ParseMetrics(await httpClient.GetStringAsync(new Uri(endpoint, "metrics"), timeout.Token));
             var model = models?.Data?.FirstOrDefault();
 
@@ -90,9 +100,13 @@ internal sealed class LlmClient(
                 Rate("llamacpp:prompt_tokens_total", "llamacpp:prompt_seconds_total"),
                 Rate("llamacpp:tokens_predicted_total", "llamacpp:tokens_predicted_seconds_total"),
                 (int)metrics.GetValueOrDefault("llamacpp:requests_processing"),
-                (int)metrics.GetValueOrDefault("llamacpp:requests_deferred"));
+                (int)metrics.GetValueOrDefault("llamacpp:requests_deferred")
+            );
         }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
+            when (exception is HttpRequestException or JsonException or OperationCanceledException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
             return null;
         }
@@ -107,13 +121,15 @@ internal sealed class LlmClient(
             var models = await httpClientFactory
                 .CreateClient(HttpClientName)
                 .GetFromJsonAsync<ModelList>(new Uri(endpoint, "v1/models"), SerializerOptions, timeout.Token);
-            var tag = models?.Data?
-                .FirstOrDefault()?
-                .Tags?
-                .FirstOrDefault(x => x.StartsWith(CommitTagPrefix, StringComparison.Ordinal));
+            var tag = models
+                ?.Data?.FirstOrDefault()
+                ?.Tags?.FirstOrDefault(x => x.StartsWith(CommitTagPrefix, StringComparison.Ordinal));
             return BuildInfo.Normalize(tag?[CommitTagPrefix.Length..]);
         }
-        catch (Exception exception) when (exception is HttpRequestException or JsonException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
+            when (exception is HttpRequestException or JsonException or OperationCanceledException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
             return null;
         }
@@ -124,7 +140,8 @@ internal sealed class LlmClient(
         LlmPrompt prompt,
         TimeSpan timeLimit,
         IProgress<LlmProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (timeLimit > TimeSpan.Zero)
@@ -133,7 +150,8 @@ internal sealed class LlmClient(
         {
             return await CompleteWithinAsync(endpoint, prompt, progress, limit.Token);
         }
-        catch (OperationCanceledException) when (limit.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (limit.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             throw new LlmException($"Generation on {endpoint.Authority} exceeded the time limit of {timeLimit}.");
         }
@@ -146,7 +164,7 @@ internal sealed class LlmClient(
             schema["properties"]!["status"] = new JsonObject
             {
                 ["type"] = "integer",
-                ["enum"] = new JsonArray([.. statuses.Select(x => JsonValue.Create(x))])
+                ["enum"] = new JsonArray([.. statuses.Select(x => JsonValue.Create(x))]),
             };
         return schema;
     }
@@ -155,14 +173,12 @@ internal sealed class LlmClient(
         Uri endpoint,
         LlmPrompt prompt,
         IProgress<LlmProgress>? progress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var request = new ChatCompletionRequest(
             options.Value.Model,
-            [
-                new ChatMessage("system", prompt.System),
-                new ChatMessage("user", prompt.User)
-            ],
+            [new ChatMessage("system", prompt.System), new ChatMessage("user", prompt.User)],
             options.Value.Temperature,
             options.Value.TopP,
             options.Value.TopK,
@@ -170,9 +186,11 @@ internal sealed class LlmClient(
             options.Value.MaxTokens,
             new ChatResponseFormat(
                 "json_schema",
-                new ChatJsonSchema("http_response", true, SchemaFor(prompt.Statuses))),
+                new ChatJsonSchema("http_response", true, SchemaFor(prompt.Statuses))
+            ),
             true,
-            new ChatStreamOptions(true));
+            new ChatStreamOptions(true)
+        );
 
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, "v1/chat/completions"));
         message.Content = JsonContent.Create(request, options: SerializerOptions);
@@ -183,18 +201,28 @@ internal sealed class LlmClient(
                 .CreateClient(HttpClientName)
                 .SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
+            when (exception is HttpRequestException or OperationCanceledException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
-            throw new LlmUnavailableException($"Model server {endpoint.Authority} is unreachable: {exception.Message}", exception);
+            throw new LlmUnavailableException(
+                $"Model server {endpoint.Authority} is unreachable: {exception.Message}",
+                exception
+            );
         }
 
         using var _ = response;
         if ((int)response.StatusCode >= 500 || response.StatusCode == HttpStatusCode.TooManyRequests)
-            throw new LlmUnavailableException($"Model server {endpoint.Authority} responded {(int)response.StatusCode}.");
+            throw new LlmUnavailableException(
+                $"Model server {endpoint.Authority} responded {(int)response.StatusCode}."
+            );
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadAsStringAsync(cancellationToken);
-            throw new LlmException($"Model server {endpoint.Authority} responded {(int)response.StatusCode}: {error.Truncate(500)}");
+            throw new LlmException(
+                $"Model server {endpoint.Authority} responded {(int)response.StatusCode}: {error.Truncate(500)}"
+            );
         }
 
         var content = new StringBuilder();
@@ -209,7 +237,9 @@ internal sealed class LlmClient(
             while (await reader.ReadLineAsync(cancellationToken) is { } line)
             {
                 if (line.StartsWith("error:", StringComparison.Ordinal))
-                    throw new LlmException($"Model server {endpoint.Authority} failed the generation: {line[6..].Trim().Truncate(500)}");
+                    throw new LlmException(
+                        $"Model server {endpoint.Authority} failed the generation: {line[6..].Trim().Truncate(500)}"
+                    );
                 if (!line.StartsWith("data:", StringComparison.Ordinal))
                     continue;
 
@@ -217,9 +247,11 @@ internal sealed class LlmClient(
                 if (data == "[DONE]")
                     break;
                 var chunk = JsonSerializer.Deserialize<ChatCompletionChunk>(data, SerializerOptions)
-                            ?? throw new LlmException("Model server streamed an empty chunk.");
+                    ?? throw new LlmException("Model server streamed an empty chunk.");
                 if (chunk.Error is not null)
-                    throw new LlmException($"Model server {endpoint.Authority} failed the generation: {chunk.Error.ToJsonString().Truncate(500)}");
+                    throw new LlmException(
+                        $"Model server {endpoint.Authority} failed the generation: {chunk.Error.ToJsonString().Truncate(500)}"
+                    );
 
                 model ??= chunk.Model;
                 usage = chunk.Usage ?? usage;
@@ -233,19 +265,28 @@ internal sealed class LlmClient(
                 progress?.Report(new LlmProgress(content.ToString(), tokens));
             }
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        catch (Exception exception)
+            when (exception is HttpRequestException or IOException or OperationCanceledException
+                && !cancellationToken.IsCancellationRequested
+            )
         {
-            throw new LlmUnavailableException($"Model server {endpoint.Authority} dropped the response: {exception.Message}", exception);
+            throw new LlmUnavailableException(
+                $"Model server {endpoint.Authority} dropped the response: {exception.Message}",
+                exception
+            );
         }
 
         if (finishReason is null)
-            throw new LlmUnavailableException($"Model server {endpoint.Authority} closed the stream before the generation finished.");
+            throw new LlmUnavailableException(
+                $"Model server {endpoint.Authority} closed the stream before the generation finished."
+            );
         return new LlmCompletion(
             content.ToString(),
             finishReason,
             model,
             usage?.PromptTokens,
-            usage?.CompletionTokens ?? tokens);
+            usage?.CompletionTokens ?? tokens
+        );
     }
 
     private static Dictionary<string, double> ParseMetrics(string text)
@@ -256,22 +297,26 @@ internal sealed class LlmClient(
             if (line.StartsWith('#'))
                 continue;
             var separator = line.LastIndexOf(' ');
-            if (separator > 0 && double.TryParse(line[(separator + 1)..], NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            if (
+                separator > 0
+                && double.TryParse(
+                    line[(separator + 1)..],
+                    NumberStyles.Float,
+                    CultureInfo.InvariantCulture,
+                    out var value
+                )
+            )
                 metrics[line[..separator]] = value;
         }
 
         return metrics;
     }
 
-    private sealed record SlotState(bool IsProcessing,
-        int NCtx);
+    private sealed record SlotState(bool IsProcessing, int NCtx);
 
     private sealed record ModelList(IReadOnlyList<ModelInfo>? Data);
 
-    private sealed record ModelInfo(string? Id,
-        ModelMeta? Meta,
-        IReadOnlyList<string>? Tags);
+    private sealed record ModelInfo(string? Id, ModelMeta? Meta, IReadOnlyList<string>? Tags);
 
-    private sealed record ModelMeta(long? NParams,
-        long? Size);
+    private sealed record ModelMeta(long? NParams, long? Size);
 }

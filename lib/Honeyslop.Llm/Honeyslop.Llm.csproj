@@ -1,16 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
     <ItemGroup>
-        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Honeyslop.Common\Honeyslop.Common.csproj"/>
+        <ProjectReference Include="..\Honeyslop.Common\Honeyslop.Common.csproj" />
     </ItemGroup>
 
     <ItemGroup>
-        <InternalsVisibleTo Include="Honeyslop.Worker.Tests"/>
-        <InternalsVisibleTo Include="DynamicProxyGenAssembly2"/>
+        <InternalsVisibleTo Include="Honeyslop.Worker.Tests" />
+        <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
     </ItemGroup>
-
 </Project>

@@ -17,19 +17,15 @@ public sealed class BlockedAbuseContactRepositoryTests : DatabaseTests
 
         var added = new[]
         {
-            await AddAsync([first]), await AddAsync([Contact($"abuse@{host}", "again"), Contact($"@{host}", null)])
+            await AddAsync([first]),
+            await AddAsync([Contact($"abuse@{host}", "again"), Contact($"@{host}", null)]),
         };
 
-        CollectionAssert.AreEqual(new[]
-        {
-            1, 1
-        }, added);
+        CollectionAssert.AreEqual(new[] { 1, 1 }, added);
         await using var scope = Database.CreateScope();
-        var stored = await Repository(scope).GetAnyOfAsync([$"abuse@{host}", $"@{host}", "abuse@other.example"], CancellationToken.None);
-        CollectionAssert.AreEquivalent(new[]
-        {
-            $"abuse@{host}", $"@{host}"
-        }, stored.Select(x => x.Contact).ToArray());
+        var stored = await Repository(scope)
+            .GetAnyOfAsync([$"abuse@{host}", $"@{host}", "abuse@other.example"], CancellationToken.None);
+        CollectionAssert.AreEquivalent(new[] { $"abuse@{host}", $"@{host}" }, stored.Select(x => x.Contact).ToArray());
         Assert.AreEqual("bounces", stored.Single(x => x.Contact == $"abuse@{host}").Note);
     }
 
@@ -37,7 +33,11 @@ public sealed class BlockedAbuseContactRepositoryTests : DatabaseTests
     public async Task GetPageAsync_FindsByAddressOrNote_AndRemoveAsyncTakesThemOut()
     {
         var host = $"{Unique.String(8)}.example";
-        await AddAsync([Contact($"abuse@{host}", null), Contact($"@mail.{host}", "answers with bounces"), Contact("@unrelated.example", null)]);
+        await AddAsync([
+            Contact($"abuse@{host}", null),
+            Contact($"@mail.{host}", "answers with bounces"),
+            Contact("@unrelated.example", null),
+        ]);
         await using var scope = Database.CreateScope();
         var repository = Repository(scope);
 
@@ -58,7 +58,7 @@ public sealed class BlockedAbuseContactRepositoryTests : DatabaseTests
             Contact = contact,
             Note = note,
             CreatedBy = "operator",
-            CreatedAt = DateTimeOffset.UtcNow
+            CreatedAt = DateTimeOffset.UtcNow,
         };
     }
 

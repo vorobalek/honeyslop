@@ -8,10 +8,10 @@ namespace Honeyslop.Admin.Mcp.Records;
 
 public sealed class TokenRecords(IHoneytokensService honeytokensService) : IRecords
 {
-    internal const string Readable = "tokens: honeytokens, strings looked for in every request, also percent-encoded, escaped in JSON, in Base64 and in a JWT. filter search. Who sent one: requests with filter token, its id";
+    internal const string Readable =
+        "tokens: honeytokens, strings looked for in every request, also percent-encoded, escaped in JSON, in Base64 and in a JWT. filter search. Who sent one: requests with filter token, its id";
 
-    internal const string Writable =
-        """
+    internal const string Writable = """
         tokens: filter ids. in [Host, Path, Query, Headers, Cookies, Body], where to look for it | deleted true
          without a filter creates one: value, and in unless it is everywhere. Requests already logged are searched too
         """;
@@ -22,7 +22,7 @@ public sealed class TokenRecords(IHoneytokensService honeytokensService) : IReco
         ["value"] = HoneytokenColumn.Value,
         ["requests"] = HoneytokenColumn.Requests,
         ["lastSeen"] = HoneytokenColumn.LastSeen,
-        ["by"] = HoneytokenColumn.By
+        ["by"] = HoneytokenColumn.By,
     };
 
     public RecordKind Kind => RecordKind.Tokens;
@@ -33,15 +33,23 @@ public sealed class TokenRecords(IHoneytokensService honeytokensService) : IReco
     {
         query.EnsureOnly(query.Id is null, sort: query.Id is null, page: query.Id is null);
         if (query.Id is not null)
-            return Row(await honeytokensService.GetAsync(RecordJson.ReadId(query.Id), cancellationToken) ?? throw new McpException($"There is no token {query.Id}."));
+            return Row(
+                await honeytokensService.GetAsync(RecordJson.ReadId(query.Id), cancellationToken)
+                    ?? throw new McpException($"There is no token {query.Id}.")
+            );
         var filter = RecordJson.Read<Filters>(query.Filter, "filter");
-        var page = await honeytokensService.GetPageAsync(new HoneytokensQuery(filter.Search, RecordTable.Sort(query.Sort, Columns), query.Page, query.Limit), cancellationToken);
+        var page = await honeytokensService.GetPageAsync(
+            new HoneytokensQuery(filter.Search, RecordTable.Sort(query.Sort, Columns), query.Page, query.Limit),
+            cancellationToken
+        );
         return RecordTable.From(page.Honeytokens, Row);
     }
 
     public async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
     {
-        return await RecordTable.FromAsync(ids, async id => await honeytokensService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } found ? Row(found) : null);
+        return await RecordTable.FromAsync(ids, async id =>
+            await honeytokensService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } found ? Row(found) : null
+        );
     }
 
     public async Task<object> SetAsync(RecordChange change, CancellationToken cancellationToken)
@@ -64,10 +72,7 @@ public sealed class TokenRecords(IHoneytokensService honeytokensService) : IReco
             throw new MalformedCallException("Give either in or deleted true.");
         long[] ids = [.. change.Ids.Select(RecordJson.ReadId)];
         if (values.Deleted)
-            return new
-            {
-                Deleted = await honeytokensService.DeleteAsync(ids, cancellationToken)
-            };
+            return new { Deleted = await honeytokensService.DeleteAsync(ids, cancellationToken) };
         RecordJson.EnsureDone((await honeytokensService.SetFieldsAsync(ids, values.In!, cancellationToken)).Errors);
         return await GetAsync(change.Ids, cancellationToken);
     }
@@ -83,7 +88,7 @@ public sealed class TokenRecords(IHoneytokensService honeytokensService) : IReco
             ["lastSeen"] = RecordTable.Time(x.LastSeenAt),
             ["searchingPast"] = x.Searching ? true : null,
             ["by"] = x.CreatedBy,
-            ["created"] = RecordTable.Time(x.CreatedAt)
+            ["created"] = RecordTable.Time(x.CreatedAt),
         };
     }
 

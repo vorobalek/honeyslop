@@ -8,7 +8,8 @@ namespace Honeyslop.Admin.Live.Internals;
 internal sealed class WatchHandler<TRequest, TView>(
     WatchAudience audience,
     Func<TRequest, LiveInterest> interest,
-    Func<IViewBuilder, TRequest, CancellationToken, Task<TView>> build) : IWatchHandler
+    Func<IViewBuilder, TRequest, CancellationToken, Task<TView>> build
+) : IWatchHandler
     where TRequest : WatchRequest
 {
     public Type RequestType => typeof(TRequest);
@@ -27,6 +28,10 @@ internal sealed class WatchHandler<TRequest, TView>(
 
     private static TRequest Typed(WatchRequest request)
     {
-        return request as TRequest ?? throw new ArgumentException($"Expected {typeof(TRequest).Name}, got {request.GetType().Name}.", nameof(request));
+        return request as TRequest
+            ?? throw new ArgumentException(
+                $"Expected {typeof(TRequest).Name}, got {request.GetType().Name}.",
+                nameof(request)
+            );
     }
 }

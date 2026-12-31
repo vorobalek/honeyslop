@@ -79,7 +79,8 @@ public sealed class ResponseCacheTests
             cache,
             Mock.Of<ISettingsProvider>(),
             Mock.Of<IClientSettings>(),
-            NullLogger<ChangeListener>.Instance);
+            NullLogger<ChangeListener>.Instance
+        );
         cache.Set(Key, Response(1), cache.Version);
         cache.Set(OtherKey, Response(2), cache.Version);
 
@@ -96,7 +97,13 @@ public sealed class ResponseCacheTests
     {
         using var cache = Enabled();
         var settings = new Mock<ISettingsProvider>();
-        var listener = new ChangeListener(Feed, cache, settings.Object, Mock.Of<IClientSettings>(), NullLogger<ChangeListener>.Instance);
+        var listener = new ChangeListener(
+            Feed,
+            cache,
+            settings.Object,
+            Mock.Of<IClientSettings>(),
+            NullLogger<ChangeListener>.Instance
+        );
         cache.Set(Key, Response(1), cache.Version);
 
         listener.Dispatch("honeyslop_settings", "");
@@ -110,7 +117,13 @@ public sealed class ResponseCacheTests
     {
         using var cache = Enabled();
         var clientSettings = new Mock<IClientSettings>();
-        var listener = new ChangeListener(Feed, cache, Mock.Of<ISettingsProvider>(), clientSettings.Object, NullLogger<ChangeListener>.Instance);
+        var listener = new ChangeListener(
+            Feed,
+            cache,
+            Mock.Of<ISettingsProvider>(),
+            clientSettings.Object,
+            NullLogger<ChangeListener>.Instance
+        );
         cache.Set(Key, Response(1), cache.Version);
 
         listener.Dispatch("honeyslop_clients", "");

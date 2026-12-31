@@ -3,9 +3,8 @@ using Prometheus;
 
 namespace Honeyslop.Worker.Monitoring;
 
-internal sealed partial class ReportStateMetrics(
-    IServiceScopeFactory scopeFactory,
-    ILogger<ReportStateMetrics> logger) : IHostedService
+internal sealed partial class ReportStateMetrics(IServiceScopeFactory scopeFactory, ILogger<ReportStateMetrics> logger)
+    : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -23,14 +22,16 @@ internal sealed partial class ReportStateMetrics(
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
-            var counts = await scope.ServiceProvider
-                .GetRequiredService<IAbuseReportRepository>()
+            var counts = await scope
+                .ServiceProvider.GetRequiredService<IAbuseReportRepository>()
                 .CountByStateAsync(cancellationToken);
             foreach (var (state, count) in counts)
                 WorkerMetrics.Reports.WithLabels(state.ToString().ToLowerInvariant()).Set(count);
-            WorkerMetrics.BouncedContacts.Set(await scope.ServiceProvider
-                .GetRequiredService<IAbuseReportBounceRepository>()
-                .CountContactsAsync(DateTimeOffset.MinValue, null, cancellationToken));
+            WorkerMetrics.BouncedContacts.Set(
+                await scope
+                    .ServiceProvider.GetRequiredService<IAbuseReportBounceRepository>()
+                    .CountContactsAsync(DateTimeOffset.MinValue, null, cancellationToken)
+            );
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

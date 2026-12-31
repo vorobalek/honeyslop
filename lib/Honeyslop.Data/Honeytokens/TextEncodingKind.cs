@@ -5,5 +5,5 @@ public enum TextEncodingKind
     Url,
     Json,
     Base64,
-    Jwt
+    Jwt,
 }

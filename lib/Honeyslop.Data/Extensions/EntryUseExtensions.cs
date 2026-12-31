@@ -8,7 +8,9 @@ public static class EntryUseExtensions
     {
         internal IQueryable<Entry> UnusedSince(DateTimeOffset threshold)
         {
-            return query.Where(x => (x.LastHitAt ?? x.CreatedAt) < threshold && (x.RequestedAt == null || x.RequestedAt < threshold));
+            return query.Where(x =>
+                (x.LastHitAt ?? x.CreatedAt) < threshold && (x.RequestedAt == null || x.RequestedAt < threshold)
+            );
         }
     }
 

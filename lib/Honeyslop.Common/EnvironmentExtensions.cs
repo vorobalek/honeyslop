@@ -7,8 +7,7 @@ public static class EnvironmentExtensions
 {
     extension(string variableName)
     {
-        public string? EnvironmentValue =>
-            Environment.GetEnvironmentVariable(variableName);
+        public string? EnvironmentValue => Environment.GetEnvironmentVariable(variableName);
 
         public string RequiredEnvironmentValue
         {
@@ -17,16 +16,24 @@ public static class EnvironmentExtensions
                 var value = variableName.EnvironmentValue;
                 return !string.IsNullOrWhiteSpace(value)
                     ? value
-                    : throw new ArgumentNullException(variableName, $"Environment variable '{variableName}' is not defined.");
+                    : throw new ArgumentNullException(
+                        variableName,
+                        $"Environment variable '{variableName}' is not defined."
+                    );
             }
         }
 
         public T GetEnvironmentValueWithFallback<T>(T fallbackValue)
         {
             var value = variableName.EnvironmentValue;
-            return (string.IsNullOrWhiteSpace(value)
-                ? fallbackValue
-                : (T)TypeDescriptor.GetConverter(typeof(T)).ConvertFromString(null, CultureInfo.InvariantCulture, value)!)!;
+            return (
+                string.IsNullOrWhiteSpace(value)
+                    ? fallbackValue
+                    : (T)
+                        TypeDescriptor
+                            .GetConverter(typeof(T))
+                            .ConvertFromString(null, CultureInfo.InvariantCulture, value)!
+            )!;
         }
     }
 }

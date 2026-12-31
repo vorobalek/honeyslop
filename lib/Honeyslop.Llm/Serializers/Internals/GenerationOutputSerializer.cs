@@ -13,15 +13,12 @@ internal sealed class GenerationOutputSerializer : IJsonSerializer<GenerationOut
 
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {
-        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
     };
 
     public string Serialize(GenerationOutputDto value)
     {
-        var output = value with
-        {
-            Content = value.Content.Replace("\0", string.Empty, StringComparison.Ordinal)
-        };
+        var output = value with { Content = value.Content.Replace("\0", string.Empty, StringComparison.Ordinal) };
         while (true)
         {
             var payload = JsonSerializer.Serialize(output, SerializerOptions);
@@ -34,7 +31,7 @@ internal sealed class GenerationOutputSerializer : IJsonSerializer<GenerationOut
             output = output with
             {
                 Content = output.Content[Math.Min(start, output.Content.Length)..],
-                Truncated = true
+                Truncated = true,
             };
         }
     }
