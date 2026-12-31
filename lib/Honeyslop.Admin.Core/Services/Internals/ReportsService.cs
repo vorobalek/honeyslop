@@ -17,7 +17,8 @@ internal sealed class ReportsService(
     ICountryLookup countryLookup,
     IOptions<AbuseReportOptions> reportOptions,
     IAccessGuard access,
-    IServerTimeRepository serverTime) : IReportsService
+    IServerTimeRepository serverTime
+) : IReportsService
 {
     public async Task<ReportsPageDto> GetPageAsync(ReportsQuery query, CancellationToken cancellationToken)
     {
@@ -26,12 +27,19 @@ internal sealed class ReportsService(
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var total = await abuseReportRepository.CountAsync(cancellationToken);
         var (order, direction) = query.Sort.ToOrder();
-        var reports = await abuseReportRepository.GetPageAsync(order, direction, page, query.PageSize, cancellationToken);
+        var reports = await abuseReportRepository.GetPageAsync(
+            order,
+            direction,
+            page,
+            query.PageSize,
+            cancellationToken
+        );
         return new ReportsPageDto(
             new PagedDto<ReportDto>([.. reports.Select(x => x.ToRow(access.Viewer))], total, page, query.PageSize),
             countryLookup.FindAll(reports.Select(x => x.ClientIp)),
             await clientFavoriteRepository.FindAllAsync(reports.Select(x => x.ClientIp), cancellationToken),
-            asOf);
+            asOf
+        );
     }
 
     public async Task<ReportDetailsDto?> GetAsync(long id, CancellationToken cancellationToken)
@@ -41,7 +49,10 @@ internal sealed class ReportsService(
         if (report is null)
             return null;
         var from = access.Viewer.CanOperate
-            ? report.SentFrom ?? reportOptions.Value.ExpectedFrom(report.SenderName) ?? report.SenderName ?? "the address only"
+            ? report.SentFrom
+                ?? reportOptions.Value.ExpectedFrom(report.SenderName)
+                ?? report.SenderName
+                ?? "the address only"
             : null;
         return new ReportDetailsDto(
             report.ToRow(access.Viewer),
@@ -51,24 +62,39 @@ internal sealed class ReportsService(
             report.MessageId,
             from,
             access.Viewer.CanOperate && report.SentFrom is null,
-            [.. (await bounceRepository.GetByReportAsync(id, cancellationToken)).Select(x => x.ToDto())]);
+            [.. (await bounceRepository.GetByReportAsync(id, cancellationToken)).Select(x => x.ToDto())]
+        );
     }
 
-    public async Task<BouncedContactsPageDto> GetBouncedContactsAsync(BouncedContactsQuery query, CancellationToken cancellationToken)
+    public async Task<BouncedContactsPageDto> GetBouncedContactsAsync(
+        BouncedContactsQuery query,
+        CancellationToken cancellationToken
+    )
     {
         await access.EnsureCanReadAsync(cancellationToken);
         var page = Math.Max(0, query.Page);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var since = query.Days > 0 ? asOf.AddDays(-query.Days) : DateTimeOffset.MinValue;
-        var contacts = await bounceRepository.GetContactsPageAsync(since, query.Search, page, query.PageSize, cancellationToken);
+        var contacts = await bounceRepository.GetContactsPageAsync(
+            since,
+            query.Search,
+            page,
+            query.PageSize,
+            cancellationToken
+        );
         var total = await bounceRepository.CountContactsAsync(since, query.Search, cancellationToken);
         string[] blocked =
         [
-            .. (await blockedContactRepository.GetAnyOfAsync(AbuseContactBlocklist.Candidates(contacts.Select(x => x.Recipient)), cancellationToken))
-            .Select(x => x.Contact)
+            .. (
+                await blockedContactRepository.GetAnyOfAsync(
+                    AbuseContactBlocklist.Candidates(contacts.Select(x => x.Recipient)),
+                    cancellationToken
+                )
+            ).Select(x => x.Contact),
         ];
         return new BouncedContactsPageDto(
             new PagedDto<BouncedContactDto>([.. contacts.Select(x => x.ToDto(blocked))], total, page, query.PageSize),
-            asOf);
+            asOf
+        );
     }
 }

@@ -26,10 +26,7 @@ public sealed class ClientFavoriteRepositoryTests : DatabaseTests
         await repository.RemoveAsync(ip, CancellationToken.None);
 
         Assert.AreEqual(1, all.Count(x => x == ip));
-        CollectionAssert.AreEqual(new[]
-        {
-            ip
-        }, found);
+        CollectionAssert.AreEqual(new[] { ip }, found);
         Assert.IsEmpty(await repository.GetAnyOfAsync([ip], CancellationToken.None));
     }
 
@@ -40,9 +37,20 @@ public sealed class ClientFavoriteRepositoryTests : DatabaseTests
         var now = DateTimeOffset.UtcNow;
         await using var scope = Database.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IRequestRepository>();
-        await repository.AddRangeAsync([Record(ip, now), Record(ip, now), Record(ip + "0", now)], CancellationToken.None);
+        await repository.AddRangeAsync(
+            [Record(ip, now), Record(ip, now), Record(ip + "0", now)],
+            CancellationToken.None
+        );
 
-        var clients = await repository.GetClientsAsync(now.AddHours(-1), [ip], ClientOrder.LastSeenAt, SortDirection.Desc, 0, 10, CancellationToken.None);
+        var clients = await repository.GetClientsAsync(
+            now.AddHours(-1),
+            [ip],
+            ClientOrder.LastSeenAt,
+            SortDirection.Desc,
+            0,
+            10,
+            CancellationToken.None
+        );
 
         Assert.AreEqual((ip, 2), (clients.Single().ClientIp, clients.Single().Requests));
         Assert.AreEqual(1, await repository.CountClientsAsync(now.AddHours(-1), [ip], CancellationToken.None));
@@ -59,7 +67,7 @@ public sealed class ClientFavoriteRepositoryTests : DatabaseTests
             Method = "GET",
             Host = "example.test",
             Target = "/",
-            Outcome = RequestOutcome.Hit
+            Outcome = RequestOutcome.Hit,
         };
     }
 }

@@ -4,8 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Honeyslop.Data;
 
-public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
-    : DbContext(options)
+public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : DbContext(options)
 {
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -23,9 +22,7 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder
-            .Entity<Entry>()
-            .OwnsMany(x => x.ResponseHeaders, builder => builder.ToJson());
+        modelBuilder.Entity<Entry>().OwnsMany(x => x.ResponseHeaders, builder => builder.ToJson());
         modelBuilder
             .Entity<Entry>()
             .HasIndex(x => x.KeyHash)
@@ -33,9 +30,12 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
             .HasFilter($"status <> {(int)EntryStatus.Expired}");
         modelBuilder
             .Entity<Entry>()
-            .ToTable(x => x.HasCheckConstraint(
-                "ck_entry_request",
-                "num_nulls(method, host, target) = case when for_static then 3 else 0 end"));
+            .ToTable(x =>
+                x.HasCheckConstraint(
+                    "ck_entry_request",
+                    "num_nulls(method, host, target) = case when for_static then 3 else 0 end"
+                )
+            );
         modelBuilder
             .Entity<AbuseReport>()
             .HasIndex(x => x.ClientIp, "ix_abuse_report_client_ip_pending")
@@ -43,15 +43,34 @@ public sealed partial class ApplicationDbContext(DbContextOptions<ApplicationDbC
             .IsUnique()
             .HasFilter($"status = {(int)AbuseReportStatus.Pending}");
         modelBuilder
+            .Entity<RequestHoneytoken>()
+            .HasOne<RequestRecord>()
+            .WithMany()
+            .HasForeignKey(x => x.RequestId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
+            .Entity<RequestHoneytoken>()
+            .HasOne<Honeytoken>()
+            .WithMany()
+            .HasForeignKey(x => x.HoneytokenId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
+            .Entity<EntryHoneytoken>()
+            .HasOne<Entry>()
+            .WithMany()
+            .HasForeignKey(x => x.EntryId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
+            .Entity<EntryHoneytoken>()
+            .HasOne<Honeytoken>()
+            .WithMany()
+            .HasForeignKey(x => x.HoneytokenId)
+            .OnDelete(DeleteBehavior.Cascade);
+        modelBuilder
             .Entity<ResourceLock>()
             .HasData(
-                new ResourceLock
-                {
-                    Name = ResourceLock.DataProtectionKeys
-                },
-                new ResourceLock
-                {
-                    Name = ResourceLock.Settings
-                });
+                new ResourceLock { Name = ResourceLock.DataProtectionKeys },
+                new ResourceLock { Name = ResourceLock.Settings }
+            );
     }
 }

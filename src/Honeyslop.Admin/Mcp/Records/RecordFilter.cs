@@ -12,7 +12,12 @@ internal static class RecordFilter
             return (null, Without(filter));
         if (filter.Any(x => x.Key != "ids" && x.Value is not null))
             throw new MalformedCallException("ids cannot be combined with other filters.");
-        if (ids is not JsonArray list || list.Any(x => x is not JsonValue value || value.GetValueKind() is not (JsonValueKind.String or JsonValueKind.Number)))
+        if (
+            ids is not JsonArray list
+            || list.Any(x =>
+                x is not JsonValue value || value.GetValueKind() is not (JsonValueKind.String or JsonValueKind.Number)
+            )
+        )
             throw new MalformedCallException("ids is a list of ids.");
         return list.Count > 0
             ? ([.. list.Select(x => x!.ToString().Trim()).Distinct()], null)

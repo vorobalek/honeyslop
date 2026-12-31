@@ -3,4 +3,3 @@ dist-audit/
 test-results/
 playwright-report/
 package-lock.json
-src/styles/site.css

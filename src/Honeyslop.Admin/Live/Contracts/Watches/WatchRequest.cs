@@ -5,6 +5,8 @@ namespace Honeyslop.Admin.Live.Contracts.Watches;
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "view")]
 [JsonDerivedType(typeof(EntriesWatch), "entries")]
 [JsonDerivedType(typeof(EntryWatch), "entry")]
+[JsonDerivedType(typeof(HoneytokensWatch), "honeytokens")]
+[JsonDerivedType(typeof(HoneytokenWatch), "honeytoken")]
 [JsonDerivedType(typeof(RequestsWatch), "requests")]
 [JsonDerivedType(typeof(RequestWatch), "request")]
 [JsonDerivedType(typeof(ClientsWatch), "clients")]

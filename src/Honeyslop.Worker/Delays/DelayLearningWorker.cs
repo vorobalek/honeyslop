@@ -15,7 +15,8 @@ internal sealed partial class DelayLearningWorker(
     ISettingsProvider settingsProvider,
     IOptions<WorkerOptions> options,
     TimeProvider timeProvider,
-    ILogger<DelayLearningWorker> logger) : BackgroundService
+    ILogger<DelayLearningWorker> logger
+) : BackgroundService
 {
     private const int Page = 500;
     private static readonly TimeSpan Idle = TimeSpan.FromSeconds(5);
@@ -56,7 +57,9 @@ internal sealed partial class DelayLearningWorker(
 
         await using var scope = scopeFactory.CreateAsyncScope();
         var jobs = scope.ServiceProvider.GetRequiredService<IDelayLearningJobRepository>();
-        var now = await scope.ServiceProvider.GetRequiredService<IServerTimeRepository>().GetNowAsync(cancellationToken);
+        var now = await scope
+            .ServiceProvider.GetRequiredService<IServerTimeRepository>()
+            .GetNowAsync(cancellationToken);
         var instance = options.Value.InstanceName;
         var job = await jobs.TryClaimNextAsync(instance, now, now - Lease, cancellationToken);
         if (job is null)
@@ -79,16 +82,26 @@ internal sealed partial class DelayLearningWorker(
         return true;
     }
 
-    private static async Task<bool> LearnAsync(IServiceProvider services, string clientIp, HoneyslopSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
+    private static async Task<bool> LearnAsync(
+        IServiceProvider services,
+        string clientIp,
+        HoneyslopSettings settings,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
     {
         var probes = services.GetRequiredService<IClientProbeRepository>();
         var requests = services.GetRequiredService<IRequestRepository>();
-        var spellings = ClientAddress.Spellings(clientIp);
         var (min, max) = (settings.AutoDelayMinMilliseconds, settings.AutoDelayMaxMilliseconds);
         var current = await probes.GetOrDefaultAsync(clientIp, cancellationToken);
         while (true)
         {
-            var timings = await requests.GetTimingsAsync(spellings, current?.LastRequestId ?? 0, Page, cancellationToken);
+            var timings = await requests.GetTimingsAsync(
+                clientIp,
+                current?.LastRequestId ?? 0,
+                Page,
+                cancellationToken
+            );
             var next = current ?? DelayLearner.Start(clientIp, min, max, now);
             var observed = 0;
             var unfinished = false;
@@ -113,7 +126,11 @@ internal sealed partial class DelayLearningWorker(
 
             if (next.LastRequestId == (current?.LastRequestId ?? 0))
                 return true;
-            if (current is null ? !await probes.TryAddAsync(next, cancellationToken) : !await probes.TryReplaceAsync(next, current.Version, cancellationToken))
+            if (
+                current is null
+                    ? !await probes.TryAddAsync(next, cancellationToken)
+                    : !await probes.TryReplaceAsync(next, current.Version, cancellationToken)
+            )
                 return false;
 
             WorkerMetrics.DelayObservations.Inc(observed);
@@ -127,19 +144,22 @@ internal sealed partial class DelayLearningWorker(
     // Noise is logged as it starts, with no duration until it ends.
     private static bool IsUnfinished(RequestRecord request)
     {
-        return request.Outcome == RequestOutcome.Waiting ||
-               request is { Outcome: RequestOutcome.Noise, DurationMs: 0 } && !IsDropped(request);
+        return request.Outcome == RequestOutcome.Waiting
+            || request is { Outcome: RequestOutcome.Noise, DurationMs: 0 } && !IsDropped(request);
     }
 
     private static bool IsDropped(RequestRecord request)
     {
-        return request.Outcome == RequestOutcome.Abandoned ||
-               request is { Outcome: RequestOutcome.Noise, ResponseStatus: RequestRecord.ClientClosedRequest };
+        return request.Outcome == RequestOutcome.Abandoned
+            || request is { Outcome: RequestOutcome.Noise, ResponseStatus: RequestRecord.ClientClosedRequest };
     }
 
     [LoggerMessage(LogLevel.Warning, "Learning response delays failed, retrying")]
     static partial void LogFailed(ILogger<DelayLearningWorker> logger, Exception exception);
 
-    [LoggerMessage(LogLevel.Warning, "Lost the learned delay of {clientIp} to another worker that took the client over")]
+    [LoggerMessage(
+        LogLevel.Warning,
+        "Lost the learned delay of {clientIp} to another worker that took the client over"
+    )]
     static partial void LogLost(ILogger<DelayLearningWorker> logger, string clientIp);
 }

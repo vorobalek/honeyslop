@@ -23,20 +23,26 @@ public sealed class ReportMessageTests
             Subject = "HTTP scanning from 2001:db8::7",
             Body = "Hello",
             RequestedBy = "test",
-            Status = AbuseReportStatus.Pending
+            Status = AbuseReportStatus.Pending,
         };
         using var archive = new RequestArchive(report.ClientIp, 1, 1);
         archive.Add(Request(1, Now, "GET", "/.env", "Host: a.example.test\n", null));
 
-        var message = ReportMessage.Create(report, report.Recipients, new MailboxAddress("Example Sender, security team", "security@example.test"), archive.ToArray(), Now);
+        var message = ReportMessage.Create(
+            report,
+            report.Recipients,
+            new MailboxAddress("Example Sender, security team", "security@example.test"),
+            archive.ToArray(),
+            Now
+        );
 
         Assert.AreEqual("security@example.test", message.From.Mailboxes.Single().Address);
         Assert.AreEqual("Example Sender, security team", message.From.Mailboxes.Single().Name);
         Assert.Contains("\"Example Sender, security team\" <security@example.test>", message.Headers[HeaderId.From]!);
-        CollectionAssert.AreEqual(new[]
-        {
-            "abuse@example.test", "noc@example.test"
-        }, message.To.Mailboxes.Select(x => x.Address).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "abuse@example.test", "noc@example.test" },
+            message.To.Mailboxes.Select(x => x.Address).ToArray()
+        );
         Assert.AreEqual(report.Subject, message.Subject);
         Assert.MatchesRegex(@"^report-42\.20261118120000\.[0-9a-f]{6}@example\.test$", message.MessageId);
         Assert.AreEqual("Hello", message.TextBody);
@@ -55,7 +61,14 @@ public sealed class ReportMessageTests
         return reader.ReadToEnd();
     }
 
-    private static RequestRecord Request(long id, DateTimeOffset receivedAt, string method, string target, string headers, string? body)
+    private static RequestRecord Request(
+        long id,
+        DateTimeOffset receivedAt,
+        string method,
+        string target,
+        string headers,
+        string? body
+    )
     {
         return new RequestRecord
         {
@@ -68,7 +81,7 @@ public sealed class ReportMessageTests
             Headers = headers,
             Body = body,
             Outcome = RequestOutcome.Hit,
-            Instance = "test"
+            Instance = "test",
         };
     }
 }

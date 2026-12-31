@@ -17,7 +17,7 @@ type EntriesActionsProps = {
 };
 
 const EntriesActions: React.FC<EntriesActionsProps> = ({ watch, selection, filter }) => {
-    const filtered = filter.host !== null || filter.target !== null || filter.state !== null;
+    const filtered = filter.host !== null || filter.target !== null || filter.state !== null || filter.origin !== null;
     return (
         <div className='actions'>
             <NewEntryButton />

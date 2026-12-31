@@ -9,7 +9,8 @@ internal sealed class LiveSubscriptions(
     IServiceScopeFactory scopeFactory,
     ILiveSender sender,
     TimeProvider timeProvider,
-    ILogger<LiveSubscriptions> logger) : BackgroundService, ILiveSubscriptions
+    ILogger<LiveSubscriptions> logger
+) : BackgroundService, ILiveSubscriptions
 {
     private static readonly TimeSpan PeriodicInterval = TimeSpan.FromSeconds(5);
 
@@ -38,7 +39,16 @@ internal sealed class LiveSubscriptions(
             left = Leave(watch.ConnectionId, watch.Key, group);
             if (!_views.TryGetValue(group, out view!))
             {
-                view = new LiveView(group, watch.Key, watch.User, watch.Interest, watch.Build, scopeFactory, sender, logger);
+                view = new LiveView(
+                    group,
+                    watch.Key,
+                    watch.User,
+                    watch.Interest,
+                    watch.Build,
+                    scopeFactory,
+                    sender,
+                    logger
+                );
                 _views[group] = view;
             }
 
@@ -94,9 +104,7 @@ internal sealed class LiveSubscriptions(
                 foreach (var view in Snapshot(x => x.Interest.Periodic))
                     view.Invalidate();
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
     }
 
     private LiveView? Leave(string connectionId, string key, string? stayIn)
@@ -122,10 +130,9 @@ internal sealed class LiveSubscriptions(
 
     private static string GroupOf(LiveWatch watch)
     {
-        var signature = JsonSerializer.Serialize(new[]
-        {
-            watch.Audience, watch.Key, JsonSerializer.Serialize(watch.Request)
-        });
+        var signature = JsonSerializer.Serialize(
+            new[] { watch.Audience, watch.Key, JsonSerializer.Serialize(watch.Request) }
+        );
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(signature)));
     }
 }

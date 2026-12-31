@@ -1,7 +1,7 @@
 import { useSession } from '../../hooks/useSession';
 import { invokeHub } from '../../lib/hubConnection';
 import { noiseLabel, noiseSize } from '../../lib/noise';
-import { ClientNoiseChangeType } from '../../types/clientNoiseChangeType';
+import { ClientChangeType } from '../../types/clientChangeType';
 import { NoiseTierType } from '../../types/noiseTierType';
 import NoiseDialog from '../Common/NoiseDialog';
 import React, { useState } from 'react';
@@ -42,7 +42,7 @@ const ClientNoiseButton: React.FC<ClientNoiseButtonProps> = ({ ip, noise }) => {
                             : `The address gets noise, ${noiseLabel(tier)}.`
                     }
                     save={async (tier) => {
-                        const result = await invokeHub<ClientNoiseChangeType>('setClientNoise', ip, tier);
+                        const result = await invokeHub<ClientChangeType>('setClientNoise', ip, tier);
                         return result.changed ? null : (Object.values(result.errors)[0] ?? 'Not changed.');
                     }}
                     onClose={() => setOpened(false)}

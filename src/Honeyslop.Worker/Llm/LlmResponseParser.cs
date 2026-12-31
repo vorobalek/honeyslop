@@ -26,25 +26,24 @@ public static class LlmResponseParser
             if (root.ValueKind != JsonValueKind.Object)
                 throw new LlmException(Rejections.NotObject);
 
-            if (!root.TryGetProperty("status", out var statusElement) ||
-                statusElement.ValueKind != JsonValueKind.Number ||
-                !statusElement.TryGetInt32(out var status))
+            if (
+                !root.TryGetProperty("status", out var statusElement)
+                || statusElement.ValueKind != JsonValueKind.Number
+                || !statusElement.TryGetInt32(out var status)
+            )
                 throw new LlmException(Rejections.NoStatus);
 
-            if (!root.TryGetProperty("body", out var bodyElement) ||
-                bodyElement.ValueKind != JsonValueKind.String)
+            if (!root.TryGetProperty("body", out var bodyElement) || bodyElement.ValueKind != JsonValueKind.String)
                 throw new LlmException(Rejections.NoBody);
 
             var headers = new List<ResponseHeader>();
-            if (root.TryGetProperty("headers", out var headersElement) &&
-                headersElement.ValueKind == JsonValueKind.Object)
+            if (
+                root.TryGetProperty("headers", out var headersElement)
+                && headersElement.ValueKind == JsonValueKind.Object
+            )
                 foreach (var header in headersElement.EnumerateObject())
                     if (header.Value.ValueKind == JsonValueKind.String)
-                        headers.Add(new ResponseHeader
-                        {
-                            Name = header.Name,
-                            Value = header.Value.GetString()!
-                        });
+                        headers.Add(new ResponseHeader { Name = header.Name, Value = header.Value.GetString()! });
 
             return new GeneratedResponse(status, headers, bodyElement.GetString()!);
         }
@@ -57,8 +56,6 @@ public static class LlmResponseParser
 
         var firstLineEnd = content.IndexOf('\n');
         var lastFence = content.LastIndexOf("```", StringComparison.Ordinal);
-        return firstLineEnd >= 0 && lastFence > firstLineEnd
-            ? content[(firstLineEnd + 1)..lastFence].Trim()
-            : content;
+        return firstLineEnd >= 0 && lastFence > firstLineEnd ? content[(firstLineEnd + 1)..lastFence].Trim() : content;
     }
 }

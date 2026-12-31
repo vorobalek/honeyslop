@@ -7,5 +7,5 @@ public enum ResponseKind
     Device,
     Api,
     File,
-    Exploit
+    Exploit,
 }

@@ -5,18 +5,14 @@ using MimeKit;
 
 namespace Honeyslop.Worker.Bounces;
 
-internal sealed partial record BounceNotice(string? MessageId,
+internal sealed partial record BounceNotice(
+    string? MessageId,
     DateTimeOffset? Date,
     string[] ReferencedMessageIds,
-    BounceRecipient[] Recipients)
+    BounceRecipient[] Recipients
+)
 {
-    public string[] LookupIds =>
-    [
-        .. ReferencedMessageIds.SelectMany(x => new[]
-        {
-            x, $"<{x}>"
-        })
-    ];
+    public string[] LookupIds => [.. ReferencedMessageIds.SelectMany(x => new[] { x, $"<{x}>" })];
 
     public static BounceNotice? Parse(MimeMessage message)
     {
@@ -24,29 +20,36 @@ internal sealed partial record BounceNotice(string? MessageId,
         walk.AddReferences(message);
         walk.Visit(message.Body);
 
-        BounceRecipient[] recipients =
-        [
-            .. walk.Statuses.SelectMany(x => ReadRecipients(x, walk.Explanation))
-        ];
+        BounceRecipient[] recipients = [.. walk.Statuses.SelectMany(x => ReadRecipients(x, walk.Explanation))];
         if (recipients.Length == 0)
             return null;
         return new BounceNotice(
             string.IsNullOrWhiteSpace(message.MessageId) ? null : message.MessageId,
             message.Date == DateTimeOffset.MinValue ? null : message.Date.ToUniversalTime(),
             [.. walk.References],
-            recipients);
+            recipients
+        );
     }
 
-    public AbuseReportBounce[] ToBounces(string fallbackNotificationId, IReadOnlyCollection<AbuseReport> reports, DateTimeOffset now)
+    public AbuseReportBounce[] ToBounces(
+        string fallbackNotificationId,
+        IReadOnlyCollection<AbuseReport> reports,
+        DateTimeOffset now
+    )
     {
-        AbuseReport[] referenced = [.. reports.Where(x => x.MessageId is not null && ReferencedMessageIds.Contains(x.MessageId.Trim('<', '>')))];
+        AbuseReport[] referenced =
+        [
+            .. reports.Where(x => x.MessageId is not null && ReferencedMessageIds.Contains(x.MessageId.Trim('<', '>'))),
+        ];
         if (referenced.Length == 0)
             return [];
         return
         [
             .. Recipients.Select(recipient =>
             {
-                var report = referenced.FirstOrDefault(x => x.Recipients.Contains(recipient.Address, StringComparer.OrdinalIgnoreCase)) ?? referenced[0];
+                var report = referenced.FirstOrDefault(x =>
+                    x.Recipients.Contains(recipient.Address, StringComparer.OrdinalIgnoreCase)
+                ) ?? referenced[0];
                 return new AbuseReportBounce
                 {
                     ReportId = report.Id,
@@ -57,15 +60,18 @@ internal sealed partial record BounceNotice(string? MessageId,
                     Mta = recipient.Mta,
                     NotificationId = MessageId ?? fallbackNotificationId,
                     BouncedAt = Date ?? now,
-                    CreatedAt = now
+                    CreatedAt = now,
                 };
-            })
+            }),
         ];
     }
 
     private static string AttributedRecipient(AbuseReport report, string address)
     {
-        if (report.Recipients.FirstOrDefault(x => string.Equals(x, address, StringComparison.OrdinalIgnoreCase)) is { } exact)
+        if (
+            report.Recipients.FirstOrDefault(x => string.Equals(x, address, StringComparison.OrdinalIgnoreCase)) is
+            { } exact
+        )
             return exact.ToLowerInvariant();
         return report.Recipients.Length == 1 ? report.Recipients[0].ToLowerInvariant() : address;
     }
@@ -82,7 +88,7 @@ internal sealed partial record BounceNotice(string? MessageId,
             {
                 "failed" => BounceAction.Failed,
                 "delayed" => BounceAction.Delayed,
-                _ => null
+                _ => null,
             };
             var address = Address(group["Original-Recipient"]) ?? Address(group["Final-Recipient"]);
             if (action is null || address is null)
@@ -92,7 +98,8 @@ internal sealed partial record BounceNotice(string? MessageId,
                 action.Value,
                 FirstToken(group["Status"]),
                 Typed(group["Diagnostic-Code"]) ?? explanation,
-                Typed(group["Remote-MTA"]) ?? reportingMta);
+                Typed(group["Remote-MTA"]) ?? reportingMta
+            );
         }
     }
 
@@ -155,7 +162,10 @@ internal sealed partial record BounceNotice(string? MessageId,
                     Visit(inner.Body);
                     break;
                 case Multipart multipart:
-                    if (multipart.ContentType.IsMimeType("multipart", "report") && multipart.FirstOrDefault() is TextPart { IsPlain: true } text)
+                    if (
+                        multipart.ContentType.IsMimeType("multipart", "report")
+                        && multipart.FirstOrDefault() is TextPart { IsPlain: true } text
+                    )
                         Explanation ??= Collapse(text.Text);
                     foreach (var part in multipart)
                         Visit(part);

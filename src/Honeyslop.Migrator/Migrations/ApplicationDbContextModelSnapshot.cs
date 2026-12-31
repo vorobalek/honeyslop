@@ -530,6 +530,10 @@ namespace Honeyslop.Migrator.Migrations
                         .HasColumnType("character varying(4096)")
                         .HasColumnName("error");
 
+                    b.Property<bool>("Exhausted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("exhausted");
+
                     b.Property<bool>("ForStatic")
                         .HasColumnType("boolean")
                         .HasColumnName("for_static");
@@ -659,6 +663,76 @@ namespace Honeyslop.Migrator.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Honeyslop.Data.Entities.EntryHoneytoken", b =>
+                {
+                    b.Property<long>("EntryId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("entry_id");
+
+                    b.Property<long>("HoneytokenId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("honeytoken_id");
+
+                    b.HasKey("EntryId", "HoneytokenId")
+                        .HasName("pk_entry_honeytoken");
+
+                    b.HasIndex("HoneytokenId")
+                        .HasDatabaseName("ix_entry_honeytoken_honeytoken_id");
+
+                    b.ToTable("entry_honeytoken", "public");
+                });
+
+            modelBuilder.Entity("Honeyslop.Data.Entities.Honeytoken", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Fields")
+                        .HasColumnType("integer")
+                        .HasColumnName("fields");
+
+                    b.Property<long?>("SearchBelowId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("search_below_id");
+
+                    b.Property<long?>("SearchEntriesBelowId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("search_entries_below_id");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("value");
+
+                    b.Property<byte[]>("ValueHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("value_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_honeytoken");
+
+                    b.HasIndex("ValueHash")
+                        .IsUnique()
+                        .HasDatabaseName("ix_honeytoken_value_hash");
+
+                    b.ToTable("honeytoken", "public");
+                });
+
             modelBuilder.Entity("Honeyslop.Data.Entities.MailboxCursor", b =>
                 {
                     b.Property<string>("Folder")
@@ -684,6 +758,29 @@ namespace Honeyslop.Migrator.Migrations
                     b.ToTable("mailbox_cursor", "public");
                 });
 
+            modelBuilder.Entity("Honeyslop.Data.Entities.RequestHoneytoken", b =>
+                {
+                    b.Property<long>("RequestId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("request_id");
+
+                    b.Property<long>("HoneytokenId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("honeytoken_id");
+
+                    b.Property<int>("Found")
+                        .HasColumnType("integer")
+                        .HasColumnName("found");
+
+                    b.HasKey("RequestId", "HoneytokenId")
+                        .HasName("pk_request_honeytoken");
+
+                    b.HasIndex("HoneytokenId", "RequestId")
+                        .HasDatabaseName("ix_request_honeytoken_honeytoken_id_request_id");
+
+                    b.ToTable("request_honeytoken", "public");
+                });
+
             modelBuilder.Entity("Honeyslop.Data.Entities.RequestRecord", b =>
                 {
                     b.Property<long>("Id")
@@ -703,6 +800,11 @@ namespace Honeyslop.Migrator.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("client_ip");
+
+                    b.Property<string>("Cookies")
+                        .HasMaxLength(8192)
+                        .HasColumnType("character varying(8192)")
+                        .HasColumnName("cookies");
 
                     b.Property<int>("DurationMs")
                         .HasColumnType("integer")
@@ -734,6 +836,10 @@ namespace Honeyslop.Migrator.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("method");
 
+                    b.Property<int?>("Noise")
+                        .HasColumnType("integer")
+                        .HasColumnName("noise");
+
                     b.Property<int>("Outcome")
                         .HasColumnType("integer")
                         .HasColumnName("outcome");
@@ -741,6 +847,10 @@ namespace Honeyslop.Migrator.Migrations
                     b.Property<DateTimeOffset>("ReceivedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at");
+
+                    b.Property<bool?>("ResponseStarted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("response_started");
 
                     b.Property<int>("ResponseStatus")
                         .HasColumnType("integer")
@@ -886,6 +996,40 @@ namespace Honeyslop.Migrator.Migrations
                         });
 
                     b.Navigation("ResponseHeaders");
+                });
+
+            modelBuilder.Entity("Honeyslop.Data.Entities.EntryHoneytoken", b =>
+                {
+                    b.HasOne("Honeyslop.Data.Entities.Entry", null)
+                        .WithMany()
+                        .HasForeignKey("EntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_entry_honeytoken_entry_entry_id");
+
+                    b.HasOne("Honeyslop.Data.Entities.Honeytoken", null)
+                        .WithMany()
+                        .HasForeignKey("HoneytokenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_entry_honeytoken_honeytoken_honeytoken_id");
+                });
+
+            modelBuilder.Entity("Honeyslop.Data.Entities.RequestHoneytoken", b =>
+                {
+                    b.HasOne("Honeyslop.Data.Entities.Honeytoken", null)
+                        .WithMany()
+                        .HasForeignKey("HoneytokenId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_request_honeytoken_honeytoken_honeytoken_id");
+
+                    b.HasOne("Honeyslop.Data.Entities.RequestRecord", null)
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_request_honeytoken_request_request_id");
                 });
 #pragma warning restore 612, 618
         }

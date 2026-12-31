@@ -1,19 +1,23 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Enums;
 using Honeyslop.Admin.Core.Services;
+using Honeyslop.Admin.Views;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
+using Honeyslop.Data.Honeytokens;
 using ModelContextProtocol;
 
 namespace Honeyslop.Admin.Mcp.Records;
 
-public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyRecords
+public sealed class RequestRecords(
+    IRequestsService requestsService,
+    IHoneytokensService honeytokensService,
+    IViewBuilder views
+) : ReadOnlyRecords
 {
-    internal const string Readable =
-        """
-        requests: the log. filter client, host, path, method, userAgent, outcome Hit|Generated|Fallback|Static|Abandoned|Error|Waiting|Noise, entry, since, until
+    internal const string Readable = """
+        requests: the log. filter client, host, path, method, userAgent, outcome Hit|Generated|Fallback|Static|Abandoned|Error|Waiting|Noise, entry, token, since, until. tokens: the ids of its honeytokens and where they are. By id also with the response as it was sent, and with what is encoded in its texts decoded
          by counts them in groups, largest first
         """;
 
@@ -27,7 +31,7 @@ public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyR
         ["userAgent"] = RequestColumn.UserAgent,
         ["outcome"] = RequestColumn.Outcome,
         ["status"] = RequestColumn.Code,
-        ["durationMs"] = RequestColumn.Duration
+        ["durationMs"] = RequestColumn.Duration,
     };
 
     public override RecordKind Kind => RecordKind.Requests;
@@ -35,49 +39,127 @@ public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyR
 
     public override async Task<object> GetAsync(RecordQuery query, CancellationToken cancellationToken)
     {
-        query.EnsureOnly(query.Id is null, query.Id is null, query is { Id: null, By: null }, query is { Id: null, By: null });
+        query.EnsureOnly(
+            query.Id is null,
+            query.Id is null,
+            query is { Id: null, By: null },
+            query is { Id: null, By: null }
+        );
         if (query.Id is not null)
             return await GetOneAsync(RecordJson.ReadId(query.Id), cancellationToken);
         var asked = RecordJson.Read<Filters>(query.Filter, "filter");
-        var filter = new RequestFilter(asked.Client, asked.Host, asked.Path, asked.Outcome, asked.Entry, null, asked.Method, asked.UserAgent, asked.Since, asked.Until);
+        var filter = new RequestFilter(
+            asked.Client,
+            asked.Host,
+            asked.Path,
+            asked.Outcome,
+            asked.Entry,
+            null,
+            asked.Method,
+            asked.UserAgent,
+            asked.Since,
+            asked.Until,
+            asked.Token
+        );
         if (query.By is not null)
-            return await CountAsync(filter, RecordJson.ReadEnum<BreakdownDimension>(query.By, "by"), query.Limit, cancellationToken);
-        var page = await requestsService.GetPageAsync(new RequestsQuery(filter, RecordTable.Sort(query.Sort, Columns), query.Page, query.Limit), cancellationToken);
-        return RecordTable.From(page.Requests, Row);
+            return await CountAsync(
+                filter,
+                RecordJson.ReadEnum<BreakdownDimension>(query.By, "by"),
+                query.Limit,
+                cancellationToken
+            );
+        var page = await requestsService.GetPageAsync(
+            new RequestsQuery(filter, RecordTable.Sort(query.Sort, Columns), query.Page, query.Limit),
+            cancellationToken
+        );
+        return RecordTable.From(page.Requests, x =>
+            Row(
+                x,
+                page.Countries.GetValueOrDefault(x.ClientIp),
+                page.Favorites.Contains(x.ClientIp),
+                page.Honeytokens.GetValueOrDefault(x.Id)?.ToDictionary(y => y.Id, y => y.Found)
+            )
+        );
     }
 
     public override async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
     {
-        return await RecordTable.FromAsync(ids, async id => await requestsService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details ? Row(details.Request) : null);
+        return await RecordTable.FromAsync(ids, async id =>
+            await requestsService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details
+                ? Row(
+                    details.Request,
+                    details.Country,
+                    details.Favorite,
+                    (await honeytokensService.GetFoundAsync(details.Request.Id, cancellationToken)).ToDictionary(
+                        x => x.Honeytoken.Id,
+                        x => x.Found
+                    )
+                )
+                : null
+        );
     }
 
     private async Task<object> GetOneAsync(long id, CancellationToken cancellationToken)
     {
-        var details = await requestsService.GetAsync(id, cancellationToken) ?? throw new McpException($"There is no request {id}.");
-        var request = details.Request;
+        var view = await views.GetRequestAsync(id, cancellationToken)
+            ?? throw new McpException($"There is no request {id}.");
+        var request = view.Request;
+        // Where the request has honeytokens is known since it was logged, and not all of it was kept.
+        var notes = new RecordNotes();
+        if (view.Response is { } response)
+            notes.Add(response.Headers, view.Notes.Response);
+        var tokens = notes.Tokens(view.Honeytokens, view.Found);
+        notes.Add("path", view.Notes.Target);
+        foreach (var header in view.Headers)
+            notes.Add($"headers.{header.Name}", header.Notes);
+        notes.Add("body", view.Notes.Body);
         return new
         {
             request.Id,
             Time = RecordTable.Time(request.ReceivedAt),
             Client = request.ClientIp,
-            Country = details.Country?.Name,
-            details.Favorite,
+            Country = view.Country?.Name,
+            view.Favorite,
             request.Method,
             request.Host,
             Path = request.Target,
-            Headers = Headers(request.Headers),
+            Headers = view.Headers.Length > 0
+                ? string.Join('\n', view.Headers.Select(x => new LoggedHeader(x.Name, x.Value)))
+                : null,
             request.Body,
             request.Outcome,
             Status = request.ResponseStatus,
             Entry = request.EntryId,
+            Response = view.Response is { } sent
+                ? new
+                {
+                    sent.Status,
+                    Headers = sent
+                        .Headers.GroupBy(x => x.Name)
+                        .ToDictionary(x => x.Key, x => string.Join(", ", x.Select(y => y.Value))),
+                    sent.Body,
+                    sent.Noise,
+                    CutShort = request.ResponseStatus == RequestRecord.ClientClosedRequest ? true : (bool?)null,
+                }
+                : null,
+            Decoded = notes.Decoded(),
+            Tokens = tokens,
             request.DurationMs,
-            request.Instance
+            request.Instance,
         };
     }
 
-    private async Task<object> CountAsync(RequestFilter filter, BreakdownDimension by, int top, CancellationToken cancellationToken)
+    private async Task<object> CountAsync(
+        RequestFilter filter,
+        BreakdownDimension by,
+        int top,
+        CancellationToken cancellationToken
+    )
     {
-        var breakdown = await requestsService.GetBreakdownAsync(new RequestsBreakdownQuery(filter, by, top), cancellationToken);
+        var breakdown = await requestsService.GetBreakdownAsync(
+            new RequestsBreakdownQuery(filter, by, top),
+            cancellationToken
+        );
         var column = JsonNamingPolicy.CamelCase.ConvertName(by.ToString());
         var more = breakdown.Groups.Length == top ? "there may be more groups: raise limit or narrow the filter" : null;
         return new
@@ -88,25 +170,33 @@ public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyR
                     .. breakdown.Groups.Select(x => new Dictionary<string, object?>
                     {
                         [column] = x.Key,
-                        ["countryCode"] = x.Country?.Code,
+                        ["country"] = x.Country?.Name ?? (by == BreakdownDimension.Country ? x.Key : null),
                         ["requests"] = x.Requests,
                         ["clients"] = x.Clients,
                         ["firstSeen"] = RecordTable.Time(x.FirstSeenAt),
-                        ["lastSeen"] = RecordTable.Time(x.LastSeenAt)
-                    })
+                        ["lastSeen"] = RecordTable.Time(x.LastSeenAt),
+                    }),
                 ],
                 breakdown.Groups.Length,
-                more)
+                more
+            ),
         };
     }
 
-    private static Dictionary<string, object?> Row(RequestRecord request)
+    private static Dictionary<string, object?> Row(
+        RequestRecord request,
+        CountryDto? country,
+        bool favorite,
+        Dictionary<long, HoneytokenFields[]>? tokens
+    )
     {
         return new Dictionary<string, object?>
         {
             ["id"] = request.Id,
             ["time"] = RecordTable.Time(request.ReceivedAt),
             ["client"] = request.ClientIp,
+            ["country"] = country?.Name,
+            ["favorite"] = favorite ? true : null,
             ["method"] = request.Method,
             ["host"] = request.Host,
             ["path"] = request.Target,
@@ -114,20 +204,9 @@ public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyR
             ["outcome"] = request.Outcome,
             ["status"] = request.ResponseStatus,
             ["entry"] = request.EntryId,
-            ["durationMs"] = request.DurationMs
+            ["tokens"] = tokens is { Count: > 0 } ? tokens : null,
+            ["durationMs"] = request.DurationMs,
         };
-    }
-
-    private static object? Headers(string? headers)
-    {
-        try
-        {
-            return headers is null ? null : JsonNode.Parse(headers);
-        }
-        catch (JsonException)
-        {
-            return headers;
-        }
     }
 
     internal sealed record Filters
@@ -139,6 +218,7 @@ public sealed class RequestRecords(IRequestsService requestsService) : ReadOnlyR
         public string? UserAgent { get; init; }
         public RequestOutcome? Outcome { get; init; }
         public long? Entry { get; init; }
+        public long? Token { get; init; }
         public DateTimeOffset? Since { get; init; }
         public DateTimeOffset? Until { get; init; }
     }

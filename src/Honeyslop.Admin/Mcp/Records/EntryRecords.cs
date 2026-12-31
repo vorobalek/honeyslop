@@ -3,18 +3,20 @@ using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Enums;
 using Honeyslop.Admin.Core.Extensions;
 using Honeyslop.Admin.Core.Services;
+using Honeyslop.Admin.Views;
+using Honeyslop.Common;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using ModelContextProtocol;
 
 namespace Honeyslop.Admin.Mcp.Records;
 
-public sealed class EntryRecords(IEntriesService entriesService, ISettingsService settingsService) : IRecords
+public sealed class EntryRecords(IEntriesService entriesService, IViewBuilder views) : IRecords
 {
-    internal const string Readable = "entries: cached responses. filter host, path, state Queued|Generating|Ready|Failed|Expired. Expired ones only show with that state";
+    internal const string Readable =
+        "entries: cached responses. filter host, path, state Queued|Generating|Ready|Failed|Expired, origin Written by a person|Guided, by the model with a comment|Generated, by the model alone. Expired ones only show with that state. By id also with its honeytokens and with what is encoded in its texts decoded";
 
-    internal const string Writable =
-        """
+    internal const string Writable = """
         entries: state "Expired" | response {status, headers {name: value}, body} replaces it | guidance "text" has the model write it again | delayMs 0-600000 | noise Tier1|Tier2|Tier3, 10-40 MB of zeros instead of the response, needs noiseEnabled
          without a filter creates one: method, host, path and a response, or guidance with requestHeaders and requestBody for the model to answer. For static files instead: static true and a response or guidance, nothing else; it is served once it is the staticEntryId in settings
         """;
@@ -32,7 +34,7 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
         ["status"] = EntryColumn.Code,
         ["size"] = EntryColumn.Size,
         ["hits"] = EntryColumn.Hits,
-        ["lastHit"] = EntryColumn.LastHit
+        ["lastHit"] = EntryColumn.LastHit,
     };
 
     public RecordKind Kind => RecordKind.Entries;
@@ -45,17 +47,20 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
         if (query.Id is not null)
             return await GetOneAsync(RecordJson.ReadId(query.Id), cancellationToken);
         var filter = RecordJson.Read<Filters>(query.Filter, "filter");
-        var page = await entriesService.GetPageAsync(new EntriesQuery(filter.ToFilter(), RecordTable.Sort(query.Sort, Columns), query.Page, query.Limit), cancellationToken);
-        return new
-        {
-            page.Totals,
-            Entries = RecordTable.From(page.Entries, Row)
-        };
+        var page = await entriesService.GetPageAsync(
+            new EntriesQuery(filter.ToFilter(), RecordTable.Sort(query.Sort, Columns), query.Page, query.Limit),
+            cancellationToken
+        );
+        return new { page.Totals, Entries = RecordTable.From(page.Entries, Row) };
     }
 
     public async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
     {
-        return await RecordTable.FromAsync(ids, async id => await entriesService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details ? Row(details.Entry) : null);
+        return await RecordTable.FromAsync(ids, async id =>
+            await entriesService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details
+                ? Row(details.Entry)
+                : null
+        );
     }
 
     public async Task<object> SetAsync(RecordChange change, CancellationToken cancellationToken)
@@ -67,49 +72,63 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
             throw new MalformedCallException("state can only be set to Expired, and on its own.");
         if (values.Response is { } response && (response.Status is null || response.Body is null))
             throw new MalformedCallException("A response needs status and body.");
-        await Serving.EnsureAllowedAsync(settingsService, values.DelayMs, values.Noise, cancellationToken);
 
         if (change.Ids.Length == 0 && change.Filter is null)
         {
             var created = await CreateAsync(values, cancellationToken);
             RecordJson.EnsureDone(created.Errors);
-            await SetServingAsync(created.Ids, values, $"Entry {created.Ids[0]} was created.", cancellationToken);
             return await ShowAsync(created.Ids, [], cancellationToken);
         }
 
         if (values.IsNew)
-            throw new MalformedCallException("method, host, path, static, requestHeaders and requestBody are only for a new entry, without a filter.");
+            throw new MalformedCallException(
+                "method, host, path, static, requestHeaders and requestBody are only for a new entry, without a filter."
+            );
         if (change.Values.Count == 0)
             throw new MalformedCallException("There is nothing to set.");
         if (values.State is not null)
             return await ExpireAsync(change, cancellationToken);
 
-        var asked = change.Filter is null ? Ids(change) : await FindAsync(MatchingFilter(change.Filter), cancellationToken);
-        var (ids, before, done) = (asked, new Dictionary<string, long>(), (string?)null);
+        var asked = change.Filter is null
+            ? Ids(change)
+            : await FindAsync(MatchingFilter(change.Filter), cancellationToken);
+        var before = new Dictionary<string, long>();
         if (values.Response is not null || values.Guidance.Given)
         {
-            if (ids.Length <= MaxShown)
+            if (asked.Length <= MaxShown)
             {
-                var entries = await LoadAsync(ids, cancellationToken);
+                var entries = await LoadAsync(asked, cancellationToken);
                 if (entries.Length == 0)
-                    throw new McpException($"There is no entry {string.Join(", ", ids)}.");
-                before = entries.GroupBy(x => Convert.ToHexString(x.KeyHash)).ToDictionary(x => x.Key, x => x.First().Id);
+                    throw new McpException($"There is no entry {string.Join(", ", asked)}.");
+                before = entries
+                    .GroupBy(x => Convert.ToHexString(x.KeyHash))
+                    .ToDictionary(x => x.Key, x => x.First().Id);
             }
-
-            var replaced = values.Response is not null
-                ? await entriesService.ReplaceAsync(ids, values.Response.ToDto(), cancellationToken)
-                : await entriesService.RegenerateAsync(ids, values.Guidance.Value, cancellationToken);
-            RecordJson.EnsureDone(replaced.Errors);
-            (ids, done) = (replaced.Ids, $"The responses were replaced by entries {string.Join(", ", replaced.Ids)}.");
         }
 
-        ids = await SetServingAsync(ids, values, done, cancellationToken);
-        return await ShowAsync(ids, before, cancellationToken, asked);
+        var changed = values switch
+        {
+            { Response: { } written } => await entriesService.ReplaceAsync(
+                asked,
+                written.ToDto(),
+                values.ToServing(),
+                cancellationToken
+            ),
+            { Guidance: { Given: true, Value: var guidance } } => await entriesService.RegenerateAsync(
+                asked,
+                guidance,
+                values.ToServing(),
+                cancellationToken
+            ),
+            _ => await entriesService.SetServingAsync(asked, values.ToServing(), cancellationToken),
+        };
+        RecordJson.EnsureDone(changed.Errors);
+        return await ShowAsync(changed.Ids, before, cancellationToken, asked);
     }
 
     internal static Dictionary<string, object?> Row(Entry entry)
     {
-        return new Dictionary<string, object?>
+        var row = new Dictionary<string, object?>
         {
             ["id"] = entry.Id,
             ["state"] = entry.State,
@@ -123,8 +142,16 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
             ["lastHit"] = RecordTable.Time(entry.LastHitAt),
             ["error"] = entry.Error,
             ["delayMs"] = entry.ResponseDelayMilliseconds,
-            ["noise"] = entry.Noise
+            ["noise"] = entry.Noise,
+            ["created"] = RecordTable.Time(entry.CreatedAt),
         };
+        if (entry.Status != EntryStatus.Pending)
+            return row;
+        row["requested"] = RecordTable.Time(entry.RequestedAt);
+        row["claimed"] = RecordTable.Time(entry.ClaimedAt);
+        row["generator"] = entry.Generator;
+        row["attempts"] = entry.Attempts;
+        return row;
     }
 
     private async Task<object> ExpireAsync(RecordChange change, CancellationToken cancellationToken)
@@ -132,14 +159,14 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
         if (change.Filter is not null)
             return new
             {
-                Expired = await entriesService.ExpireMatchingAsync(MatchingFilter(change.Filter), cancellationToken)
+                Expired = await entriesService.ExpireMatchingAsync(MatchingFilter(change.Filter), cancellationToken),
             };
         var ids = Ids(change);
         var expired = await entriesService.ExpireAsync(ids, cancellationToken);
         return new
         {
             Expired = expired,
-            AlreadyExpiredOrUnknown = expired < ids.Length ? ids.Length - expired : (int?)null
+            AlreadyExpiredOrUnknown = expired < ids.Length ? ids.Length - expired : (int?)null,
         };
     }
 
@@ -150,73 +177,95 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
         if (values.Static)
         {
             if (addressed || forModel)
-                throw new MalformedCallException("An entry for static files has no request: leave out method, host, path, requestHeaders and requestBody.");
+                throw new MalformedCallException(
+                    "An entry for static files has no request: leave out method, host, path, requestHeaders and requestBody."
+                );
             return values.Response is not null
-                ? entriesService.CreateForStaticWithResponseAsync(values.Response.ToDto(), cancellationToken)
-                : entriesService.CreateForStaticAsync(values.Guidance.Value, cancellationToken);
+                ? entriesService.CreateForStaticWithResponseAsync(
+                    values.Response.ToDto(),
+                    values.ToServing(),
+                    cancellationToken
+                )
+                : entriesService.CreateForStaticAsync(values.Guidance.Value, values.ToServing(), cancellationToken);
         }
 
         if (values is not { Method: { } method, Host: { } host, Path: { } path })
-            throw new MalformedCallException("Give a filter to change entries. A new entry needs method, host and path, or static true.");
+            throw new MalformedCallException(
+                "Give a filter to change entries. A new entry needs method, host and path, or static true."
+            );
         if (values.Response is null)
-            return entriesService.CreateAsync(new EntryRequestDto(method, host, path, Lines(values.RequestHeaders), RecordJson.Text(values.RequestBody)), values.Guidance.Value, cancellationToken);
+            return entriesService.CreateAsync(
+                new EntryRequestDto(
+                    method,
+                    host,
+                    path,
+                    Lines(values.RequestHeaders),
+                    RecordJson.Text(values.RequestBody)
+                ),
+                values.Guidance.Value,
+                values.ToServing(),
+                cancellationToken
+            );
         if (forModel)
-            throw new MalformedCallException("requestHeaders and requestBody only help the model: leave them out when you give the response.");
-        return entriesService.CreateWithResponseAsync(new EntryAddressDto(method, host, path), values.Response.ToDto(), cancellationToken);
-    }
-
-    private async Task<long[]> SetServingAsync(long[] ids, Values values, string? done, CancellationToken cancellationToken)
-    {
-        if (values.Noise.Given)
-        {
-            var changed = await entriesService.SetNoiseAsync(ids, values.Noise.Value, cancellationToken);
-            RecordJson.EnsureDone(changed.Errors, done);
-            (ids, done) = (changed.Ids, $"{done} The noise was set.".TrimStart());
-        }
-
-        if (values.DelayMs.Given)
-        {
-            var changed = await entriesService.SetResponseDelayAsync(ids, values.DelayMs.Value, cancellationToken);
-            RecordJson.EnsureDone(changed.Errors, done);
-            ids = changed.Ids;
-        }
-
-        return ids;
+            throw new MalformedCallException(
+                "requestHeaders and requestBody only help the model: leave them out when you give the response."
+            );
+        return entriesService.CreateWithResponseAsync(
+            new EntryAddressDto(method, host, path),
+            values.Response.ToDto(),
+            values.ToServing(),
+            cancellationToken
+        );
     }
 
     private async Task<long[]> FindAsync(EntryFilter filter, CancellationToken cancellationToken)
     {
-        var found = (await entriesService.GetPageAsync(new EntriesQuery(filter, PageSize: MaxFiltered), cancellationToken)).Entries;
+        var found = (
+            await entriesService.GetPageAsync(new EntriesQuery(filter, PageSize: MaxFiltered), cancellationToken)
+        ).Entries;
         return found.Total switch
         {
             0 => throw new McpException("No entry matches the filter."),
-            > MaxFiltered => throw new McpException($"{found.Total} entries match the filter, at most {MaxFiltered} can be changed at once: narrow it. Only state Expired takes any number."),
-            _ => [.. found.Items.Select(x => x.Id)]
+            > MaxFiltered => throw new McpException(
+                $"{found.Total} entries match the filter, at most {MaxFiltered} can be changed at once: narrow it. Only state Expired takes any number."
+            ),
+            _ => [.. found.Items.Select(x => x.Id)],
         };
     }
 
-    private async Task<object> ShowAsync(long[] ids, Dictionary<string, long> before, CancellationToken cancellationToken, long[]? asked = null)
+    private async Task<object> ShowAsync(
+        long[] ids,
+        Dictionary<string, long> before,
+        CancellationToken cancellationToken,
+        long[]? asked = null
+    )
     {
         if (ids.Length > MaxShown || asked?.Length > MaxShown)
             return new
             {
                 Changed = ids.Length,
                 Asked = asked?.Length,
-                Ids = ids
+                Ids = ids,
             };
         var entries = await LoadAsync(ids, cancellationToken);
         var keys = entries.Select(x => Convert.ToHexString(x.KeyHash)).ToHashSet();
-        long[] skipped = [.. (asked ?? []).Except(ids).Except(before.Where(x => keys.Contains(x.Key)).Select(x => x.Value))];
+        long[] skipped =
+        [
+            .. (asked ?? []).Except(ids).Except(before.Where(x => keys.Contains(x.Key)).Select(x => x.Value)),
+        ];
         return RecordTable.From(
             [
                 .. entries.Select(x => new Dictionary<string, object?>(Row(x))
                 {
-                    ["replaces"] = before.TryGetValue(Convert.ToHexString(x.KeyHash), out var replaced) ? replaced : null
-                })
+                    ["replaces"] = before.TryGetValue(Convert.ToHexString(x.KeyHash), out var replaced)
+                        ? replaced
+                        : null,
+                }),
             ],
-            ids.Length) with
+            ids.Length
+        ) with
         {
-            Skipped = skipped.Length > 0 ? skipped : null
+            Skipped = skipped.Length > 0 ? skipped : null,
         };
     }
 
@@ -231,13 +280,20 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
 
     private async Task<object> GetOneAsync(long id, CancellationToken cancellationToken)
     {
-        var details = await entriesService.GetAsync(id, cancellationToken) ?? throw new McpException($"There is no entry {id}.");
-        var entry = details.Entry;
+        var view = await views.GetEntryAsync(id, cancellationToken)
+            ?? throw new McpException($"There is no entry {id}.");
+        var entry = view.Entry;
+        var notes = new RecordNotes()
+            .Add("host", view.Notes.Host)
+            .Add("path", view.Notes.Target)
+            .Add("requestHeaders", view.Notes.RequestHeaders)
+            .Add("requestBody", view.Notes.RequestBody)
+            .Add(entry.ResponseHeaders, view.Notes.Response);
         return new
         {
             entry.Id,
             entry.State,
-            CurrentId = details.CurrentId == entry.Id ? null : details.CurrentId,
+            CurrentId = view.CurrentId == entry.Id ? null : view.CurrentId,
             Static = entry.ForStatic ? true : (bool?)null,
             entry.Method,
             entry.Host,
@@ -250,19 +306,28 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
                 : new
                 {
                     Status = entry.ResponseStatus,
-                    Headers = entry.ResponseHeaders.GroupBy(x => x.Name).ToDictionary(x => x.Key, x => string.Join(", ", x.Select(y => y.Value))),
-                    Body = entry.ResponseBody
+                    Headers = entry
+                        .ResponseHeaders.GroupBy(x => x.Name)
+                        .ToDictionary(x => x.Key, x => string.Join(", ", x.Select(y => y.Value))),
+                    Body = entry.ResponseBody,
                 },
-            details.Output,
+            Decoded = notes.Decoded(),
+            Tokens = notes.Tokens(view.Honeytokens, []),
+            view.Output,
             DelayMs = entry.ResponseDelayMilliseconds,
             entry.Noise,
             entry.Hits,
             LastHit = RecordTable.Time(entry.LastHitAt),
             FirstClient = entry.ClientIp,
+            Country = view.Country?.Name,
+            Favorite = view.Favorite ? true : (bool?)null,
             entry.UserAgent,
             entry.Attempts,
+            Exhausted = entry.Exhausted ? true : (bool?)null,
             entry.Error,
             entry.ClaimedBy,
+            Claimed = RecordTable.Time(entry.ClaimedAt),
+            Requested = RecordTable.Time(entry.RequestedAt),
             entry.Model,
             entry.Generator,
             entry.PromptTokens,
@@ -270,7 +335,7 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
             entry.GenerationMs,
             entry.ChangedBy,
             Created = RecordTable.Time(entry.CreatedAt),
-            Generated = RecordTable.Time(entry.GeneratedAt)
+            Generated = RecordTable.Time(entry.GeneratedAt),
         };
     }
 
@@ -284,13 +349,17 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
         var filters = RecordJson.Read<Filters>(json, "filter");
         var filter = filters.ToFilter();
         if (filter.IsEmpty != filters.All)
-            throw new MalformedCallException("Filter by host, path or state, by ids, or by {\"all\": true} alone for every entry.");
+            throw new MalformedCallException(
+                "Filter by host, path, state or origin, by ids, or by {\"all\": true} alone for every entry."
+            );
         return filter;
     }
 
     private static string? Lines(JsonNode? headers)
     {
-        return headers is JsonObject named ? string.Join('\n', named.Select(x => $"{x.Key}: {RecordJson.Text(x.Value)}")) : RecordJson.Text(headers);
+        return headers is JsonObject named
+            ? string.Join('\n', named.Select(x => $"{x.Key}: {RecordJson.Text(x.Value)}"))
+            : RecordJson.Text(headers);
     }
 
     internal sealed record Filters
@@ -298,11 +367,12 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
         public string? Host { get; init; }
         public string? Path { get; init; }
         public EntryState? State { get; init; }
+        public EntryOrigin? Origin { get; init; }
         public bool All { get; init; }
 
         public EntryFilter ToFilter()
         {
-            return new EntryFilter(Host, Path, State);
+            return new EntryFilter(Host, Path, State, Origin);
         }
     }
 
@@ -320,8 +390,14 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
         public JsonNode? RequestHeaders { get; init; }
         public JsonNode? RequestBody { get; init; }
 
+        public ServingChange ToServing()
+        {
+            return new ServingChange(DelayMs, Noise);
+        }
+
         [System.Text.Json.Serialization.JsonIgnore]
-        public bool IsNew => Static || (Method ?? Host ?? Path) is not null || (RequestHeaders ?? RequestBody) is not null;
+        public bool IsNew =>
+            Static || (Method ?? Host ?? Path) is not null || (RequestHeaders ?? RequestBody) is not null;
     }
 
     internal sealed record ResponseValues
@@ -334,14 +410,9 @@ public sealed class EntryRecords(IEntriesService entriesService, ISettingsServic
         {
             return new EntryResponseDto(
                 Status ?? 0,
-                [
-                    .. (Headers ?? []).Select(x => new ResponseHeader
-                    {
-                        Name = x.Key,
-                        Value = x.Value
-                    })
-                ],
-                RecordJson.Text(Body) ?? string.Empty);
+                [.. (Headers ?? []).Select(x => new ResponseHeader { Name = x.Key, Value = x.Value })],
+                RecordJson.Text(Body) ?? string.Empty
+            );
         }
     }
 }

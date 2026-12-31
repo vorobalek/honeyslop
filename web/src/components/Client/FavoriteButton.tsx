@@ -1,7 +1,7 @@
 import { useSession } from '../../hooks/useSession';
 import { perform } from '../../lib/actions';
 import { invokeHub } from '../../lib/hubConnection';
-import { ClientFavoriteChangeType } from '../../types/clientFavoriteChangeType';
+import { ClientChangeType } from '../../types/clientChangeType';
 import FavoriteStar from '../Common/FavoriteStar';
 import React from 'react';
 
@@ -22,7 +22,7 @@ const FavoriteButton: React.FC<FavoriteButtonProps> = ({ ip, favorite }) => {
             aria-pressed={favorite}
             onClick={() =>
                 perform(async () => {
-                    await invokeHub<ClientFavoriteChangeType>('setClientFavorite', ip, !favorite);
+                    await invokeHub<ClientChangeType>('setClientFavorite', ip, !favorite);
                 })
             }
         >

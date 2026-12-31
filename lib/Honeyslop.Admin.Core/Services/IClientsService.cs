@@ -1,5 +1,4 @@
 using Honeyslop.Admin.Core.Contracts;
-using Honeyslop.Data.Enums;
 using Honeyslop.Reports.Contracts;
 
 namespace Honeyslop.Admin.Core.Services;
@@ -13,9 +12,12 @@ public interface IClientsService
     Task<ClientAbuseDto?> GetAbuseAsync(string ip, CancellationToken cancellationToken);
     Task<RequestLogArchive?> GetArchiveAsync(string ip, CancellationToken cancellationToken);
     Task<ReportRequestDto> ReportAsync(string ip, string? senderName, CancellationToken cancellationToken);
-    Task<ClientDelayChangeDto> SetResponseDelayAsync(string ip, int? milliseconds, CancellationToken cancellationToken);
+    Task<ClientChangeDto> SetAsync(
+        string ip,
+        ServingChange serving,
+        bool? favorite,
+        CancellationToken cancellationToken
+    );
     Task<ClientDelaysChangeDto> ResetResponseDelaysAsync(CancellationToken cancellationToken);
     Task<ClientDelaysChangeDto> RelearnDelaysAsync(CancellationToken cancellationToken);
-    Task<ClientNoiseChangeDto> SetNoiseAsync(string ip, NoiseTier? tier, CancellationToken cancellationToken);
-    Task<ClientFavoriteChangeDto> SetFavoriteAsync(string ip, bool favorite, CancellationToken cancellationToken);
 }

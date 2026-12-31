@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 using Honeyslop.Data.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +15,7 @@ namespace Honeyslop.Data.Entities;
 public class RequestRecord
 {
     public const int HeadersMaxLength = 8192;
+    public const int CookiesMaxLength = 8192;
     public const int BodyMaxLength = 65536;
     public const int ClientClosedRequest = 499;
 
@@ -40,12 +42,22 @@ public class RequestRecord
     [MaxLength(HeadersMaxLength)]
     public string? Headers { get; set; }
 
+    // In full, for operators only: Headers, which everyone sees, has just their names. Null in older requests.
+    [JsonIgnore]
+    [MaxLength(CookiesMaxLength)]
+    public string? Cookies { get; set; }
+
     [MaxLength(BodyMaxLength)]
     public string? Body { get; set; }
 
     public RequestOutcome Outcome { get; set; }
 
     public int ResponseStatus { get; set; }
+
+    // Whether anything was sent before the client left. Null when it stayed, and for older requests.
+    public bool? ResponseStarted { get; set; }
+
+    public NoiseTier? Noise { get; set; }
 
     public long? EntryId { get; set; }
 

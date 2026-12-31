@@ -9,5 +9,6 @@ public interface ILlmDispatcher
         TimeSpan timeLimit,
         IProgress<LlmProgress>? progress,
         Func<string, CancellationToken, Task>? dispatched,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 }

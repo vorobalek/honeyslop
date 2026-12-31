@@ -7,11 +7,6 @@ internal static class LikePatterns
     extension(string value)
     {
         public string ContainsPattern =>
-            "%" +
-            value
-                .Replace(Escape, Escape + Escape)
-                .Replace("%", Escape + "%")
-                .Replace("_", Escape + "_") +
-            "%";
+            "%" + value.Replace(Escape, Escape + Escape).Replace("%", Escape + "%").Replace("_", Escape + "_") + "%";
     }
 }

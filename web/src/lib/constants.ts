@@ -1,11 +1,15 @@
 import { ClientColumnType } from '../types/clientColumnType';
 import { EntryColumnType } from '../types/entryColumnType';
+import { EntryOriginType } from '../types/entryOriginType';
 import { EntryStateType } from '../types/entryStateType';
+import { HoneytokenColumnType } from '../types/honeytokenColumnType';
 import { ReportColumnType } from '../types/reportColumnType';
 import { RequestColumnType } from '../types/requestColumnType';
 import { RequestOutcomeType } from '../types/requestOutcomeType';
 
 export const ENTRY_STATES: readonly EntryStateType[] = ['Queued', 'Generating', 'Ready', 'Failed', 'Expired'];
+
+export const ENTRY_ORIGINS: readonly EntryOriginType[] = ['Written', 'Guided', 'Generated'];
 
 export const REQUEST_OUTCOMES: readonly RequestOutcomeType[] = [
     'Hit',
@@ -29,6 +33,8 @@ export const ENTRY_COLUMNS: readonly EntryColumnType[] = [
     'Created',
     'LastHit',
 ];
+
+export const HONEYTOKEN_COLUMNS: readonly HoneytokenColumnType[] = ['Value', 'Requests', 'LastSeen', 'Created', 'By'];
 
 export const REQUEST_COLUMNS: readonly RequestColumnType[] = [
     'Time',
@@ -64,6 +70,8 @@ export const REPORT_COLUMNS: readonly ReportColumnType[] = [
     'Error',
 ];
 
+export const HONEYTOKEN_MIN_LENGTH = 4;
+export const HONEYTOKEN_MAX_LENGTH = 4096;
 export const SENDER_NAME_MAX_LENGTH = 128;
 export const USER_AGENT_MAX_LENGTH = 512;
 export const GUIDANCE_MAX_LENGTH = 2048;

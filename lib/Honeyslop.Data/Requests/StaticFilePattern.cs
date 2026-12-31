@@ -8,11 +8,18 @@ public static class StaticFilePattern
     public const int MaxLength = 1024;
 
     // Scanners choose the text it runs on, so it must not backtrack.
-    public static bool TryCompile(string pattern, [NotNullWhen(true)] out Regex? regex, [NotNullWhen(false)] out string? problem)
+    public static bool TryCompile(
+        string pattern,
+        [NotNullWhen(true)] out Regex? regex,
+        [NotNullWhen(false)] out string? problem
+    )
     {
         try
         {
-            regex = new Regex(pattern, RegexOptions.NonBacktracking | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            regex = new Regex(
+                pattern,
+                RegexOptions.NonBacktracking | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+            );
             problem = null;
             return true;
         }

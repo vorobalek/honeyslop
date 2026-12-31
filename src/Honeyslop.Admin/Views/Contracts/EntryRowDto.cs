@@ -18,4 +18,5 @@ public sealed record EntryRowDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ClaimedAt,
     DateTimeOffset? RequestedAt,
-    DateTimeOffset? LastHitAt);
+    DateTimeOffset? LastHitAt
+);

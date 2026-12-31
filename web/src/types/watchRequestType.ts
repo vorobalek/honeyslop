@@ -8,6 +8,9 @@ import { EntriesQueryType } from './entriesQueryType';
 import { EntriesViewType } from './entriesViewType';
 import { EntryViewType } from './entryViewType';
 import { GeneratorsViewType } from './generatorsViewType';
+import { HoneytokenType } from './honeytokenType';
+import { HoneytokensQueryType } from './honeytokensQueryType';
+import { HoneytokensViewType } from './honeytokensViewType';
 import { ReportDetailsType } from './reportDetailsType';
 import { ReportsQueryType } from './reportsQueryType';
 import { ReportsViewType } from './reportsViewType';
@@ -20,6 +23,8 @@ import { VersionsViewType } from './versionsViewType';
 interface WatchViewsType {
     entries: { request: { query: EntriesQueryType }; view: EntriesViewType };
     entry: { request: { id: number }; view: EntryViewType };
+    honeytokens: { request: { query: HoneytokensQueryType }; view: HoneytokensViewType };
+    honeytoken: { request: { id: number }; view: HoneytokenType };
     requests: { request: { query: RequestsQueryType }; view: RequestsViewType };
     request: { request: { id: number }; view: RequestDetailsType };
     clients: { request: { query: ClientsQueryType }; view: ClientsViewType };

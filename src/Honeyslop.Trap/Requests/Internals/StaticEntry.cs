@@ -15,8 +15,7 @@ internal sealed class StaticEntry(IServiceScopeFactory serviceScopeFactory) : IS
             return found.Key;
         await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
         var entry = await asyncScope
-            .ServiceProvider
-            .GetRequiredService<IEntryRepository>()
+            .ServiceProvider.GetRequiredService<IEntryRepository>()
             .GetByIdOrDefaultAsync(entryId, cancellationToken);
         if (entry is null)
             return null;
@@ -24,7 +23,8 @@ internal sealed class StaticEntry(IServiceScopeFactory serviceScopeFactory) : IS
             entryId,
             entry is { ForStatic: false, Method: { } method, Host: { } host, Target: { } target }
                 ? new RequestKey(method, host, target, entry.KeyHash)
-                : new EntryKey(entry.KeyHash));
+                : new EntryKey(entry.KeyHash)
+        );
         _found = found;
         return found.Key;
     }

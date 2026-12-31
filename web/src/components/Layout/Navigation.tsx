@@ -3,6 +3,7 @@ import React from 'react';
 
 const SECTIONS: ReadonlyArray<[string, string]> = [
     ['/', 'Entries'],
+    ['/tokens', 'Tokens'],
     ['/requests', 'Requests'],
     ['/clients', 'Clients'],
     ['/reports', 'Reports'],

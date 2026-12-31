@@ -14,7 +14,8 @@ internal sealed partial class LiveView(
     Func<IViewBuilder, CancellationToken, Task<object?>> build,
     IServiceScopeFactory scopeFactory,
     ILiveSender sender,
-    ILogger logger) : IDisposable
+    ILogger logger
+) : IDisposable
 {
     public const string Update = "update";
     public const string Missing = "missing";
@@ -74,13 +75,13 @@ internal sealed partial class LiveView(
             await using var scope = scopeFactory.CreateAsyncScope();
             scope.ServiceProvider.GetRequiredService<IViewerScope>().Use(user);
             var view = await build(scope.ServiceProvider.GetRequiredService<IViewBuilder>(), cancellationToken);
-            await (view is null
-                ? sender.SendAsync(group, Missing, [key], cancellationToken)
-                : sender.SendAsync(group, Update, [key, view], cancellationToken));
+            await (
+                view is null
+                    ? sender.SendAsync(group, Missing, [key], cancellationToken)
+                    : sender.SendAsync(group, Update, [key, view], cancellationToken)
+            );
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (AccessDeniedException exception)
         {
             await TrySendAsync(Denied, [key, exception.Message], cancellationToken);

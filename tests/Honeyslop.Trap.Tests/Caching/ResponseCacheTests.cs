@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Honeyslop.Data.Notifications;
 using Honeyslop.Data.Providers;
 using Honeyslop.Data.Requests;
 using Honeyslop.Trap.Caching.Internals;
@@ -74,12 +75,12 @@ public sealed class ResponseCacheTests
     {
         using var cache = Enabled();
         var listener = new ChangeListener(
-            "Host=unused",
+            Feed,
             cache,
             Mock.Of<ISettingsProvider>(),
             Mock.Of<IClientSettings>(),
-            TimeProvider.System,
-            NullLogger<ChangeListener>.Instance);
+            NullLogger<ChangeListener>.Instance
+        );
         cache.Set(Key, Response(1), cache.Version);
         cache.Set(OtherKey, Response(2), cache.Version);
 
@@ -96,7 +97,13 @@ public sealed class ResponseCacheTests
     {
         using var cache = Enabled();
         var settings = new Mock<ISettingsProvider>();
-        var listener = new ChangeListener("Host=unused", cache, settings.Object, Mock.Of<IClientSettings>(), TimeProvider.System, NullLogger<ChangeListener>.Instance);
+        var listener = new ChangeListener(
+            Feed,
+            cache,
+            settings.Object,
+            Mock.Of<IClientSettings>(),
+            NullLogger<ChangeListener>.Instance
+        );
         cache.Set(Key, Response(1), cache.Version);
 
         listener.Dispatch("honeyslop_settings", "");
@@ -110,7 +117,13 @@ public sealed class ResponseCacheTests
     {
         using var cache = Enabled();
         var clientSettings = new Mock<IClientSettings>();
-        var listener = new ChangeListener("Host=unused", cache, Mock.Of<ISettingsProvider>(), clientSettings.Object, TimeProvider.System, NullLogger<ChangeListener>.Instance);
+        var listener = new ChangeListener(
+            Feed,
+            cache,
+            Mock.Of<ISettingsProvider>(),
+            clientSettings.Object,
+            NullLogger<ChangeListener>.Instance
+        );
         cache.Set(Key, Response(1), cache.Version);
 
         listener.Dispatch("honeyslop_clients", "");
@@ -118,6 +131,8 @@ public sealed class ResponseCacheTests
         clientSettings.Verify(x => x.Reset(), Times.Once);
         Assert.IsTrue(cache.TryGet(Key, out _));
     }
+
+    private static ChangeFeed Feed => new("Host=unused", TimeProvider.System);
 
     private static ResponseCache Enabled()
     {

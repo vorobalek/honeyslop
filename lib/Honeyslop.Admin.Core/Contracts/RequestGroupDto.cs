@@ -6,4 +6,5 @@ public sealed record RequestGroupDto(
     int Requests,
     int Clients,
     DateTimeOffset FirstSeenAt,
-    DateTimeOffset LastSeenAt);
+    DateTimeOffset LastSeenAt
+);

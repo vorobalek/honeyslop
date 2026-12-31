@@ -15,7 +15,18 @@ public sealed class AbuseLetterTests
     public void Create_ListsTheNetworkTheTotalsAndTheLatestRequests()
     {
         var client = Client(42, 3, 17, First, Last, "curl/8.4");
-        var whois = new WhoisDto("203.0.113.0/24", [new WhoisOriginDto(64500, "EXAMPLE-AS")], null, null, null, null, "RIPE NCC", [], string.Empty, Last);
+        var whois = new WhoisDto(
+            "203.0.113.0/24",
+            [new WhoisOriginDto(64500, "EXAMPLE-AS")],
+            null,
+            null,
+            null,
+            null,
+            "RIPE NCC",
+            [],
+            string.Empty,
+            Last
+        );
         RequestRecord[] latest =
         [
             new()
@@ -26,7 +37,7 @@ public sealed class AbuseLetterTests
                 Method = "GET",
                 Host = "a.example.test",
                 Target = "/.env",
-                UserAgent = "curl/8.4"
+                UserAgent = "curl/8.4",
             },
             new()
             {
@@ -35,14 +46,17 @@ public sealed class AbuseLetterTests
                 ClientIp = client.ClientIp,
                 Method = "POST",
                 Host = "b.example.test",
-                Target = "/wp-login.php"
-            }
+                Target = "/wp-login.php",
+            },
         ];
 
         var report = AbuseLetters.Write(client, latest, whois);
 
         Assert.AreEqual("HTTP scanning from 203.0.113.9", report.Subject);
-        Assert.Contains("203.0.113.9 (203.0.113.0/24, AS64500 EXAMPLE-AS) sent 42 HTTP requests for 17 paths to 3 host names we operate", report.Body);
+        Assert.Contains(
+            "203.0.113.9 (203.0.113.0/24, AS64500 EXAMPLE-AS) sent 42 HTTP requests for 17 paths to 3 host names we operate",
+            report.Body
+        );
         Assert.Contains("between 2026-11-17 08:00:00 and 2026-11-18 09:30:15 UTC", report.Body);
         Assert.Contains("The latest 2 requests (UTC)", report.Body);
         Assert.Contains("2026-11-18 09:30:15  GET a.example.test/.env  \"curl/8.4\"\n", report.Body);
@@ -61,7 +75,14 @@ public sealed class AbuseLetterTests
         Assert.DoesNotContain("Regards", report.Body);
     }
 
-    private static ClientActivity Client(int requests, int hosts, int targets, DateTimeOffset first, DateTimeOffset last, string? userAgent)
+    private static ClientActivity Client(
+        int requests,
+        int hosts,
+        int targets,
+        DateTimeOffset first,
+        DateTimeOffset last,
+        string? userAgent
+    )
     {
         return new ClientActivity
         {
@@ -71,7 +92,7 @@ public sealed class AbuseLetterTests
             Targets = targets,
             FirstSeenAt = first,
             LastSeenAt = last,
-            LastUserAgent = userAgent
+            LastUserAgent = userAgent,
         };
     }
 }

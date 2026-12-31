@@ -16,18 +16,21 @@ public sealed class ClientWhoisRepositoryTests : DatabaseTests
 
         await using (var scope = Database.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IClientWhoisRepository>()
+            await scope
+                .ServiceProvider.GetRequiredService<IClientWhoisRepository>()
                 .SaveAsync(clientIp, """{"Prefix": "first"}""", now.AddDays(-1), CancellationToken.None);
         }
 
         await using (var scope = Database.CreateScope())
         {
-            await scope.ServiceProvider.GetRequiredService<IClientWhoisRepository>()
+            await scope
+                .ServiceProvider.GetRequiredService<IClientWhoisRepository>()
                 .SaveAsync(clientIp, """{"Prefix": "second"}""", now, CancellationToken.None);
         }
 
         await using var readScope = Database.CreateScope();
-        var stored = await readScope.ServiceProvider.GetRequiredService<IClientWhoisRepository>()
+        var stored = await readScope
+            .ServiceProvider.GetRequiredService<IClientWhoisRepository>()
             .GetOrDefaultAsync(clientIp, CancellationToken.None);
 
         Assert.IsNotNull(stored);

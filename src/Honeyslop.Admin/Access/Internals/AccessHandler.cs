@@ -8,10 +8,13 @@ internal sealed class AccessHandler(IPublicView publicView) : AuthorizationHandl
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         AccessRequirement requirement,
-        HttpContext resource)
+        HttpContext resource
+    )
     {
-        if (context.User.Identity?.IsAuthenticated == true ||
-            IsReading(resource.Request.Method) && await publicView.IsEnabledAsync(resource.RequestAborted))
+        if (
+            context.User.Identity?.IsAuthenticated == true
+            || IsReading(resource.Request.Method) && await publicView.IsEnabledAsync(resource.RequestAborted)
+        )
             context.Succeed(requirement);
     }
 

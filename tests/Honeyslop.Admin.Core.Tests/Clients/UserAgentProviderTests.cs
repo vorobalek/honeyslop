@@ -11,14 +11,16 @@ public sealed class UserAgentProviderTests
     [TestMethod]
     public async Task GetAsync_ConcurrentCalls_ReadTheSettingsOnce()
     {
-        var settings = new SlowSettings(HoneyslopSettings.Default with
-        {
-            UserAgent = "Honeyslop-test (+https://example.test)"
-        });
-        var provider = new UserAgentProvider(settings, Microsoft.Extensions.Options.Options.Create(new UserAgentOptions
-        {
-            Default = "default"
-        }));
+        var settings = new SlowSettings(
+            HoneyslopSettings.Default with
+            {
+                UserAgent = "Honeyslop-test (+https://example.test)",
+            }
+        );
+        var provider = new UserAgentProvider(
+            settings,
+            Microsoft.Extensions.Options.Options.Create(new UserAgentOptions { Default = "default" })
+        );
 
         var asked = Enumerable.Range(0, 3).Select(_ => provider.GetAsync(CancellationToken.None)).ToArray();
         settings.Release();
@@ -31,10 +33,10 @@ public sealed class UserAgentProviderTests
     [TestMethod]
     public async Task GetAsync_NoSetting_UsesTheEnvironmentDefault()
     {
-        var provider = new UserAgentProvider(Released(new SlowSettings(HoneyslopSettings.Default)), Microsoft.Extensions.Options.Options.Create(new UserAgentOptions
-        {
-            Default = "default"
-        }));
+        var provider = new UserAgentProvider(
+            Released(new SlowSettings(HoneyslopSettings.Default)),
+            Microsoft.Extensions.Options.Options.Create(new UserAgentOptions { Default = "default" })
+        );
 
         Assert.AreEqual("default", await provider.GetAsync(CancellationToken.None));
     }
@@ -64,10 +66,7 @@ public sealed class UserAgentProviderTests
             Reads++;
             await _released.Task;
             Interlocked.Decrement(ref _active);
-            return new Settings
-            {
-                Honeyslop = settings
-            };
+            return new Settings { Honeyslop = settings };
         }
 
         public Task SaveAsync(HoneyslopSettings saved, DateTimeOffset now, CancellationToken cancellationToken)

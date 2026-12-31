@@ -6,9 +6,6 @@ internal sealed class ServerTimeRepository(ApplicationDbContext dbContext) : ISe
 {
     public Task<DateTimeOffset> GetNowAsync(CancellationToken cancellationToken)
     {
-        return dbContext
-            .Database
-            .SqlQuery<DateTimeOffset>($"select now() as \"Value\"")
-            .SingleAsync(cancellationToken);
+        return dbContext.Database.SqlQuery<DateTimeOffset>($"select now() as \"Value\"").SingleAsync(cancellationToken);
     }
 }

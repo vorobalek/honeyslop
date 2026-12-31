@@ -62,14 +62,22 @@ public sealed class ReportsServiceTests
             Diagnostic = "retry timeout exceeded",
             Mta = "mx.example.test",
             NotificationId = "notice@mx.example.test",
-            BouncedAt = DateTimeOffset.UnixEpoch
+            BouncedAt = DateTimeOffset.UnixEpoch,
         };
 
         var details = await Service(ViewerDto.Anonymous, Queued(), [bounce]).GetAsync(7, CancellationToken.None);
 
         Assert.AreEqual(
-            new ReportBounceDto("abuse@example.test", BounceAction.Failed, "5.0.0", "retry timeout exceeded", "mx.example.test", DateTimeOffset.UnixEpoch),
-            details!.Bounces.Single());
+            new ReportBounceDto(
+                "abuse@example.test",
+                BounceAction.Failed,
+                "5.0.0",
+                "retry timeout exceeded",
+                "mx.example.test",
+                DateTimeOffset.UnixEpoch
+            ),
+            details!.Bounces.Single()
+        );
     }
 
     [TestMethod]
@@ -77,29 +85,31 @@ public sealed class ReportsServiceTests
     {
         var bounces = new Mock<IAbuseReportBounceRepository>();
         bounces
-            .Setup(x => x.GetContactsPageAsync(DateTimeOffset.UnixEpoch.AddDays(-7), "example", 0, 50, It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.GetContactsPageAsync(
+                    DateTimeOffset.UnixEpoch.AddDays(-7),
+                    "example",
+                    0,
+                    50,
+                    It.IsAny<CancellationToken>()
+                )
+            )
             .ReturnsAsync([Contact("abuse@dead.example"), Contact("abuse@alive.example")]);
         bounces
-            .Setup(x => x.CountContactsAsync(DateTimeOffset.UnixEpoch.AddDays(-7), "example", It.IsAny<CancellationToken>()))
+            .Setup(x =>
+                x.CountContactsAsync(DateTimeOffset.UnixEpoch.AddDays(-7), "example", It.IsAny<CancellationToken>())
+            )
             .ReturnsAsync(2);
         var blocked = new Mock<IBlockedAbuseContactRepository>();
         blocked
             .Setup(x => x.GetAnyOfAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync([
-                new BlockedAbuseContact
-                {
-                    Contact = "@dead.example"
-                }
-            ]);
+            .ReturnsAsync([new BlockedAbuseContact { Contact = "@dead.example" }]);
 
         var page = await Service(Viewers.Operator, Queued(), [], bounces.Object, blocked.Object)
             .GetBouncedContactsAsync(new BouncedContactsQuery(7, "example"), CancellationToken.None);
 
         Assert.AreEqual(2, page.Contacts.Total);
-        CollectionAssert.AreEqual(new[]
-        {
-            true, false
-        }, page.Contacts.Items.Select(x => x.Blocked).ToArray());
+        CollectionAssert.AreEqual(new[] { true, false }, page.Contacts.Items.Select(x => x.Blocked).ToArray());
     }
 
     private static BouncedContact Contact(string recipient)
@@ -111,7 +121,7 @@ public sealed class ReportsServiceTests
             Reports = 1,
             LastBouncedAt = DateTimeOffset.UnixEpoch,
             LastReportId = 7,
-            LastStatus = "5.0.0"
+            LastStatus = "5.0.0",
         };
     }
 
@@ -120,24 +130,27 @@ public sealed class ReportsServiceTests
         AbuseReport report,
         AbuseReportBounce[]? reportBounces = null,
         IAbuseReportBounceRepository? bounceRepository = null,
-        IBlockedAbuseContactRepository? blockedRepository = null)
+        IBlockedAbuseContactRepository? blockedRepository = null
+    )
     {
         var repository = new Mock<IAbuseReportRepository>();
         repository.Setup(x => x.GetByIdOrDefaultAsync(report.Id, It.IsAny<CancellationToken>())).ReturnsAsync(report);
         var bounces = new Mock<IAbuseReportBounceRepository>();
-        bounces.Setup(x => x.GetByReportAsync(report.Id, It.IsAny<CancellationToken>())).ReturnsAsync(reportBounces ?? []);
+        bounces
+            .Setup(x => x.GetByReportAsync(report.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(reportBounces ?? []);
         return new ReportsService(
             repository.Object,
             bounceRepository ?? bounces.Object,
             blockedRepository ?? Mock.Of<IBlockedAbuseContactRepository>(),
             Mock.Of<IClientFavoriteRepository>(),
             Mock.Of<ICountryLookup>(),
-            Microsoft.Extensions.Options.Options.Create(new AbuseReportOptions
-            {
-                FromAddress = "security@example.test"
-            }),
+            Microsoft.Extensions.Options.Options.Create(
+                new AbuseReportOptions { FromAddress = "security@example.test" }
+            ),
             Viewers.Guard(viewer),
-            Viewers.ServerTime(DateTimeOffset.UnixEpoch));
+            Viewers.ServerTime(DateTimeOffset.UnixEpoch)
+        );
     }
 
     private static AbuseReport Queued()
@@ -151,7 +164,7 @@ public sealed class ReportsServiceTests
             Body = "Hello",
             RequestedBy = "operator",
             SenderName = "Example Sender",
-            Status = AbuseReportStatus.Pending
+            Status = AbuseReportStatus.Pending,
         };
     }
 }

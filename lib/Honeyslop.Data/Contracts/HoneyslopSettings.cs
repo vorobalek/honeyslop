@@ -29,7 +29,6 @@ public sealed record HoneyslopSettings
     public long? StaticEntryId { get; init; }
     public NoiseTier StaticNoise { get; init; } = NoiseTier.Tier1;
 
-    public TimeSpan HeartbeatInterval => ClaimTimeout / 4 > TimeSpan.FromSeconds(5)
-        ? ClaimTimeout / 4
-        : TimeSpan.FromSeconds(5);
+    public TimeSpan HeartbeatInterval =>
+        ClaimTimeout / 4 > TimeSpan.FromSeconds(5) ? ClaimTimeout / 4 : TimeSpan.FromSeconds(5);
 }

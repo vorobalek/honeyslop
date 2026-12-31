@@ -7,18 +7,22 @@ using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using Honeyslop.Data.Repositories;
+using Honeyslop.Data.Responses;
 
 namespace Honeyslop.Admin.Core.Services.Internals;
 
 internal sealed class RequestsService(
     IRequestRepository requestRepository,
+    IEntryRepository entryRepository,
+    IHoneytokenRepository honeytokenRepository,
     IClientDelayRepository clientDelayRepository,
     IClientProbeRepository clientProbeRepository,
     ISettingsRepository settingsRepository,
     IClientFavoriteRepository clientFavoriteRepository,
     ICountryLookup countryLookup,
     IAccessGuard access,
-    IServerTimeRepository serverTime) : IRequestsService
+    IServerTimeRepository serverTime
+) : IRequestsService
 {
     public async Task<RequestsPageDto> GetPageAsync(RequestsQuery query, CancellationToken cancellationToken)
     {
@@ -26,7 +30,13 @@ internal sealed class RequestsService(
         var page = Math.Max(0, query.Page);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
         var total = await requestRepository.CountAsync(query.Filter, cancellationToken);
-        var requests = await requestRepository.GetPageAsync(query.Filter, query.Sort, page, query.PageSize, cancellationToken);
+        var requests = await requestRepository.GetPageAsync(
+            query.Filter,
+            query.Sort,
+            page,
+            query.PageSize,
+            cancellationToken
+        );
         return new RequestsPageDto(
             new PagedDto<RequestRecord>(requests, total, page, query.PageSize),
             countryLookup.FindAll(requests.Select(x => x.ClientIp)),
@@ -35,19 +45,38 @@ internal sealed class RequestsService(
                 ? await clientProbeRepository.FindAllAsync(requests.Select(x => x.ClientIp), cancellationToken)
                 : new Dictionary<string, int>(),
             await clientFavoriteRepository.FindAllAsync(requests.Select(x => x.ClientIp), cancellationToken),
-            asOf);
+            (await honeytokenRepository.GetFoundAsync([.. requests.Select(x => x.Id)], cancellationToken))
+                .GroupBy(x => x.RequestId)
+                .ToDictionary(
+                    x => x.Key,
+                    x => x.Select(y => new RequestHoneytokenDto(y.HoneytokenId, y.Value, y.Found.Split())).ToArray()
+                ),
+            asOf
+        );
     }
 
     public async Task<RequestDetailsDto?> GetAsync(long id, CancellationToken cancellationToken)
     {
         await access.EnsureCanReadAsync(cancellationToken);
         var record = await requestRepository.GetByIdOrDefaultAsync(id, cancellationToken);
-        return record is null
-            ? null
-            : new RequestDetailsDto(record, countryLookup.Find(record.ClientIp), await clientFavoriteRepository.AnyAsync(record.ClientIp, cancellationToken));
+        if (record is null)
+            return null;
+        var entry = record.EntryId is { } entryId
+            ? await entryRepository.GetByIdOrDefaultAsync(entryId, cancellationToken)
+            : null;
+        return new RequestDetailsDto(
+            record,
+            countryLookup.Find(record.ClientIp),
+            await clientFavoriteRepository.AnyAsync(record.ClientIp, cancellationToken),
+            SentResponse.To(record, entry),
+            access.Viewer.CanOperate ? record.Cookies : null
+        );
     }
 
-    public async Task<RequestsBreakdownDto> GetBreakdownAsync(RequestsBreakdownQuery query, CancellationToken cancellationToken)
+    public async Task<RequestsBreakdownDto> GetBreakdownAsync(
+        RequestsBreakdownQuery query,
+        CancellationToken cancellationToken
+    )
     {
         await access.EnsureCanReadAsync(cancellationToken);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
@@ -56,18 +85,31 @@ internal sealed class RequestsService(
         var groups = query.By switch
         {
             BreakdownDimension.Country => ByCountry(
-                await requestRepository.GetBreakdownAsync(query.Filter, RequestDimension.Client, int.MaxValue, cancellationToken),
-                top),
+                await requestRepository.GetBreakdownAsync(
+                    query.Filter,
+                    RequestDimension.Client,
+                    int.MaxValue,
+                    cancellationToken
+                ),
+                top
+            ),
             BreakdownDimension.Client =>
             [
-                .. (await requestRepository.GetBreakdownAsync(query.Filter, RequestDimension.Client, top, cancellationToken))
-                .Select(x => Group(x, countryLookup.Find(x.Key)))
+                .. (
+                    await requestRepository.GetBreakdownAsync(
+                        query.Filter,
+                        RequestDimension.Client,
+                        top,
+                        cancellationToken
+                    )
+                ).Select(x => Group(x, countryLookup.Find(x.Key))),
             ],
             var by =>
             [
-                .. (await requestRepository.GetBreakdownAsync(query.Filter, Dimension(by), top, cancellationToken))
-                .Select(x => Group(x, null))
-            ]
+                .. (
+                    await requestRepository.GetBreakdownAsync(query.Filter, Dimension(by), top, cancellationToken)
+                ).Select(x => Group(x, null)),
+            ],
         };
         return new RequestsBreakdownDto(query.By, total, groups, asOf);
     }
@@ -84,15 +126,23 @@ internal sealed class RequestsService(
                     x.Sum(y => y.Requests),
                     x.Count(),
                     x.Min(y => y.FirstSeenAt),
-                    x.Max(y => y.LastSeenAt)))
+                    x.Max(y => y.LastSeenAt)
+                ))
                 .OrderByDescending(x => x.Requests)
-                .Take(top)
+                .Take(top),
         ];
     }
 
     private static RequestGroupDto Group(RequestBucket group, CountryDto? country)
     {
-        return new RequestGroupDto(group.Key, country, group.Requests, group.Clients, group.FirstSeenAt, group.LastSeenAt);
+        return new RequestGroupDto(
+            group.Key,
+            country,
+            group.Requests,
+            group.Clients,
+            group.FirstSeenAt,
+            group.LastSeenAt
+        );
     }
 
     private static RequestDimension Dimension(BreakdownDimension dimension)
@@ -107,7 +157,7 @@ internal sealed class RequestsService(
             BreakdownDimension.Status => RequestDimension.Status,
             BreakdownDimension.Hour => RequestDimension.Hour,
             BreakdownDimension.Day => RequestDimension.Day,
-            _ => RequestDimension.Client
+            _ => RequestDimension.Client,
         };
     }
 }

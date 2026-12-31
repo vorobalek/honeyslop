@@ -3,8 +3,8 @@ namespace Honeyslop.Admin.Middleware;
 internal sealed class SecurityHeadersMiddleware : IMiddleware
 {
     public const string ContentSecurityPolicy =
-        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src 'self'; " +
-        "frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'";
+        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-src 'self'; "
+        + "frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'";
 
     public Task InvokeAsync(HttpContext httpContext, RequestDelegate next)
     {

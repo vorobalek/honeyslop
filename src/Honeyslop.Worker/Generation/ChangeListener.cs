@@ -1,54 +1,36 @@
+using Honeyslop.Data.Notifications;
 using Honeyslop.Data.Providers;
-using Npgsql;
 
 namespace Honeyslop.Worker.Generation;
 
 internal sealed partial class ChangeListener(
-    string connectionString,
+    ChangeFeed feed,
     IGenerationSignal generationSignal,
     ISettingsProvider settingsProvider,
-    TimeProvider timeProvider,
-    ILogger<ChangeListener> logger) : BackgroundService
+    ILogger<ChangeListener> logger
+) : BackgroundService
 {
-    private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(5);
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var builder = new NpgsqlConnectionStringBuilder(connectionString)
-        {
-            KeepAlive = 30,
-            Pooling = false
-        };
-        while (!stoppingToken.IsCancellationRequested)
-            try
-            {
-                await using var connection = new NpgsqlConnection(builder.ConnectionString);
-                connection.Notification += (_, notification) => Dispatch(notification.Channel);
-                await connection.OpenAsync(stoppingToken);
-                await using (var command = new NpgsqlCommand("listen honeyslop_entries; listen honeyslop_settings;", connection))
-                {
-                    await command.ExecuteNonQueryAsync(stoppingToken);
-                }
-
-                settingsProvider.Reset();
-                generationSignal.Notify();
-                LogListening(logger);
-                while (!stoppingToken.IsCancellationRequested)
-                    await connection.WaitAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-            }
-            catch (Exception exception)
-            {
-                LogDisconnected(logger, exception);
-                await Task.Delay(ReconnectDelay, timeProvider, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
-            }
+        return feed.ListenAsync(
+            [Channels.Entries, Channels.Settings],
+            OnConnected,
+            Dispatch,
+            exception => LogDisconnected(logger, exception),
+            stoppingToken
+        );
     }
 
-    internal void Dispatch(string channel)
+    private void OnConnected()
     {
-        if (channel == "honeyslop_settings")
+        settingsProvider.Reset();
+        generationSignal.Notify();
+        LogListening(logger);
+    }
+
+    internal void Dispatch(string channel, string payload)
+    {
+        if (channel == Channels.Settings)
             settingsProvider.Reset();
         else
             generationSignal.Notify();

@@ -8,5 +8,5 @@ public enum ClientColumn
     Paths,
     FirstSeen,
     LastSeen,
-    UserAgent
+    UserAgent,
 }

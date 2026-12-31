@@ -15,3 +15,5 @@ export function noiseLabel(tier: NoiseTierType): string {
 export function noiseSize(tier: NoiseTierType): string {
     return `${MEGABYTES[tier]} MB`;
 }
+
+export const NOISE_SIZES = NOISE_TIERS.map(noiseSize).join(', ');

@@ -6,4 +6,5 @@ export interface RequestFilterType {
     target: string | null;
     outcome: RequestOutcomeType | null;
     entryId: number | null;
+    honeytokenId: number | null;
 }

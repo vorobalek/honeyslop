@@ -27,7 +27,7 @@ public static partial class RequestProfiler
         "Microsoft-IIS/8.5",
         "Microsoft-IIS/10.0",
         "LiteSpeed",
-        "lighttpd/1.4.45"
+        "lighttpd/1.4.45",
     ];
 
     private static readonly string[] EmbeddedServers =
@@ -36,12 +36,14 @@ public static partial class RequestProfiler
         "lighttpd/1.4.35",
         "mini_httpd/1.19 19dec2003",
         "GoAhead-Webs",
-        "thttpd/2.25b 29dec2003"
+        "thttpd/2.25b 29dec2003",
     ];
 
     private static readonly (Regex Path, ResponseKind Kind, string Subject, Func<string, string> Server)[] Known =
     [
-        (Path(@"^/hnap1"), ResponseKind.Device, "D-Link DIR-850L home router, HNAP interface", _ => "Linux, HTTP/1.1, DIR-850L Ver 1.13"),
+        (Path(@"^/hnap1"), ResponseKind.Device, "D-Link DIR-850L home router, HNAP interface", _ =>
+            "Linux, HTTP/1.1, DIR-850L Ver 1.13"
+        ),
         (Path(@"^/isapi/"), ResponseKind.Device, "Hikvision IP camera, ISAPI interface", _ => "App-webs/"),
         (Path(@"^/sdk/weblanguage"), ResponseKind.Device, "Hikvision IP camera", _ => "App-webs/"),
         (Path(@"^/onvif/"), ResponseKind.Device, "IP camera, ONVIF device service", _ => "gSOAP/2.8"),
@@ -49,11 +51,18 @@ public static partial class RequestProfiler
         (Path(@"^/boaform/"), ResponseKind.App, "Realtek-based home router web interface", _ => "Boa/0.94.14rc21"),
         (Path(@"^/goform/"), ResponseKind.App, "Tenda home router web interface", _ => "GoAhead-Webs"),
         (Path(@"^/gponform/"), ResponseKind.App, "GPON fibre home router web interface", _ => "Boa/0.93.15"),
-        (Path(@"^/setup\.cgi"), ResponseKind.App, "Netgear home router web interface", _ => "mini_httpd/1.19 19dec2003"),
+        (Path(@"^/setup\.cgi"), ResponseKind.App, "Netgear home router web interface", _ =>
+            "mini_httpd/1.19 19dec2003"
+        ),
         (Path(@"^/webfig"), ResponseKind.App, "MikroTik RouterOS WebFig", _ => string.Empty),
         (Path(@"^/cgi-bin/"), ResponseKind.Device, "embedded Linux device with a CGI web interface", EmbeddedServer),
         (Path(@"^/sdk(/|$)"), ResponseKind.Api, "VMware ESXi SOAP API", _ => string.Empty),
-        (Path(@"^/wp-admin/(setup-config|install)\.php"), ResponseKind.App, "WordPress installer, first step", WebServer),
+        (
+            Path(@"^/wp-admin/(setup-config|install)\.php"),
+            ResponseKind.App,
+            "WordPress installer, first step",
+            WebServer
+        ),
         (Path(@"^/wp-content/plugins/(?<name>[^/]+)"), ResponseKind.App, "WordPress plugin {name}", WebServer),
         (Path(@"^/(wp-login\.php|wp-admin|wp-)"), ResponseKind.App, "WordPress 5", WebServer),
         (Path(@"^/xmlrpc\.php"), ResponseKind.Api, "WordPress XML-RPC endpoint", WebServer),
@@ -74,30 +83,38 @@ public static partial class RequestProfiler
         (Path(@"^/server-status"), ResponseKind.App, "Apache mod_status page", ApacheServer),
         (Path(@"^/actuator"), ResponseKind.Api, "Spring Boot Actuator", _ => string.Empty),
         (Path(@"^/v2/(_catalog|$)"), ResponseKind.Api, "Docker Registry HTTP API v2", _ => string.Empty),
-        (Path(@"^/(containers/json|images/json|info$|version$)"), ResponseKind.Api, "Docker Engine API", _ => "Docker/19.03.12 (linux)"),
-        (Path(@"^/(api/v1/(pods|namespaces|nodes|secrets)|apis(/|$))"), ResponseKind.Api, "Kubernetes API server", _ => string.Empty),
+        (Path(@"^/(containers/json|images/json|info$|version$)"), ResponseKind.Api, "Docker Engine API", _ =>
+            "Docker/19.03.12 (linux)"
+        ),
+        (Path(@"^/(api/v1/(pods|namespaces|nodes|secrets)|apis(/|$))"), ResponseKind.Api, "Kubernetes API server", _ =>
+            string.Empty
+        ),
         (Path(@"^/_(cat|cluster|nodes|search|all)"), ResponseKind.Api, "Elasticsearch 6", _ => string.Empty),
-        (Path(@"^/graphql"), ResponseKind.Api, "GraphQL API of {host}", WebServer)
+        (Path(@"^/graphql"), ResponseKind.Api, "GraphQL API of {host}", WebServer),
     ];
 
-    private static readonly Regex BinaryFile = Path(@"/\.git/(index$|objects/|.*\.(pack|idx)$)|/\.ds_store$|\.(sqlite3?|db|mdb|bin|dat)$");
+    private static readonly Regex BinaryFile = Path(
+        @"/\.git/(index$|objects/|.*\.(pack|idx)$)|/\.ds_store$|\.(sqlite3?|db|mdb|bin|dat)$"
+    );
 
     private static readonly Regex[] ExposedFiles =
     [
         Path(@"/\.(env|git/|git-credentials|aws/|ssh/|htpasswd|npmrc|docker/|kube/|bash_history)"),
-        Path(@"/(wp-config|config|configuration|settings|database|db|secrets?|credentials|appsettings[^/]*)(\.(php|json|ya?ml|ini|xml|txt|bak|old|orig|save|swp|dist))+~?$"),
-        Path(@"/docker-compose\.ya?ml$|/web\.config$")
+        Path(
+            @"/(wp-config|config|configuration|settings|database|db|secrets?|credentials|appsettings[^/]*)(\.(php|json|ya?ml|ini|xml|txt|bak|old|orig|save|swp|dist))+~?$"
+        ),
+        Path(@"/docker-compose\.ya?ml$|/web\.config$"),
     ];
 
-    private static readonly Regex FileExtension = Path(@"\.(env|ini|conf|cfg|config|ya?ml|toml|properties|sql|bak|old|orig|save|swp|log|pem|key|sh|txt)$");
+    private static readonly Regex FileExtension = Path(
+        @"\.(env|ini|conf|cfg|config|ya?ml|toml|properties|sql|bak|old|orig|save|swp|log|pem|key|sh|txt)$"
+    );
 
     private static readonly RequestProfile StaticFiles = new(ResponseKind.File, "static files", string.Empty);
 
     public static RequestProfile Profile(Entry entry)
     {
-        return entry is { Host: { } host, Target: { } target }
-            ? Profile(host, target, entry.RequestBody)
-            : StaticFiles;
+        return entry is { Host: { } host, Target: { } target } ? Profile(host, target, entry.RequestBody) : StaticFiles;
     }
 
     public static RequestProfile Profile(string host, string target, string? body)
@@ -115,21 +132,43 @@ public static partial class RequestProfiler
             : null;
         var server = software is null ? web : known.Server(host);
         if (Outcome(Uri.UnescapeDataString(target) + "\n" + body) is { } outcome)
-            return new RequestProfile(ResponseKind.Exploit, $"{software ?? $"{site}, served by {web}"}, and {outcome}", server);
+            return new RequestProfile(
+                ResponseKind.Exploit,
+                $"{software ?? $"{site}, served by {web}"}, and {outcome}",
+                server
+            );
         if (BinaryFile.IsMatch(path))
             return new RequestProfile(ResponseKind.File, $"the file {original} on {site}, served by {web}", web, true);
         if (ExposedFiles.Any(x => x.IsMatch(path)))
-            return new RequestProfile(ResponseKind.File, $"the file {original}, readable on {site}, served by {web}", web);
+            return new RequestProfile(
+                ResponseKind.File,
+                $"the file {original}, readable on {site}, served by {web}",
+                web
+            );
         if (software is not null)
             return new RequestProfile(known.Kind, software, server);
         if (FileExtension.IsMatch(path))
             return new RequestProfile(ResponseKind.File, $"the file {original} on {site}, served by {web}", web, true);
-        if (path.StartsWith("/api/", StringComparison.Ordinal) || path.StartsWith("/v1/", StringComparison.Ordinal) || path.StartsWith("/rest/", StringComparison.Ordinal))
+        if (
+            path.StartsWith("/api/", StringComparison.Ordinal)
+            || path.StartsWith("/v1/", StringComparison.Ordinal)
+            || path.StartsWith("/rest/", StringComparison.Ordinal)
+        )
             return new RequestProfile(ResponseKind.Api, $"the JSON API of {site}, served by {web}", web);
-        if (path is "/admin" or "/login" or "/signin" || path.StartsWith("/admin/", StringComparison.Ordinal) || path.StartsWith("/user/login", StringComparison.Ordinal))
+        if (
+            path is "/admin" or "/login" or "/signin"
+            || path.StartsWith("/admin/", StringComparison.Ordinal)
+            || path.StartsWith("/user/login", StringComparison.Ordinal)
+        )
             return new RequestProfile(ResponseKind.App, $"the login page of {site}, served by {web}", web);
         if (path is "/" or "/index.html" or "/index.htm" or "/index.php" or "/home")
-            return new RequestProfile(ResponseKind.Site, onIp ? $"the default page of a freshly installed web server at {host}, served by {web}" : $"the home page of the website {host}, served by {web}", web);
+            return new RequestProfile(
+                ResponseKind.Site,
+                onIp
+                    ? $"the default page of a freshly installed web server at {host}, served by {web}"
+                    : $"the home page of the website {host}, served by {web}",
+                web
+            );
         return new RequestProfile(ResponseKind.Site, $"the page {original} of {site}, served by {web}", web, true);
     }
 
@@ -188,18 +227,30 @@ public static partial class RequestProfiler
         return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
     }
 
-    [GeneratedRegex(@"\.\./|\.\.\\|/etc/(passwd|shadow|hosts)\b|\bwin\.ini\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"\.\./|\.\.\\|/etc/(passwd|shadow|hosts)\b|\bwin\.ini\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex TraversalRegex();
 
-    [GeneratedRegex(@"(;|\||&&|\$\(|`)\s*(wget|curl|id|uname|cat|echo|sh|bash|busybox|chmod|rm|nc|ping|whoami)\b|\b(cmd|exec|command)=", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"(;|\||&&|\$\(|`)\s*(wget|curl|id|uname|cat|echo|sh|bash|busybox|chmod|rm|nc|ping|whoami)\b|\b(cmd|exec|command)=",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex CommandRegex();
 
     [GeneratedRegex(@"\$\{jndi:", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex JndiRegex();
 
-    [GeneratedRegex(@"\bunion\s+(all\s+)?select\b|'\s*or\s+'?1'?\s*=\s*'?1|\bsleep\(\d+\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"\bunion\s+(all\s+)?select\b|'\s*or\s+'?1'?\s*=\s*'?1|\bsleep\(\d+\)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex SqlRegex();
 
-    [GeneratedRegex(@"<\?php|\bphp://(input|filter)|\ballow_url_include\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(
+        @"<\?php|\bphp://(input|filter)|\ballow_url_include\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
     private static partial Regex PhpRegex();
 }

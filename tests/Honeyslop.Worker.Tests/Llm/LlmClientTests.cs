@@ -34,9 +34,16 @@ public sealed class LlmClientTests
 
             data: [DONE]
 
-            """);
+            """
+        );
 
-        var completion = await sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), new Collector(reports), CancellationToken.None);
+        var completion = await sut.CompleteAsync(
+            Endpoint,
+            Prompt,
+            TimeSpan.FromMinutes(1),
+            new Collector(reports),
+            CancellationToken.None
+        );
 
         Assert.AreEqual("{\"status\":200}", completion.Content);
         Assert.AreEqual("stop", completion.FinishReason);
@@ -44,11 +51,9 @@ public sealed class LlmClientTests
         Assert.AreEqual(812, completion.PromptTokens);
         Assert.AreEqual(2, completion.CompletionTokens);
         CollectionAssert.AreEqual(
-            new[]
-            {
-                new LlmProgress("{\"status\":", 1), new LlmProgress("{\"status\":200}", 2)
-            },
-            reports);
+            new[] { new LlmProgress("{\"status\":", 1), new LlmProgress("{\"status\":200}", 2) },
+            reports
+        );
     }
 
     [TestMethod]
@@ -62,13 +67,22 @@ public sealed class LlmClientTests
             data: [DONE]
 
             """,
-            requests: requests);
+            requests: requests
+        );
 
         await sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), null, CancellationToken.None);
 
         using var request = JsonDocument.Parse(requests.Single());
         var root = request.RootElement;
-        Assert.AreEqual((0.7, 0.8, 20, 0.0), (root.GetProperty("temperature").GetDouble(), root.GetProperty("top_p").GetDouble(), root.GetProperty("top_k").GetInt32(), root.GetProperty("min_p").GetDouble()));
+        Assert.AreEqual(
+            (0.7, 0.8, 20, 0.0),
+            (
+                root.GetProperty("temperature").GetDouble(),
+                root.GetProperty("top_p").GetDouble(),
+                root.GetProperty("top_k").GetInt32(),
+                root.GetProperty("min_p").GetDouble()
+            )
+        );
     }
 
     [TestMethod]
@@ -82,22 +96,39 @@ public sealed class LlmClientTests
             data: [DONE]
 
             """,
-            requests: requests);
+            requests: requests
+        );
 
-        await sut.CompleteAsync(Endpoint, Prompt with
-        {
-            Statuses = [200, 404]
-        }, TimeSpan.FromMinutes(1), null, CancellationToken.None);
+        await sut.CompleteAsync(
+            Endpoint,
+            Prompt with
+            {
+                Statuses = [200, 404],
+            },
+            TimeSpan.FromMinutes(1),
+            null,
+            CancellationToken.None
+        );
         await sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), null, CancellationToken.None);
 
         using var limited = JsonDocument.Parse(requests[0]);
         using var open = JsonDocument.Parse(requests[1]);
-        var limitedStatus = limited.RootElement.GetProperty("response_format").GetProperty("json_schema").GetProperty("schema").GetProperty("properties").GetProperty("status");
-        var openStatus = open.RootElement.GetProperty("response_format").GetProperty("json_schema").GetProperty("schema").GetProperty("properties").GetProperty("status");
-        CollectionAssert.AreEqual(new[]
-        {
-            200, 404
-        }, limitedStatus.GetProperty("enum").EnumerateArray().Select(x => x.GetInt32()).ToArray());
+        var limitedStatus = limited
+            .RootElement.GetProperty("response_format")
+            .GetProperty("json_schema")
+            .GetProperty("schema")
+            .GetProperty("properties")
+            .GetProperty("status");
+        var openStatus = open
+            .RootElement.GetProperty("response_format")
+            .GetProperty("json_schema")
+            .GetProperty("schema")
+            .GetProperty("properties")
+            .GetProperty("status");
+        CollectionAssert.AreEqual(
+            new[] { 200, 404 },
+            limitedStatus.GetProperty("enum").EnumerateArray().Select(x => x.GetInt32()).ToArray()
+        );
         Assert.IsFalse(openStatus.TryGetProperty("enum", out _));
         Assert.AreEqual("integer", openStatus.GetProperty("type").GetString());
     }
@@ -109,10 +140,12 @@ public sealed class LlmClientTests
             """
             data: {"choices":[{"delta":{"content":"{\"sta"},"finish_reason":null}]}
 
-            """);
+            """
+        );
 
         await Assert.ThrowsExactlyAsync<LlmUnavailableException>(() =>
-            sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), null, CancellationToken.None));
+            sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), null, CancellationToken.None)
+        );
     }
 
     [TestMethod]
@@ -122,10 +155,12 @@ public sealed class LlmClientTests
             """
             error: {"code":500,"message":"failed to parse grammar","type":"server_error"}
 
-            """);
+            """
+        );
 
         var exception = await Assert.ThrowsExactlyAsync<LlmException>(() =>
-            sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), null, CancellationToken.None));
+            sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), null, CancellationToken.None)
+        );
         StringAssert.Contains(exception.Message, "failed to parse grammar");
     }
 
@@ -135,7 +170,8 @@ public sealed class LlmClientTests
         var sut = Create("", HttpStatusCode.ServiceUnavailable);
 
         await Assert.ThrowsExactlyAsync<LlmUnavailableException>(() =>
-            sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), null, CancellationToken.None));
+            sut.CompleteAsync(Endpoint, Prompt, TimeSpan.FromMinutes(1), null, CancellationToken.None)
+        );
     }
 
     [TestMethod]
@@ -151,32 +187,43 @@ public sealed class LlmClientTests
         Assert.AreEqual(expected, await sut.GetCommitAsync(Endpoint, CancellationToken.None));
     }
 
-    private static LlmClient Create(string stream, HttpStatusCode statusCode = HttpStatusCode.OK, List<string>? requests = null)
+    private static LlmClient Create(
+        string stream,
+        HttpStatusCode statusCode = HttpStatusCode.OK,
+        List<string>? requests = null
+    )
     {
         var httpClientFactory = new Mock<IHttpClientFactory>();
         httpClientFactory
             .Setup(x => x.CreateClient(LlmClient.HttpClientName))
             .Returns(() => new HttpClient(new StreamHandler(stream, statusCode, requests ?? [])));
-        return new LlmClient(httpClientFactory.Object, new OptionsWrapper<LlmOptions>(new LlmOptions
-        {
-            Model = "honeyslop",
-            Temperature = 0.7,
-            MaxTokens = 1024,
-            ProbeTimeout = TimeSpan.FromSeconds(2)
-        }));
+        return new LlmClient(
+            httpClientFactory.Object,
+            new OptionsWrapper<LlmOptions>(
+                new LlmOptions
+                {
+                    Model = "honeyslop",
+                    Temperature = 0.7,
+                    MaxTokens = 1024,
+                    ProbeTimeout = TimeSpan.FromSeconds(2),
+                }
+            )
+        );
     }
 
-    private sealed class StreamHandler(string stream,
-        HttpStatusCode statusCode,
-        List<string> requests) : HttpMessageHandler
+    private sealed class StreamHandler(string stream, HttpStatusCode statusCode, List<string> requests)
+        : HttpMessageHandler
     {
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken
+        )
         {
             if (request.Content is not null)
                 requests.Add(await request.Content.ReadAsStringAsync(cancellationToken));
             return new HttpResponseMessage(statusCode)
             {
-                Content = new StringContent(stream, Encoding.UTF8, "text/event-stream")
+                Content = new StringContent(stream, Encoding.UTF8, "text/event-stream"),
             };
         }
     }

@@ -8,8 +8,17 @@ public interface IAbuseReportRepository
     Task<bool> TryAddAsync(AbuseReport report, CancellationToken cancellationToken);
     Task<AbuseReport?> GetByIdOrDefaultAsync(long id, CancellationToken cancellationToken);
     Task<AbuseReport[]> GetByClientAsync(string clientIp, CancellationToken cancellationToken);
-    Task<AbuseReport[]> GetByMessageIdsAsync(IReadOnlyCollection<string> messageIds, CancellationToken cancellationToken);
-    Task<AbuseReport[]> GetPageAsync(ReportOrder order, SortDirection direction, int pageNumber, int pageSize, CancellationToken cancellationToken);
+    Task<AbuseReport[]> GetByMessageIdsAsync(
+        IReadOnlyCollection<string> messageIds,
+        CancellationToken cancellationToken
+    );
+    Task<AbuseReport[]> GetPageAsync(
+        ReportOrder order,
+        SortDirection direction,
+        int pageNumber,
+        int pageSize,
+        CancellationToken cancellationToken
+    );
     Task<int> CountAsync(CancellationToken cancellationToken);
     Task<Dictionary<AbuseReportState, int>> CountByStateAsync(CancellationToken cancellationToken);
 
@@ -18,7 +27,8 @@ public interface IAbuseReportRepository
         DateTimeOffset now,
         DateTimeOffset staleBefore,
         int maxAttempts,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     Task<bool> HeartbeatAsync(long id, string claimedBy, DateTimeOffset now, CancellationToken cancellationToken);
 
@@ -30,7 +40,8 @@ public interface IAbuseReportRepository
         int attachedRequests,
         long lastRequestId,
         DateTimeOffset now,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     Task RetryAsync(
         long id,
@@ -38,8 +49,14 @@ public interface IAbuseReportRepository
         string error,
         DateTimeOffset retryAt,
         DateTimeOffset now,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     Task FailAsync(long id, string claimedBy, string error, DateTimeOffset now, CancellationToken cancellationToken);
-    Task<int> FailExhaustedAsync(int maxAttempts, DateTimeOffset staleBefore, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<int> FailExhaustedAsync(
+        int maxAttempts,
+        DateTimeOffset staleBefore,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    );
 }

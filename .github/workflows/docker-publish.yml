@@ -119,7 +119,7 @@ jobs:
 
   build-and-push:
     needs: [test, web, render-audit, noise-lookup, noise-generate]
-    if: >-
+    if: |-
       !cancelled()
       && needs.test.result == 'success'
       && needs.web.result == 'success'
@@ -151,7 +151,12 @@ jobs:
           fail-on-cache-miss: true
 
       - name: Build image
-        run: docker build -t "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest" . --pull --build-arg "COMMIT=${{ github.sha }}" --target "${{ matrix.service }}" ${{ matrix.service == 'trap' && '--build-context "noise=$RUNNER_TEMP/noise-context"' || '' }}
+        run: |
+          docker build . --pull \
+            -t "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest" \
+            --build-arg "COMMIT=${{ github.sha }}" \
+            --target "${{ matrix.service }}" \
+            ${{ matrix.service == 'trap' && '--build-context "noise=$RUNNER_TEMP/noise-context"' || '' }}
 
       - name: Push image
         run: docker push "${{ secrets.DOCKER_USERNAME }}/${{ env.IMAGE_REPOSITORY }}:latest"

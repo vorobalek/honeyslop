@@ -13,5 +13,6 @@ public interface ILlmClient
         LlmPrompt prompt,
         TimeSpan timeLimit,
         IProgress<LlmProgress>? progress,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 }

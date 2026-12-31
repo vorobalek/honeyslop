@@ -21,19 +21,14 @@ internal sealed class AbuseReportBounceRepository(ApplicationDbContext dbContext
 
         string[] notifications = [.. bounces.Select(x => x.NotificationId).Distinct()];
         var existing = await dbContext
-            .AbuseReportBounces
-            .Where(x => notifications.Contains(x.NotificationId))
-            .Select(x => new
-            {
-                x.NotificationId,
-                x.Recipient
-            })
+            .AbuseReportBounces.Where(x => notifications.Contains(x.NotificationId))
+            .Select(x => new { x.NotificationId, x.Recipient })
             .ToArrayAsync(cancellationToken);
         AbuseReportBounce[] missing =
         [
             .. bounces
                 .DistinctBy(x => (x.NotificationId, x.Recipient))
-                .Where(x => !existing.Any(y => y.NotificationId == x.NotificationId && y.Recipient == x.Recipient))
+                .Where(x => !existing.Any(y => y.NotificationId == x.NotificationId && y.Recipient == x.Recipient)),
         ];
         if (missing.Length == 0)
             return 0;
@@ -54,21 +49,29 @@ internal sealed class AbuseReportBounceRepository(ApplicationDbContext dbContext
     public Task<AbuseReportBounce[]> GetByReportAsync(long reportId, CancellationToken cancellationToken)
     {
         return dbContext
-            .AbuseReportBounces
-            .AsNoTracking()
+            .AbuseReportBounces.AsNoTracking()
             .Where(x => x.ReportId == reportId)
             .OrderBy(x => x.BouncedAt)
             .ThenBy(x => x.Id)
             .ToArrayAsync(cancellationToken);
     }
 
-    public Task<BouncedContact[]> GetContactsAsync(IReadOnlyCollection<string> recipients, CancellationToken cancellationToken)
+    public Task<BouncedContact[]> GetContactsAsync(
+        IReadOnlyCollection<string> recipients,
+        CancellationToken cancellationToken
+    )
     {
         return Summarize(dbContext.AbuseReportBounces.Where(x => recipients.Contains(x.Recipient)))
             .ToArrayAsync(cancellationToken);
     }
 
-    public Task<BouncedContact[]> GetContactsPageAsync(DateTimeOffset since, string? search, int page, int pageSize, CancellationToken cancellationToken)
+    public Task<BouncedContact[]> GetContactsPageAsync(
+        DateTimeOffset since,
+        string? search,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken
+    )
     {
         return Summarize(Matching(since, search))
             .OrderByDescending(x => x.LastBouncedAt)
@@ -80,13 +83,13 @@ internal sealed class AbuseReportBounceRepository(ApplicationDbContext dbContext
 
     public Task<int> CountContactsAsync(DateTimeOffset since, string? search, CancellationToken cancellationToken)
     {
-        return Matching(since, search)
-            .Select(x => x.Recipient)
-            .Distinct()
-            .CountAsync(cancellationToken);
+        return Matching(since, search).Select(x => x.Recipient).Distinct().CountAsync(cancellationToken);
     }
 
-    private async Task<int> AddOneByOneAsync(IReadOnlyCollection<AbuseReportBounce> bounces, CancellationToken cancellationToken)
+    private async Task<int> AddOneByOneAsync(
+        IReadOnlyCollection<AbuseReportBounce> bounces,
+        CancellationToken cancellationToken
+    )
     {
         var added = 0;
         foreach (var bounce in bounces)
@@ -113,8 +116,9 @@ internal sealed class AbuseReportBounceRepository(ApplicationDbContext dbContext
             return query;
         var pattern = search.Trim().ContainsPattern;
         return query.Where(x =>
-            EF.Functions.ILike(x.Recipient, pattern, LikePatterns.Escape) ||
-            x.Diagnostic != null && EF.Functions.ILike(x.Diagnostic, pattern, LikePatterns.Escape));
+            EF.Functions.ILike(x.Recipient, pattern, LikePatterns.Escape)
+            || x.Diagnostic != null && EF.Functions.ILike(x.Diagnostic, pattern, LikePatterns.Escape)
+        );
     }
 
     private static IQueryable<BouncedContact> Summarize(IQueryable<AbuseReportBounce> bounces)
@@ -127,9 +131,18 @@ internal sealed class AbuseReportBounceRepository(ApplicationDbContext dbContext
                 Bounces = x.Count(),
                 Reports = x.Select(y => y.ReportId).Distinct().Count(),
                 LastBouncedAt = x.Max(y => y.BouncedAt),
-                LastReportId = x.OrderByDescending(y => y.BouncedAt).ThenByDescending(y => y.Id).Select(y => y.ReportId).First(),
-                LastStatus = x.OrderByDescending(y => y.BouncedAt).ThenByDescending(y => y.Id).Select(y => y.Status).First(),
-                LastDiagnostic = x.OrderByDescending(y => y.BouncedAt).ThenByDescending(y => y.Id).Select(y => y.Diagnostic).First()
+                LastReportId = x.OrderByDescending(y => y.BouncedAt)
+                    .ThenByDescending(y => y.Id)
+                    .Select(y => y.ReportId)
+                    .First(),
+                LastStatus = x.OrderByDescending(y => y.BouncedAt)
+                    .ThenByDescending(y => y.Id)
+                    .Select(y => y.Status)
+                    .First(),
+                LastDiagnostic = x.OrderByDescending(y => y.BouncedAt)
+                    .ThenByDescending(y => y.Id)
+                    .Select(y => y.Diagnostic)
+                    .First(),
             });
     }
 }

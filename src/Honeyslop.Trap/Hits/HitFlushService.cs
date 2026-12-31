@@ -8,7 +8,8 @@ internal sealed partial class HitFlushService(
     IHitCounter hitCounter,
     IServiceScopeFactory serviceScopeFactory,
     IOptions<TrapOptions> options,
-    ILogger<HitFlushService> logger) : BackgroundService
+    ILogger<HitFlushService> logger
+) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -18,9 +19,7 @@ internal sealed partial class HitFlushService(
             while (await timer.WaitForNextTickAsync(stoppingToken))
                 await FlushAsync(stoppingToken);
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
 
         using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         await FlushAsync(shutdown.Token);
@@ -38,11 +37,7 @@ internal sealed partial class HitFlushService(
             var entryRepository = asyncScope.ServiceProvider.GetRequiredService<IEntryRepository>();
             while (batches.TryPeek(out var batch))
             {
-                await entryRepository.AddHitsAsync(
-                    batch.EntryId,
-                    batch.Count,
-                    batch.LastHitAt,
-                    cancellationToken);
+                await entryRepository.AddHitsAsync(batch.EntryId, batch.Count, batch.LastHitAt, cancellationToken);
                 batches.Dequeue();
             }
         }

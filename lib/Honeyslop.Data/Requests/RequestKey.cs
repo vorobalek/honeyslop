@@ -3,10 +3,7 @@ using System.Text;
 
 namespace Honeyslop.Data.Requests;
 
-public sealed record RequestKey(string Method,
-    string Host,
-    string Target,
-    byte[] Hash) : EntryKey(Hash)
+public sealed record RequestKey(string Method, string Host, string Target, byte[] Hash) : EntryKey(Hash)
 {
     public static RequestKey Create(string method, string host, string target)
     {

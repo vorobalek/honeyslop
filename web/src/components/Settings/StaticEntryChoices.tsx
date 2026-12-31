@@ -18,7 +18,11 @@ const StaticEntryChoices: React.FC<StaticEntryChoicesProps> = ({ host, target, o
     const [page, setPage] = useState(0);
     const watch = useWatch({
         view: 'entries',
-        query: { filter: { host: host || null, target: target || null, state: 'Ready' }, sort: null, page },
+        query: {
+            filter: { host: host || null, target: target || null, state: 'Ready', origin: null },
+            sort: null,
+            page,
+        },
     });
     const presence = useWatchPresence(watch);
     const entries = useWatched(watch, selectEntries);

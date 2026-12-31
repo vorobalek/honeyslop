@@ -41,7 +41,10 @@ public sealed class BounceNoticeTests
         Assert.AreEqual(BounceAction.Failed, failed.Action);
         Assert.AreEqual("5.1.1", failed.Status);
         Assert.AreEqual("inbound.internal.hoster.example", failed.Mta);
-        Assert.AreEqual("550 5.1.1 <desk@internal.hoster.example>: Recipient address rejected: User unknown", failed.Diagnostic);
+        Assert.AreEqual(
+            "550 5.1.1 <desk@internal.hoster.example>: Recipient address rejected: User unknown",
+            failed.Diagnostic
+        );
         var delayed = notice.Recipients[1];
         Assert.AreEqual("abuse@hoster.example", delayed.Address);
         Assert.AreEqual(BounceAction.Delayed, delayed.Action);
@@ -60,26 +63,48 @@ public sealed class BounceNoticeTests
     public void ToBounces_AttributesTheBounceToTheReferencedReportAndItsRecipient()
     {
         var notice = BounceNotice.Parse(Load(Notifications.Postfix))!;
-        var report = Report(23, "report-23.20261119165900.aaaaaa@example.test", "NOC@hoster.example", "abuse@hoster.example");
+        var report = Report(
+            23,
+            "report-23.20261119165900.aaaaaa@example.test",
+            "NOC@hoster.example",
+            "abuse@hoster.example"
+        );
 
-        var bounces = notice.ToBounces("INBOX/7/42", [report, Report(24, "other@example.test", "abuse@hoster.example")], Now);
+        var bounces = notice.ToBounces(
+            "INBOX/7/42",
+            [report, Report(24, "other@example.test", "abuse@hoster.example")],
+            Now
+        );
 
         Assert.HasCount(2, bounces);
         Assert.IsTrue(bounces.All(x => x.ReportId == 23));
-        CollectionAssert.AreEqual(new[]
-        {
-            "noc@hoster.example", "abuse@hoster.example"
-        }, bounces.Select(x => x.Recipient).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "noc@hoster.example", "abuse@hoster.example" },
+            bounces.Select(x => x.Recipient).ToArray()
+        );
         Assert.IsTrue(bounces.All(x => x.NotificationId == "20261119170000.ABC123@mx.hoster.example"));
-        Assert.IsTrue(bounces.All(x => x.BouncedAt == new DateTimeOffset(2026, 11, 19, 17, 0, 0, TimeSpan.Zero) && x.CreatedAt == Now));
+        Assert.IsTrue(
+            bounces.All(x =>
+                x.BouncedAt == new DateTimeOffset(2026, 11, 19, 17, 0, 0, TimeSpan.Zero) && x.CreatedAt == Now
+            )
+        );
     }
 
     [TestMethod]
     public void ToBounces_SingleRecipientReport_GetsTheBounceOfAForwardedAddress()
     {
-        var notice = BounceNotice.Parse(Load(Notifications.ForwardedExim.Replace("Final-Recipient: rfc822;abuse@hoster.example", "Final-Recipient: rfc822;desk@internal.hoster.example")))!;
+        var notice = BounceNotice.Parse(
+            Load(
+                Notifications.ForwardedExim.Replace(
+                    "Final-Recipient: rfc822;abuse@hoster.example",
+                    "Final-Recipient: rfc822;desk@internal.hoster.example"
+                )
+            )
+        )!;
 
-        var bounce = notice.ToBounces("INBOX/7/43", [Report(22, Notifications.ReportMessageId, "abuse@hoster.example")], Now).Single();
+        var bounce = notice
+            .ToBounces("INBOX/7/43", [Report(22, Notifications.ReportMessageId, "abuse@hoster.example")], Now)
+            .Single();
 
         Assert.AreEqual("abuse@hoster.example", bounce.Recipient);
     }
@@ -89,7 +114,9 @@ public sealed class BounceNoticeTests
     {
         var notice = BounceNotice.Parse(Load(Notifications.ForwardedExim))!;
 
-        var bounce = notice.ToBounces("INBOX/7/45", [Report(22, $"<{Notifications.ReportMessageId}>", "abuse@hoster.example")], Now).Single();
+        var bounce = notice
+            .ToBounces("INBOX/7/45", [Report(22, $"<{Notifications.ReportMessageId}>", "abuse@hoster.example")], Now)
+            .Single();
 
         Assert.AreEqual(22, bounce.ReportId);
         CollectionAssert.Contains(notice.LookupIds, $"<{Notifications.ReportMessageId}>");
@@ -100,7 +127,9 @@ public sealed class BounceNoticeTests
     {
         var notice = BounceNotice.Parse(Load(Notifications.ForwardedExim))!;
 
-        Assert.IsEmpty(notice.ToBounces("INBOX/7/44", [Report(99, "someone-else@example.test", "abuse@hoster.example")], Now));
+        Assert.IsEmpty(
+            notice.ToBounces("INBOX/7/44", [Report(99, "someone-else@example.test", "abuse@hoster.example")], Now)
+        );
     }
 
     private static AbuseReport Report(long id, string messageId, params string[] recipients)
@@ -114,7 +143,7 @@ public sealed class BounceNoticeTests
             Body = "Hello",
             RequestedBy = "test",
             Status = AbuseReportStatus.Sent,
-            MessageId = messageId
+            MessageId = messageId,
         };
     }
 

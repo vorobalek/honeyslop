@@ -20,7 +20,14 @@ public sealed class DelayLearnerTests
     [TestMethod]
     public void Observe_FirstDrop_TakesItsTimeAsTheTimeout()
     {
-        var probe = DelayLearner.Observe(DelayLearner.Start("198.51.100.1", Min, Max, Now), false, 9_999, Min, Max, Now);
+        var probe = DelayLearner.Observe(
+            DelayLearner.Start("198.51.100.1", Min, Max, Now),
+            false,
+            9_999,
+            Min,
+            Max,
+            Now
+        );
 
         Assert.AreEqual((9_899, (int?)9_999), (probe.DelayMilliseconds, probe.TimeoutMilliseconds));
     }
@@ -62,7 +69,14 @@ public sealed class DelayLearnerTests
     [TestMethod]
     public void Observe_OneEarlyDrop_IsNoise_TwoAlikeMeanTheTimeoutFell()
     {
-        var settled = DelayLearner.Observe(DelayLearner.Start("198.51.100.1", Min, Max, Now), false, 10_000, Min, Max, Now);
+        var settled = DelayLearner.Observe(
+            DelayLearner.Start("198.51.100.1", Min, Max, Now),
+            false,
+            10_000,
+            Min,
+            Max,
+            Now
+        );
 
         var noise = DelayLearner.Observe(settled, false, 1_500, Min, Max, Now);
         var answeredAfterNoise = DelayLearner.Observe(noise, true, 9_900, Min, Max, Now);
@@ -76,7 +90,14 @@ public sealed class DelayLearnerTests
     [TestMethod]
     public void Observe_StaysWithinTheRange()
     {
-        var below = DelayLearner.Observe(DelayLearner.Start("198.51.100.1", 5_000, 30_000, Now), false, 3_000, 5_000, 30_000, Now);
+        var below = DelayLearner.Observe(
+            DelayLearner.Start("198.51.100.1", 5_000, 30_000, Now),
+            false,
+            3_000,
+            5_000,
+            30_000,
+            Now
+        );
         var above = DelayLearner.Observe(DelayLearner.Start("198.51.100.1", 0, 8_000, Now), true, 7_000, 0, 8_000, Now);
 
         Assert.AreEqual(5_000, below.DelayMilliseconds);

@@ -41,7 +41,8 @@ jobs:
       - name: Start the admin
         env:
           PORT: '8094'
-          DB_CONNECTION_STRING: Server=localhost;Port=5432;Database=honeyslop_visual;User Id=honeyslop;Password=honeyslop
+          DB_CONNECTION_STRING:
+            Server=localhost;Port=5432;Database=honeyslop_visual;User Id=honeyslop;Password=honeyslop
           OIDC_AUTHORITY: http://localhost:8099/honeyslop
           OIDC_CLIENT_SECRET: honeyslop
           LLM_URL: http://localhost:18080
@@ -53,7 +54,8 @@ jobs:
       - name: Audit the renders
         working-directory: web
         env:
-          HONEYSLOP_AUDIT_PSQL: docker exec -i honeyslop-postgres-1 psql -U postgres -d honeyslop_visual -v ON_ERROR_STOP=1 -q -tA
+          HONEYSLOP_AUDIT_PSQL:
+            docker exec -i honeyslop-postgres-1 psql -U postgres -d honeyslop_visual -v ON_ERROR_STOP=1 -q -tA
         run: npm run audit:renders
       - name: Upload the trace and the admin log
         if: failure()

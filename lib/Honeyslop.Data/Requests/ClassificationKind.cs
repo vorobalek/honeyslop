@@ -6,5 +6,5 @@ public enum ClassificationKind
     StaticFile,
     MethodNotAllowed,
     UriTooLong,
-    BadRequest
+    BadRequest,
 }

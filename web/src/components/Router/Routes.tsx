@@ -6,6 +6,8 @@ import NotFound from '../Common/NotFound';
 import EntriesPage from '../Entries/EntriesPage';
 import EntryPage from '../Entry/EntryPage';
 import GeneratorsPage from '../Generators/GeneratorsPage';
+import HoneytokenPage from '../Honeytoken/HoneytokenPage';
+import HoneytokensPage from '../Honeytokens/HoneytokensPage';
 import ReportPage from '../Report/ReportPage';
 import ReportsPage from '../Reports/ReportsPage';
 import RequestPage from '../Request/RequestPage';
@@ -14,6 +16,7 @@ import SettingsPage from '../Settings/SettingsPage';
 import React from 'react';
 
 const ENTRY = /^\/entries\/(\d+)$/;
+const TOKEN = /^\/tokens\/(\d+)$/;
 const REQUEST = /^\/requests\/(\d+)$/;
 const CLIENT = /^\/clients\/([^/]+)$/;
 const REPORT = /^\/reports\/(\d+)$/;
@@ -26,6 +29,14 @@ const Routes: React.FC = () => {
     if ((match = ENTRY.exec(path)))
         return (
             <EntryPage
+                key={match[1]}
+                id={Number(match[1])}
+            />
+        );
+    if (path === '/tokens') return <HoneytokensPage />;
+    if ((match = TOKEN.exec(path)))
+        return (
+            <HoneytokenPage
                 key={match[1]}
                 id={Number(match[1])}
             />

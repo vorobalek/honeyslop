@@ -2,6 +2,8 @@ import { CountryType } from './countryType';
 import { EntryStateType } from './entryStateType';
 import { EntryType } from './entryType';
 import { GenerationOutputType } from './generationOutputType';
+import { HoneytokenType } from './honeytokenType';
+import { ResponseNotesType, TextNotesType } from './textNotesType';
 
 export interface EntryViewType {
     entry: EntryType;
@@ -13,5 +15,13 @@ export interface EntryViewType {
     output: GenerationOutputType | null;
     defaultResponseDelayMilliseconds: number;
     noiseEnabled: boolean;
+    notes: {
+        host: TextNotesType;
+        target: TextNotesType;
+        requestHeaders: TextNotesType;
+        requestBody: TextNotesType;
+        response: ResponseNotesType;
+    };
+    honeytokens: HoneytokenType[];
     asOf: string;
 }

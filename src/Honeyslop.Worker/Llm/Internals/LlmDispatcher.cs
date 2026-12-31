@@ -12,7 +12,8 @@ internal sealed partial class LlmDispatcher(
     ILlmClient llmClient,
     IOptions<LlmOptions> options,
     TimeProvider timeProvider,
-    ILogger<LlmDispatcher> logger) : ILlmDispatcher
+    ILogger<LlmDispatcher> logger
+) : ILlmDispatcher
 {
     private readonly SemaphoreSlim _acquireLock = new(1, 1);
     private readonly ConcurrentDictionary<Uri, EndpointState> _states = new();
@@ -22,18 +23,22 @@ internal sealed partial class LlmDispatcher(
         TimeSpan timeLimit,
         IProgress<LlmProgress>? progress,
         Func<string, CancellationToken, Task>? dispatched,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var (endpoint, lease) = await AcquireAsync(cancellationToken);
         try
         {
             if (dispatched is not null)
                 await dispatched(endpoint.Name, cancellationToken);
-            var completion = await llmClient.CompleteAsync(endpoint.Url, prompt, timeLimit, progress, cancellationToken);
-            return completion with
-            {
-                Endpoint = endpoint.Name
-            };
+            var completion = await llmClient.CompleteAsync(
+                endpoint.Url,
+                prompt,
+                timeLimit,
+                progress,
+                cancellationToken
+            );
+            return completion with { Endpoint = endpoint.Name };
         }
         catch (LlmUnavailableException exception)
         {
@@ -56,12 +61,12 @@ internal sealed partial class LlmDispatcher(
                 var now = timeProvider.GetUtcNow();
                 var discovered = await endpointProvider.GetEndpointsAsync(cancellationToken);
                 WorkerMetrics.LlmEndpoints.Set(discovered.Count);
-                var endpoints = discovered
-                    .Where(x => State(x).IsHealthy(now))
-                    .ToArray();
-                var probes = await Task.WhenAll(endpoints.Select(async x => (
-                    Endpoint: x,
-                    Idle: await llmClient.GetIdleSlotsAsync(x.Url, cancellationToken))));
+                var endpoints = discovered.Where(x => State(x).IsHealthy(now)).ToArray();
+                var probes = await Task.WhenAll(
+                    endpoints.Select(async x =>
+                        (Endpoint: x, Idle: await llmClient.GetIdleSlotsAsync(x.Url, cancellationToken))
+                    )
+                );
 
                 LlmEndpoint? best = null;
                 var bestScore = 0;

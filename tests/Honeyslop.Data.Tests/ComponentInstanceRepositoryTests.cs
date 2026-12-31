@@ -17,7 +17,9 @@ public sealed class ComponentInstanceRepositoryTests : DatabaseTests
         var startedAt = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
 
         await RunAsync(x => x.ReportAsync(ComponentKind.Trap, name, null, startedAt, CancellationToken.None));
-        await RunAsync(x => x.ReportAsync(ComponentKind.Trap, name, "51faebb", startedAt.AddDays(1), CancellationToken.None));
+        await RunAsync(x =>
+            x.ReportAsync(ComponentKind.Trap, name, "51faebb", startedAt.AddDays(1), CancellationToken.None)
+        );
         await RunAsync(x => x.ReportAsync(ComponentKind.Worker, name, "abcdef0", startedAt, CancellationToken.None));
 
         var instances = await GetAsync(name);
@@ -30,8 +32,12 @@ public sealed class ComponentInstanceRepositoryTests : DatabaseTests
     public async Task DeleteUnseenSinceAsync_KeepsTheMigrator()
     {
         var name = Unique.String(8);
-        await RunAsync(x => x.ReportAsync(ComponentKind.Worker, name, null, DateTimeOffset.UtcNow, CancellationToken.None));
-        await RunAsync(x => x.ReportAsync(ComponentKind.Migrator, name, null, DateTimeOffset.UtcNow, CancellationToken.None));
+        await RunAsync(x =>
+            x.ReportAsync(ComponentKind.Worker, name, null, DateTimeOffset.UtcNow, CancellationToken.None)
+        );
+        await RunAsync(x =>
+            x.ReportAsync(ComponentKind.Migrator, name, null, DateTimeOffset.UtcNow, CancellationToken.None)
+        );
 
         await RunAsync(x => x.DeleteUnseenSinceAsync(DateTimeOffset.UtcNow.AddHours(1), CancellationToken.None));
 
@@ -41,7 +47,9 @@ public sealed class ComponentInstanceRepositoryTests : DatabaseTests
     private async Task<ComponentInstance[]> GetAsync(string name)
     {
         await using var scope = Database.CreateScope();
-        var instances = await scope.ServiceProvider.GetRequiredService<IComponentInstanceRepository>().GetAllAsync(CancellationToken.None);
+        var instances = await scope
+            .ServiceProvider.GetRequiredService<IComponentInstanceRepository>()
+            .GetAllAsync(CancellationToken.None);
         return [.. instances.Where(x => x.Name == name)];
     }
 

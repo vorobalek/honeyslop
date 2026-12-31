@@ -10,7 +10,8 @@ public sealed record CachedResponse(
     IReadOnlyList<ResponseHeader> Headers,
     byte[] Body,
     TimeSpan? Delay = null,
-    NoiseTier? Noise = null)
+    NoiseTier? Noise = null
+)
 {
     public static CachedResponse From(Entry entry)
     {
@@ -20,7 +21,8 @@ public sealed record CachedResponse(
             entry.ResponseHeaders,
             Encoding.UTF8.GetBytes(entry.ResponseBody ?? string.Empty),
             DelayOf(entry),
-            entry.Noise);
+            entry.Noise
+        );
     }
 
     public static TimeSpan? DelayOf(Entry entry)

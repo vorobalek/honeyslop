@@ -5,5 +5,5 @@ namespace Honeyslop.Worker.Llm;
 
 public interface IPromptBuilder
 {
-    LlmPrompt Build(Entry entry, bool allowRefusals);
+    LlmPrompt Build(Entry entry, AnswerPolicy policy);
 }

@@ -11,11 +11,10 @@ internal static class TestOptions
         {
             InstanceName = "test",
             MaxWaiters = 10,
-            MaxAttempts = 3,
             MaxRequestBodyBytes = 2048,
             MemoryCacheDuration = TimeSpan.FromSeconds(60),
             MemoryCacheSizeLimit = 1024 * 1024,
-            HitFlushInterval = TimeSpan.FromSeconds(15)
+            HitFlushInterval = TimeSpan.FromSeconds(15),
         };
         configure?.Invoke(options);
         return new OptionsWrapper<TrapOptions>(options);

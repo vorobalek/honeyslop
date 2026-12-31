@@ -3,6 +3,8 @@ using Honeyslop.Common;
 using Honeyslop.Data.Delays;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
+using Honeyslop.Data.Extensions;
+using Honeyslop.Data.Honeytokens;
 using Honeyslop.Data.Providers;
 using Honeyslop.Data.Repositories;
 using Honeyslop.Data.Requests;
@@ -33,7 +35,8 @@ internal sealed partial class TrapHandler(
     IGlobalCancellationTokenSource globalCancellationTokenSource,
     IOptions<TrapOptions> options,
     TimeProvider timeProvider,
-    ILogger<TrapHandler> logger) : ITrapHandler
+    ILogger<TrapHandler> logger
+) : ITrapHandler
 {
     private const int MaxHeaderValueLength = 512;
     private const int MaxLoggedHeaderValueLength = 1024;
@@ -47,7 +50,7 @@ internal sealed partial class TrapHandler(
         "Content-Length",
         "Referer",
         "Origin",
-        "X-Requested-With"
+        "X-Requested-With",
     ];
 
     public async Task HandleAsync(HttpContext httpContext)
@@ -61,30 +64,41 @@ internal sealed partial class TrapHandler(
         var target = httpContext.Features.Get<IHttpRequestFeature>()?.RawTarget is { Length: > 0 } rawTarget
             ? rawTarget
             : request.Path.ToUriComponent() + request.QueryString.ToUriComponent();
-        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+        var clientIp = ClientIpOf(httpContext);
         string? body = null;
         var outcome = RequestOutcome.Error;
         var status = StatusCodes.Status500InternalServerError;
         long? entryId = null;
         RequestRecord? record = null;
+        RequestText? text = null;
 
         RequestRecord Record()
         {
             return record ??= new RequestRecord
             {
                 ReceivedAt = receivedAt,
-                ClientIp = clientIp.Truncate(Entry.ClientIpMaxLength),
+                ClientIp = clientIp,
                 Method = request.Method.Truncate(Entry.MethodMaxLength),
                 Host = host,
                 Target = target.Truncate(Entry.TargetMaxLength),
                 UserAgent = UserAgentOf(request),
                 Headers = RenderAllHeaders(request.Headers),
+                Cookies = CookiesOf(request)?.Truncate(RequestRecord.CookiesMaxLength),
                 Body = body,
-                Instance = options.Value.InstanceName.Truncate(Entry.ClaimedByMaxLength)
+                Instance = options.Value.InstanceName.Truncate(Entry.ClaimedByMaxLength),
             };
         }
 
-        async Task ServeNoiseAsync(string file, CachedResponse? replaced)
+        void Log(RequestRecord logged, bool isUpdate)
+        {
+            text ??= new RequestText(host, target, RenderHeaders(request.Headers), CookiesOf(request), body);
+            if (isUpdate)
+                requestLog.Update(logged, text);
+            else
+                requestLog.Add(logged, text);
+        }
+
+        async Task ServeNoiseAsync(NoiseFile file, CachedResponse? replaced)
         {
             outcome = RequestOutcome.Noise;
             status = StatusCodes.Status200OK;
@@ -94,17 +108,23 @@ internal sealed partial class TrapHandler(
             started.Outcome = RequestOutcome.Noise;
             started.ResponseStatus = status;
             started.EntryId = entryId;
-            if (logged)
-                requestLog.Update(started);
-            else
-                requestLog.Add(started);
+            started.Noise = file.Tier;
+            Log(started, logged);
             await HoldAsync(
                 httpContext,
                 replaced?.Delay,
                 startedAt,
-                remaining => NoiseWriter.TrickleAsync(httpContext, file, remaining, timeProvider, httpContext.RequestAborted),
-                () => NoiseWriter.WriteAsync(httpContext, file, httpContext.RequestAborted),
-                httpContext.RequestAborted);
+                remaining =>
+                    NoiseWriter.TrickleAsync(
+                        httpContext,
+                        file.Path,
+                        remaining,
+                        timeProvider,
+                        httpContext.RequestAborted
+                    ),
+                () => NoiseWriter.WriteAsync(httpContext, file.Path, httpContext.RequestAborted),
+                httpContext.RequestAborted
+            );
         }
 
         void LogWaiting(long waitingFor)
@@ -112,7 +132,7 @@ internal sealed partial class TrapHandler(
             var waiting = Record();
             waiting.Outcome = RequestOutcome.Waiting;
             waiting.EntryId = waitingFor;
-            requestLog.Add(waiting);
+            Log(waiting, false);
         }
 
         try
@@ -120,7 +140,11 @@ internal sealed partial class TrapHandler(
             body = await ReadBodyAsync(httpContext);
             var settings = await settingsProvider.GetAsync(httpContext.RequestAborted);
             var noiseEnabled = settings.NoiseEnabled;
-            if (noiseEnabled && NoiseFile(await ClientNoiseAsync(httpContext)) is { } clientNoise)
+            if (
+                noiseEnabled
+                && FindNoise((await clientSettings.GetAsync(clientIp, httpContext.RequestAborted)).Noise)
+                    is { } clientNoise
+            )
             {
                 await ServeNoiseAsync(clientNoise, null);
                 return;
@@ -128,20 +152,32 @@ internal sealed partial class TrapHandler(
 
             var classification = requestClassifier.Classify(request.Method, target, settings);
             var isStatic = classification.Kind == ClassificationKind.StaticFile;
-            if (isStatic && noiseEnabled && settings.StaticAnswer == StaticAnswer.Noise && NoiseFile(settings.StaticNoise) is { } staticNoise)
+            if (
+                isStatic
+                && noiseEnabled
+                && settings.StaticAnswer == StaticAnswer.Noise
+                && FindNoise(settings.StaticNoise) is { } staticNoise
+            )
             {
                 await ServeNoiseAsync(staticNoise, null);
                 return;
             }
 
-            var asked = classification.Kind == ClassificationKind.Generate
-                ? RequestKey.Create(classification.Method, host, target)
+            var asked =
+                classification.Kind == ClassificationKind.Generate
+                    ? RequestKey.Create(classification.Method, host, target)
                 : isStatic && settings is { StaticAnswer: StaticAnswer.Entry, StaticEntryId: { } staticEntryId }
                     ? await staticEntry.FindKeyAsync(staticEntryId, httpContext.RequestAborted)
-                    : null;
+                : null;
             (outcome, var response, var entryNoise) = asked is not null
                 ? await HandleGeneratedAsync(httpContext, asked, body, receivedAt, noiseEnabled, LogWaiting)
-                : (RequestOutcome.Static, isStatic ? StaticResponses.WithStatus(settings.StaticStatus) : StaticResponses.For(classification.Kind), null);
+                : (
+                    RequestOutcome.Static,
+                    isStatic
+                        ? StaticResponses.WithStatus(settings.StaticStatus)
+                        : StaticResponses.For(classification.Kind),
+                    null
+                );
             if (entryNoise is not null)
             {
                 await ServeNoiseAsync(entryNoise, response);
@@ -155,14 +191,24 @@ internal sealed partial class TrapHandler(
                     httpContext,
                     response.Delay,
                     startedAt,
-                    remaining => ResponseWriter.TrickleAsync(httpContext, response, remaining, timeProvider, httpContext.RequestAborted),
+                    remaining =>
+                        ResponseWriter.TrickleAsync(
+                            httpContext,
+                            response,
+                            remaining,
+                            timeProvider,
+                            httpContext.RequestAborted
+                        ),
                     () => ResponseWriter.WriteAsync(httpContext, response, httpContext.RequestAborted),
-                    httpContext.RequestAborted);
+                    httpContext.RequestAborted
+                );
             else
                 await ResponseWriter.WriteAsync(httpContext, response, httpContext.RequestAborted);
         }
-        catch (Exception exception) when (exception is OperationCanceledException or IOException &&
-                                          httpContext.RequestAborted.IsCancellationRequested)
+        catch (Exception exception)
+            when (exception is OperationCanceledException or IOException
+                && httpContext.RequestAborted.IsCancellationRequested
+            )
         {
             outcome = outcome == RequestOutcome.Noise ? RequestOutcome.Noise : RequestOutcome.Abandoned;
             status = RequestRecord.ClientClosedRequest;
@@ -181,24 +227,24 @@ internal sealed partial class TrapHandler(
             final.ResponseStatus = status;
             final.EntryId = entryId ?? final.EntryId;
             final.DurationMs = elapsedMs;
-            if (loggedWhileWaiting)
-                requestLog.Update(final);
-            else
-                requestLog.Add(final);
+            final.ResponseStarted =
+                status == RequestRecord.ClientClosedRequest ? httpContext.Response.HasStarted : null;
+            Log(final, loggedWhileWaiting);
         }
     }
 
-    private async Task<(RequestOutcome Outcome, CachedResponse Response, string? Noise)> HandleGeneratedAsync(
+    private async Task<(RequestOutcome Outcome, CachedResponse Response, NoiseFile? Noise)> HandleGeneratedAsync(
         HttpContext httpContext,
         EntryKey key,
         string? body,
         DateTimeOffset receivedAt,
         bool noiseEnabled,
-        Action<long> onWaiting)
+        Action<long> onWaiting
+    )
     {
-        (RequestOutcome, CachedResponse, string?) Hit(CachedResponse response)
+        (RequestOutcome, CachedResponse, NoiseFile?) Hit(CachedResponse response)
         {
-            return (RequestOutcome.Hit, response, noiseEnabled ? NoiseFile(response.Noise) : null);
+            return (RequestOutcome.Hit, response, noiseEnabled ? FindNoise(response.Noise) : null);
         }
 
         var cancellationToken = httpContext.RequestAborted;
@@ -212,7 +258,7 @@ internal sealed partial class TrapHandler(
         var entry = await entryRepository.GetByKeyHashOrDefaultAsync(key.Hash, cancellationToken);
         if (entry is { Status: EntryStatus.Ready })
             return Hit(await ServeReadyAsync(key, entry, receivedAt, cacheVersion, cancellationToken));
-        if (noiseEnabled && entry is not null && NoiseFile(entry.Noise) is { } noise)
+        if (noiseEnabled && entry is not null && FindNoise(entry.Noise) is { } noise)
             return (RequestOutcome.Noise, CachedResponse.From(entry), noise);
 
         var settings = await settingsProvider.GetAsync(cancellationToken);
@@ -229,7 +275,7 @@ internal sealed partial class TrapHandler(
             return Hit(await ServeReadyAsync(key, entry, receivedAt, cacheVersion, cancellationToken));
         if (entry is null)
             return (RequestOutcome.Fallback, StaticResponses.NotFound, null);
-        if (entry.Status == EntryStatus.Failed && entry.Attempts >= options.Value.MaxAttempts)
+        if (entry is { Status: EntryStatus.Failed, Exhausted: true })
             return (RequestOutcome.Fallback, StaticResponses.NotFound, null);
 
         onWaiting(entry.Id);
@@ -237,30 +283,19 @@ internal sealed partial class TrapHandler(
         if (generated is null)
             return (RequestOutcome.Fallback, StaticResponses.NotFound, null);
 
-        generated = generated with
-        {
-            Delay = CachedResponse.DelayOf(entry),
-            Noise = entry.Noise
-        };
+        generated = generated with { Delay = CachedResponse.DelayOf(entry), Noise = entry.Noise };
         responseCache.Set(key, generated, cacheVersion);
         hitCounter.Add(generated.EntryId, await serverTime.GetNowAsync(globalCancellationTokenSource.Token));
         return (RequestOutcome.Generated, generated, null);
     }
 
-    private async Task<NoiseTier?> ClientNoiseAsync(HttpContext httpContext)
-    {
-        return httpContext.Connection.RemoteIpAddress is { } address
-            ? (await clientSettings.GetAsync(ClientAddress.Key(address), httpContext.RequestAborted)).Noise
-            : null;
-    }
-
-    private string? NoiseFile(NoiseTier? tier)
+    private NoiseFile? FindNoise(NoiseTier? tier)
     {
         if (tier is not { } chosen)
             return null;
         var path = Path.Combine(options.Value.NoiseDirectory, $"noise{(int)chosen}");
         if (File.Exists(path))
-            return path;
+            return new NoiseFile(chosen, path);
         LogNoiseMissing(logger, path);
         return null;
     }
@@ -271,22 +306,29 @@ internal sealed partial class TrapHandler(
         long startedAt,
         Func<TimeSpan, Task> trickle,
         Func<Task> write,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var settings = await settingsProvider.GetAsync(cancellationToken);
-        var client = httpContext.Connection.RemoteIpAddress is { } address
-            ? await clientSettings.GetAsync(ClientAddress.Key(address), cancellationToken)
-            : new PersonalSettings(null, null, null);
+        var client = await clientSettings.GetAsync(ClientIpOf(httpContext), cancellationToken);
         var learning = settings.AutoDelayEnabled;
-        var (delay, source) = client.ManualDelay is { } manual
-            ? (manual, "manual")
-            : learning && client.LearnedDelay is { } learned
-                ? (learned, "learned")
-                : learning
-                    ? (TimeSpan.FromMilliseconds(DelayLearner.Middle(settings.AutoDelayMinMilliseconds, settings.AutoDelayMaxMilliseconds)), "start")
-                    : entryDelay is { } entry
-                        ? (entry, "entry")
-                        : (settings.ResponseDelayMilliseconds is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : options.Value.ResponseDelay, "default");
+        var (delay, source) =
+            client.ManualDelay is { } manual ? (manual, "manual")
+            : learning && client.LearnedDelay is { } learned ? (learned, "learned")
+            : learning
+                ? (
+                    TimeSpan.FromMilliseconds(
+                        DelayLearner.Middle(settings.AutoDelayMinMilliseconds, settings.AutoDelayMaxMilliseconds)
+                    ),
+                    "start"
+                )
+            : entryDelay is { } entry ? (entry, "entry")
+            : (
+                settings.ResponseDelayMilliseconds is { } milliseconds
+                    ? TimeSpan.FromMilliseconds(milliseconds)
+                    : options.Value.ResponseDelay,
+                "default"
+            );
         TrapMetrics.ResponseDelays.WithLabels(source).Inc();
         var remaining = delay - timeProvider.GetElapsedTime(startedAt);
         if (learning)
@@ -300,13 +342,18 @@ internal sealed partial class TrapHandler(
         await write();
     }
 
-    private async Task<CachedResponse> ServeReadyAsync(EntryKey key, Entry entry, DateTimeOffset servedAt, long cacheVersion, CancellationToken cancellationToken)
+    private async Task<CachedResponse> ServeReadyAsync(
+        EntryKey key,
+        Entry entry,
+        DateTimeOffset servedAt,
+        long cacheVersion,
+        CancellationToken cancellationToken
+    )
     {
         var ready = CachedResponse.From(entry);
         responseCache.Set(key, ready, cacheVersion);
-        // Counted hits reach the database later, and until then an entry about to expire as unused would still look unused.
         var keepUnused = (await settingsProvider.GetAsync(cancellationToken)).KeepUnused;
-        if (keepUnused > TimeSpan.Zero && servedAt - (entry.LastHitAt ?? entry.CreatedAt) > keepUnused / 2)
+        if (entry.IsHitUrgent(servedAt, keepUnused))
             await entryRepository.AddHitsAsync(entry.Id, 1, servedAt, globalCancellationTokenSource.Token);
         else
             hitCounter.Add(ready.EntryId, servedAt);
@@ -323,13 +370,13 @@ internal sealed partial class TrapHandler(
             Host = key.Host,
             Target = key.Target,
             Status = EntryStatus.Pending,
-            ClientIp = httpContext.Connection.RemoteIpAddress?.ToString().Truncate(Entry.ClientIpMaxLength),
+            ClientIp = ClientIpOf(httpContext),
             UserAgent = UserAgentOf(httpContext.Request),
             RequestHeaders = RenderSnapshotHeaders(httpContext.Request.Headers),
             RequestBody = body,
             CreatedAt = now,
             UpdatedAt = now,
-            RequestedAt = now
+            RequestedAt = now,
         };
         if (!await entryRepository.TryAddAsync(queued, cancellationToken))
             return await entryRepository.GetByKeyHashOrDefaultAsync(key.Hash, cancellationToken);
@@ -337,11 +384,23 @@ internal sealed partial class TrapHandler(
         return queued;
     }
 
+    private static string ClientIpOf(HttpContext httpContext)
+    {
+        return httpContext.Connection.RemoteIpAddress is { } address
+            ? ClientAddress.Of(address).Truncate(Entry.ClientIpMaxLength)
+            : string.Empty;
+    }
+
     private static string? UserAgentOf(HttpRequest request)
     {
         return request.Headers.UserAgent is { Count: > 0 } userAgent
             ? userAgent.ToString().Truncate(Entry.UserAgentMaxLength)
             : null;
+    }
+
+    private static string? CookiesOf(HttpRequest request)
+    {
+        return request.Headers.Cookie is { Count: > 0 } cookies ? string.Join("; ", cookies.AsEnumerable()) : null;
     }
 
     private static string? RenderSnapshotHeaders(IHeaderDictionary headers)
@@ -357,15 +416,33 @@ internal sealed partial class TrapHandler(
         return builder.Length > 0 ? builder.ToString() : null;
     }
 
+    private static string RenderHeaders(IHeaderDictionary headers)
+    {
+        return string.Join(
+            '\n',
+            headers
+                .Where(x => !x.Key.Equals("Cookie", StringComparison.OrdinalIgnoreCase))
+                .Select(x => $"{x.Key}: {x.Value}")
+        );
+    }
+
     private static string? RenderAllHeaders(IHeaderDictionary headers)
     {
         var builder = new StringBuilder();
         foreach (var (name, values) in headers)
         {
             var value = name.Equals("Cookie", StringComparison.OrdinalIgnoreCase)
-                ? string.Join("; ", values
-                    .SelectMany(x => (x ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                    .Select(x => x.Split('=', 2)[0] + "=…"))
+                ? string.Join(
+                    "; ",
+                    values
+                        .SelectMany(x =>
+                            (x ?? string.Empty).Split(
+                                ';',
+                                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries
+                            )
+                        )
+                        .Select(x => x.Split('=', 2)[0] + "=…")
+                )
                 : values.ToString();
             builder
                 .Append(name)
@@ -382,7 +459,11 @@ internal sealed partial class TrapHandler(
     private async Task<string?> ReadBodyAsync(HttpContext httpContext)
     {
         var request = httpContext.Request;
-        if (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method) || options.Value.MaxRequestBodyBytes <= 0)
+        if (
+            HttpMethods.IsGet(request.Method)
+            || HttpMethods.IsHead(request.Method)
+            || options.Value.MaxRequestBodyBytes <= 0
+        )
             return null;
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(httpContext.RequestAborted);
@@ -393,7 +474,8 @@ internal sealed partial class TrapHandler(
             var read = await request.Body.ReadAtLeastAsync(buffer, buffer.Length, false, timeout.Token);
             return read > 0 ? Encoding.UTF8.GetString(buffer, 0, read).Replace("\0", string.Empty) : null;
         }
-        catch (Exception exception) when (exception is OperationCanceledException or IOException or BadHttpRequestException)
+        catch (Exception exception)
+            when (exception is OperationCanceledException or IOException or BadHttpRequestException)
         {
             return null;
         }
@@ -402,7 +484,10 @@ internal sealed partial class TrapHandler(
     [LoggerMessage(LogLevel.Warning, "Noise file {path} is missing, answering as usual")]
     static partial void LogNoiseMissing(ILogger<TrapHandler> logger, string path);
 
-    [LoggerMessage(LogLevel.Information, "{outcome} {method} {host}{target} -> {status} in {elapsedMs}ms from {clientIp}")]
+    [LoggerMessage(
+        LogLevel.Information,
+        "{outcome} {method} {host}{target} -> {status} in {elapsedMs}ms from {clientIp}"
+    )]
     static partial void LogRequest(
         ILogger<TrapHandler> logger,
         RequestOutcome outcome,
@@ -411,5 +496,6 @@ internal sealed partial class TrapHandler(
         string target,
         int status,
         int elapsedMs,
-        string clientIp);
+        string clientIp
+    );
 }

@@ -12,7 +12,8 @@ internal sealed partial class EntryWatcher(
     IServiceScopeFactory serviceScopeFactory,
     IOptions<TrapOptions> options,
     TimeProvider timeProvider,
-    ILogger<EntryWatcher> logger) : BackgroundService, IEntryWatcher
+    ILogger<EntryWatcher> logger
+) : BackgroundService, IEntryWatcher
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MaxWatch = TimeSpan.FromMinutes(15);
@@ -36,8 +37,13 @@ internal sealed partial class EntryWatcher(
         {
             var watch = _watches.GetOrAdd(
                 entryId,
-                static (_, now) => new Watch(new TaskCompletionSource<CachedResponse?>(TaskCreationOptions.RunContinuationsAsynchronously), now),
-                timeProvider.GetUtcNow());
+                static (_, now) =>
+                    new Watch(
+                        new TaskCompletionSource<CachedResponse?>(TaskCreationOptions.RunContinuationsAsynchronously),
+                        now
+                    ),
+                timeProvider.GetUtcNow()
+            );
             return await watch.Completion.Task.WaitAsync(timeout, timeProvider, cancellationToken);
         }
         catch (TimeoutException)
@@ -65,9 +71,7 @@ internal sealed partial class EntryWatcher(
             while (await timer.WaitForNextTickAsync(stoppingToken))
                 await PollAsync(stoppingToken);
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
     }
 
     internal async Task PollAsync(CancellationToken cancellationToken)
@@ -85,13 +89,12 @@ internal sealed partial class EntryWatcher(
         {
             await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
             var finished = await asyncScope
-                .ServiceProvider
-                .GetRequiredService<IEntryRepository>()
+                .ServiceProvider.GetRequiredService<IEntryRepository>()
                 .GetFinishedAsync(entryIds, cancellationToken);
             foreach (var entry in finished)
                 if (entry.Status == EntryStatus.Ready)
                     Complete(entry.Id, CachedResponse.From(entry));
-                else if (entry.Status == EntryStatus.Expired || entry.Attempts >= options.Value.MaxAttempts)
+                else if (entry.Status == EntryStatus.Expired || entry.Exhausted)
                     Complete(entry.Id, null);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
@@ -103,6 +106,5 @@ internal sealed partial class EntryWatcher(
     [LoggerMessage(LogLevel.Warning, "Failed to check {count} awaited entries")]
     static partial void LogPollFailed(ILogger<EntryWatcher> logger, Exception exception, int count);
 
-    private sealed record Watch(TaskCompletionSource<CachedResponse?> Completion,
-        DateTimeOffset Since);
+    private sealed record Watch(TaskCompletionSource<CachedResponse?> Completion, DateTimeOffset Since);
 }

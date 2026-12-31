@@ -10,4 +10,5 @@ public sealed record WhoisDto(
     string? Registry,
     string[] AbuseContacts,
     string Records,
-    DateTimeOffset LookedUpAt);
+    DateTimeOffset LookedUpAt
+);

@@ -10,10 +10,16 @@ internal sealed partial class UtcConverter : JsonConverter<DateTimeOffset>
 {
     public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        return reader.TokenType == JsonTokenType.String &&
-               reader.GetString() is { } text &&
-               IsoDate().IsMatch(text) &&
-               DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var time)
+        return
+            reader.TokenType == JsonTokenType.String
+            && reader.GetString() is { } text
+            && IsoDate().IsMatch(text)
+            && DateTimeOffset.TryParse(
+                text,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                out var time
+            )
             ? time
             : throw new JsonException();
     }

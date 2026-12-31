@@ -26,12 +26,14 @@ public static class ServiceCollectionExtensions
                 .AddSingleton<IGenerationOutputStore, GenerationOutputStore>()
                 .AddSingleton<ICountryLookup>(serviceProvider => new CountryLookup(
                     serviceProvider.GetRequiredService<IOptions<CountryOptions>>().Value.DatabasePath,
-                    serviceProvider.GetRequiredService<ILogger<CountryLookup>>()))
+                    serviceProvider.GetRequiredService<ILogger<CountryLookup>>()
+                ))
                 .AddScoped<IAccessGuard, AccessGuard>()
                 .AddScoped<IWhoisLookup, WhoisLookup>()
                 .AddScoped<IUserAgentProvider, UserAgentProvider>()
                 .AddScoped<ICacheMaintenance, CacheMaintenance>()
                 .AddScoped<IEntriesService, EntriesService>()
+                .AddScoped<IHoneytokensService, HoneytokensService>()
                 .AddScoped<IRequestsService, RequestsService>()
                 .AddScoped<IClientsService, ClientsService>()
                 .AddScoped<IReportsService, ReportsService>()

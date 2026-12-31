@@ -9,25 +9,20 @@ internal sealed class ClientDelayRepository(ApplicationDbContext dbContext) : IC
 {
     public Task<ClientDelay[]> GetAllAsync(CancellationToken cancellationToken)
     {
-        return dbContext
-            .ClientDelays
-            .AsNoTracking()
-            .ToArrayAsync(cancellationToken);
+        return dbContext.ClientDelays.AsNoTracking().ToArrayAsync(cancellationToken);
     }
 
     public Task<ClientDelay?> GetOrDefaultAsync(string clientIp, CancellationToken cancellationToken)
     {
         return dbContext
-            .ClientDelays
-            .AsNoTracking()
+            .ClientDelays.AsNoTracking()
             .SingleOrDefaultAsync(x => x.ClientIp == clientIp, cancellationToken);
     }
 
     public Task<ClientDelay[]> GetAnyOfAsync(IReadOnlyCollection<string> clientIps, CancellationToken cancellationToken)
     {
         return dbContext
-            .ClientDelays
-            .AsNoTracking()
+            .ClientDelays.AsNoTracking()
             .Where(x => clientIps.Contains(x.ClientIp))
             .ToArrayAsync(cancellationToken);
     }
@@ -37,7 +32,13 @@ internal sealed class ClientDelayRepository(ApplicationDbContext dbContext) : IC
         return dbContext.ClientDelays.ExecuteDeleteAsync(cancellationToken);
     }
 
-    public async Task SetAsync(string clientIp, int? milliseconds, string? changedBy, DateTimeOffset now, CancellationToken cancellationToken)
+    public async Task SetAsync(
+        string clientIp,
+        int? milliseconds,
+        string? changedBy,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
     {
         var changer = changedBy?.Truncate(Entry.ChangedByMaxLength);
         if (milliseconds is not { } delay)
@@ -53,7 +54,7 @@ internal sealed class ClientDelayRepository(ApplicationDbContext dbContext) : IC
             ClientIp = clientIp,
             ResponseDelayMilliseconds = delay,
             ChangedBy = changer,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
         await dbContext.ClientDelays.AddAsync(added, cancellationToken);
         try
@@ -67,16 +68,23 @@ internal sealed class ClientDelayRepository(ApplicationDbContext dbContext) : IC
         }
     }
 
-    private Task<int> UpdateAsync(string clientIp, int milliseconds, string? changedBy, DateTimeOffset now, CancellationToken cancellationToken)
+    private Task<int> UpdateAsync(
+        string clientIp,
+        int milliseconds,
+        string? changedBy,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
     {
         return dbContext
-            .ClientDelays
-            .Where(x => x.ClientIp == clientIp)
+            .ClientDelays.Where(x => x.ClientIp == clientIp)
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(x => x.ResponseDelayMilliseconds, milliseconds)
-                    .SetProperty(x => x.ChangedBy, changedBy)
-                    .SetProperty(x => x.UpdatedAt, now),
-                cancellationToken);
+                setters =>
+                    setters
+                        .SetProperty(x => x.ResponseDelayMilliseconds, milliseconds)
+                        .SetProperty(x => x.ChangedBy, changedBy)
+                        .SetProperty(x => x.UpdatedAt, now),
+                cancellationToken
+            );
     }
 }

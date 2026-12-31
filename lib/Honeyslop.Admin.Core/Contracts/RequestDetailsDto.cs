@@ -1,7 +1,13 @@
 using Honeyslop.Data.Entities;
+using Honeyslop.Data.Responses;
 
 namespace Honeyslop.Admin.Core.Contracts;
 
-public sealed record RequestDetailsDto(RequestRecord Request,
+// Cookies: null for those who may not see them.
+public sealed record RequestDetailsDto(
+    RequestRecord Request,
     CountryDto? Country,
-    bool Favorite);
+    bool Favorite,
+    SentResponse? Response,
+    string? Cookies
+);

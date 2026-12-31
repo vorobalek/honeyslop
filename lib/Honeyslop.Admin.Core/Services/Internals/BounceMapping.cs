@@ -11,7 +11,14 @@ internal static class BounceMapping
     {
         public ReportBounceDto ToDto()
         {
-            return new ReportBounceDto(bounce.Recipient, bounce.Action, bounce.Status, bounce.Diagnostic, bounce.Mta, bounce.BouncedAt);
+            return new ReportBounceDto(
+                bounce.Recipient,
+                bounce.Action,
+                bounce.Status,
+                bounce.Diagnostic,
+                bounce.Mta,
+                bounce.BouncedAt
+            );
         }
     }
 
@@ -27,7 +34,8 @@ internal static class BounceMapping
                 contact.LastReportId,
                 contact.LastStatus,
                 contact.LastDiagnostic,
-                AbuseContactBlocklist.Blocks(blocked, contact.Recipient));
+                AbuseContactBlocklist.Blocks(blocked, contact.Recipient)
+            );
         }
     }
 }

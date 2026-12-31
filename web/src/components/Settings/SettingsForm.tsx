@@ -2,6 +2,7 @@ import { useSession } from '../../hooks/useSession';
 import { perform } from '../../lib/actions';
 import { ConfirmationRequest, confirmAction } from '../../lib/confirmation';
 import { invokeHub } from '../../lib/hubConnection';
+import { NOISE_SIZES } from '../../lib/noise';
 import { timeSpanSeconds } from '../../lib/time';
 import { MaintenanceType } from '../../types/maintenanceType';
 import { SettingsSaveType } from '../../types/settingsSaveType';
@@ -147,8 +148,9 @@ const SettingsForm: React.FC<SettingsFormProps> = ({ view, onSaved }) => {
                         seconds={timeSpanSeconds(settings.retryFailedAfter)}
                         error={errors.RetryFailed}
                     >
-                        Only broken model output counts as a failure, up to three attempts per path. A model server that
-                        is down or restarting does not cost an attempt: the entry goes straight back to the queue.
+                        Only broken model output counts as a failure, and a path gets only a few attempts. A model
+                        server that is down or restarting does not cost an attempt: the entry goes straight back to the
+                        queue.
                     </DurationSetting>
 
                     <h2>History</h2>
@@ -219,7 +221,7 @@ const SettingsForm: React.FC<SettingsFormProps> = ({ view, onSaved }) => {
                         checked={settings.noiseEnabled}
                         onToggle={setNoiseEnabled}
                     >
-                        Addresses and entries given a noise tier get 10, 20 or 40 MB of zero bytes instead of any
+                        Addresses and entries given a noise tier get {NOISE_SIZES} of zero bytes instead of any
                         response, with nothing generated, held and trickled by the same delay as any response. The tier
                         of an address wins over the tier of an entry. Off: tiers are kept but not used.
                     </CheckboxSetting>

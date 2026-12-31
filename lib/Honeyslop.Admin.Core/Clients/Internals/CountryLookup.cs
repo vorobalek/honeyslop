@@ -26,9 +26,11 @@ internal sealed partial class CountryLookup : ICountryLookup, IDisposable
             return null;
 
         var record = _reader.Find<Dictionary<string, object>>(address);
-        if (record?.GetValueOrDefault("country") is not Dictionary<string, object> country ||
-            country.GetValueOrDefault("iso_code") is not string { Length: 2 } code ||
-            !code.All(char.IsAsciiLetter))
+        if (
+            record?.GetValueOrDefault("country") is not Dictionary<string, object> country
+            || country.GetValueOrDefault("iso_code") is not string { Length: 2 } code
+            || !code.All(char.IsAsciiLetter)
+        )
             return null;
 
         var names = country.GetValueOrDefault("names") as Dictionary<string, object>;

@@ -127,10 +127,7 @@ public sealed class RequestClassifierTests
     public void Classify_ExtensionsOfTheSettings_WinOverTheEnvironment()
     {
         var classifier = new RequestClassifier(TestOptions.Trap(x => x.Requests.Apply(1024, "txt", null)));
-        var settings = HoneyslopSettings.Default with
-        {
-            StaticExtensions = "php, js"
-        };
+        var settings = HoneyslopSettings.Default with { StaticExtensions = "php, js" };
 
         Assert.AreEqual(ClassificationKind.StaticFile, KindOf(classifier, "/index.PHP?a=1", settings));
         Assert.AreEqual(ClassificationKind.Generate, KindOf(classifier, "/robots.txt", settings));
@@ -141,11 +138,7 @@ public sealed class RequestClassifierTests
     public void Classify_Pattern_ReplacesTheExtensionsAndSeesTheDecodedPathOnly()
     {
         var classifier = new RequestClassifier(TestOptions.Trap(x => x.Requests.Apply(1024, "ico", @"\.txt$")));
-        var settings = HoneyslopSettings.Default with
-        {
-            StaticExtensions = "log",
-            StaticPattern = "^/assets/"
-        };
+        var settings = HoneyslopSettings.Default with { StaticExtensions = "log", StaticPattern = "^/assets/" };
 
         Assert.AreEqual(ClassificationKind.StaticFile, KindOf(classifier, "/robots.TXT"));
         Assert.AreEqual(ClassificationKind.Generate, KindOf(classifier, "/favicon.ico"));
@@ -157,10 +150,7 @@ public sealed class RequestClassifierTests
     [TestMethod]
     public void Classify_BrokenPatternOfTheSettings_FallsBackToTheExtensions()
     {
-        var settings = HoneyslopSettings.Default with
-        {
-            StaticPattern = "("
-        };
+        var settings = HoneyslopSettings.Default with { StaticPattern = "(" };
 
         Assert.AreEqual(ClassificationKind.StaticFile, KindOf(_classifier, "/favicon.ico", settings));
         Assert.AreEqual(ClassificationKind.Generate, KindOf(_classifier, "/", settings));
@@ -174,7 +164,11 @@ public sealed class RequestClassifierTests
         Assert.ThrowsExactly<InvalidOperationException>(() => new RequestRules().Apply(1024, null, pattern));
     }
 
-    private static ClassificationKind KindOf(RequestClassifier classifier, string target, HoneyslopSettings? settings = null)
+    private static ClassificationKind KindOf(
+        RequestClassifier classifier,
+        string target,
+        HoneyslopSettings? settings = null
+    )
     {
         return classifier.Classify("GET", target, settings ?? HoneyslopSettings.Default).Kind;
     }

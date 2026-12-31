@@ -9,7 +9,8 @@ namespace Honeyslop.Llm.Internals;
 internal sealed partial class LlmEndpointProvider(
     IOptions<LlmOptions> options,
     TimeProvider timeProvider,
-    ILogger<LlmEndpointProvider> logger) : ILlmEndpointProvider
+    ILogger<LlmEndpointProvider> logger
+) : ILlmEndpointProvider
 {
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private IReadOnlyList<LlmEndpoint> _endpoints = [];
@@ -40,27 +41,27 @@ internal sealed partial class LlmEndpointProvider(
             try
             {
                 var literal = IPAddress.TryParse(url.Host, out var parsed);
-                var addresses = literal
-                    ? [parsed!]
-                    : await Dns.GetHostAddressesAsync(url.Host, cancellationToken);
+                var addresses = literal ? [parsed!] : await Dns.GetHostAddressesAsync(url.Host, cancellationToken);
                 var preferred = addresses.Any(x => x.AddressFamily == AddressFamily.InterNetwork)
                     ? addresses.Where(x => x.AddressFamily == AddressFamily.InterNetwork)
                     : addresses;
                 foreach (var address in preferred)
                 {
-                    var endpoint = new UriBuilder(url)
-                    {
-                        Host = address.ToString()
-                    }.Uri;
+                    var endpoint = new UriBuilder(url) { Host = address.ToString() }.Uri;
                     var name = literal ? null : await NameOfAsync(address, cancellationToken);
-                    endpoints.Add(new LlmEndpoint(
-                        name ?? _endpoints.FirstOrDefault(x => x.Url == endpoint)?.Name ?? endpoint.Authority,
-                        endpoint));
+                    endpoints.Add(
+                        new LlmEndpoint(
+                            name ?? _endpoints.FirstOrDefault(x => x.Url == endpoint)?.Name ?? endpoint.Authority,
+                            endpoint
+                        )
+                    );
                 }
             }
             catch (Exception exception) when (exception is SocketException or ArgumentException)
             {
-                endpoints.AddRange(_endpoints.Where(x => x.Url.Port == url.Port && x.Url.AbsolutePath == url.AbsolutePath));
+                endpoints.AddRange(
+                    _endpoints.Where(x => x.Url.Port == url.Port && x.Url.AbsolutePath == url.AbsolutePath)
+                );
                 LogDiscoveryFailed(logger, exception, url.Host);
             }
 

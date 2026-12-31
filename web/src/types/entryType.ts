@@ -10,6 +10,7 @@ export interface EntryType {
     target: string | null;
     status: EntryStatusType;
     attempts: number;
+    exhausted: boolean;
     claimedBy: string | null;
     claimedAt: string | null;
     error: string | null;

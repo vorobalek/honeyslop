@@ -1,5 +1,6 @@
 import { useAutoFilter } from '../../hooks/useAutoFilter';
-import { ENTRY_STATES } from '../../lib/constants';
+import { ENTRY_ORIGINS, ENTRY_STATES } from '../../lib/constants';
+import { EntryOriginType } from '../../types/entryOriginType';
 import { EntryStateType } from '../../types/entryStateType';
 import Link from '../Common/Link';
 import React from 'react';
@@ -8,10 +9,17 @@ type EntryFiltersProps = {
     host: string;
     target: string;
     state: EntryStateType | null;
+    origin: EntryOriginType | null;
 };
 
-const EntryFilters: React.FC<EntryFiltersProps> = ({ host, target, state }) => {
-    const filter = useAutoFilter('/', { Host: host, Target: target, State: state ?? '' });
+const ORIGIN_LABELS: Record<EntryOriginType, string> = {
+    Written: 'by hand',
+    Guided: 'by the model with a comment',
+    Generated: 'by the model alone',
+};
+
+const EntryFilters: React.FC<EntryFiltersProps> = ({ host, target, state, origin }) => {
+    const filter = useAutoFilter('/', { Host: host, Target: target, State: state ?? '', Origin: origin ?? '' });
     return (
         <form
             key={filter.formKey}
@@ -52,6 +60,23 @@ const EntryFilters: React.FC<EntryFiltersProps> = ({ host, target, state }) => {
                             value={value}
                         >
                             {value.toLowerCase()}
+                        </option>
+                    ))}
+                </select>
+            </label>
+            <label>
+                Written
+                <select
+                    name='Origin'
+                    defaultValue={origin ?? ''}
+                >
+                    <option value=''>any</option>
+                    {ENTRY_ORIGINS.map((value) => (
+                        <option
+                            key={value}
+                            value={value}
+                        >
+                            {ORIGIN_LABELS[value]}
                         </option>
                     ))}
                 </select>

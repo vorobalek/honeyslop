@@ -32,29 +32,34 @@ public static class WebHostBuilderExtensions
                     .AddJwtBearer(options =>
                     {
                         options.Authority = authority;
-                        options.RequireHttpsMetadata = authority.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+                        options.RequireHttpsMetadata = authority.StartsWith(
+                            "https://",
+                            StringComparison.OrdinalIgnoreCase
+                        );
                         options.MapInboundClaims = false;
                         options.TokenValidationParameters.ValidAudience = resource;
                         options.TokenValidationParameters.NameClaimType = "preferred_username";
                         options.ForwardChallenge = McpAuthenticationDefaults.AuthenticationScheme;
                     })
-                    .AddMcp(options => options.ResourceMetadata = new ProtectedResourceMetadata
-                    {
-                        Resource = resource,
-                        ResourceName = "honeyslop",
-                        AuthorizationServers =
+                    .AddMcp(options =>
+                        options.ResourceMetadata = new ProtectedResourceMetadata
                         {
-                            authority
-                        },
-                        ScopesSupported = ["openid", "profile", "offline_access"]
-                    });
+                            Resource = resource,
+                            ResourceName = "honeyslop",
+                            AuthorizationServers = { authority },
+                            ScopesSupported = ["openid", "profile", "offline_access"],
+                        }
+                    );
                 services
                     .AddAuthorizationBuilder()
-                    .AddPolicy(Policy, policy => policy
-                        .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
-                        .RequireAuthenticatedUser());
+                    .AddPolicy(Policy, policy =>
+                        policy
+                            .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+                            .RequireAuthenticatedUser()
+                    );
                 services
                     .AddTransient<IRecords, EntryRecords>()
+                    .AddTransient<IRecords, TokenRecords>()
                     .AddTransient<IRecords, ClientRecords>()
                     .AddTransient<IRecords, RequestRecords>()
                     .AddTransient<IRecords, ReportRecords>()
@@ -62,36 +67,41 @@ public static class WebHostBuilderExtensions
                     .AddTransient<IRecords, SettingRecords>()
                     .AddTransient<IRecords, GeneratorRecords>()
                     .AddTransient<IRecords, VersionRecords>()
-                    .AddMcpServer(options => options.ServerInfo = new Implementation
-                    {
-                        Name = "honeyslop",
-                        Version = "1.0"
-                    })
+                    .AddMcpServer(options =>
+                        options.ServerInfo = new Implementation { Name = "honeyslop", Version = "1.0" }
+                    )
                     .WithHttpTransport(options => options.Stateless = true)
                     .WithTools(RecordTools.Create())
-                    .WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
-                    {
-                        try
-                        {
-                            if (context.MatchedPrimitive is McpServerTool tool)
-                                RecordTools.EnsureKnown(tool.ProtocolTool, context.Params?.Arguments?.Keys ?? []);
-                            return await next(context, cancellationToken);
-                        }
-                        catch (Exception exception) when (exception is AccessDeniedException or McpException or JsonException or ArgumentException)
-                        {
-                            return new CallToolResult
+                    .WithRequestFilters(filters =>
+                        filters.AddCallToolFilter(next =>
+                            async (context, cancellationToken) =>
                             {
-                                IsError = true,
-                                Content =
-                                [
-                                    new TextContentBlock
+                                try
+                                {
+                                    if (context.MatchedPrimitive is McpServerTool tool)
+                                        RecordTools.EnsureKnown(
+                                            tool.ProtocolTool,
+                                            context.Params?.Arguments?.Keys ?? []
+                                        );
+                                    return await next(context, cancellationToken);
+                                }
+                                catch (Exception exception)
+                                    when (exception
+                                            is AccessDeniedException
+                                                or McpException
+                                                or JsonException
+                                                or ArgumentException
+                                    )
+                                {
+                                    return new CallToolResult
                                     {
-                                        Text = exception.Message
-                                    }
-                                ]
-                            };
-                        }
-                    }));
+                                        IsError = true,
+                                        Content = [new TextContentBlock { Text = exception.Message }],
+                                    };
+                                }
+                            }
+                        )
+                    );
             });
         }
     }

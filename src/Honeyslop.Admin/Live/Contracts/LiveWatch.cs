@@ -11,4 +11,5 @@ public sealed record LiveWatch(
     WatchRequest Request,
     ClaimsPrincipal User,
     LiveInterest Interest,
-    Func<IViewBuilder, CancellationToken, Task<object?>> Build);
+    Func<IViewBuilder, CancellationToken, Task<object?>> Build
+);

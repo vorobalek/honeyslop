@@ -17,22 +17,26 @@ internal static partial class WhoisParser
         ["apnic"] = "APNIC",
         ["arin"] = "ARIN",
         ["lacnic"] = "LACNIC",
-        ["ripe"] = "RIPE NCC"
+        ["ripe"] = "RIPE NCC",
     };
 
     public static WhoisDto Parse(
         JsonElement prefixOverview,
         JsonElement abuseContactFinder,
         JsonElement whois,
-        DateTimeOffset lookedUpAt)
+        DateTimeOffset lookedUpAt
+    )
     {
         Field[][] records = [.. Items(whois, "records").Select(ReadRecord).Where(x => x.Length > 0)];
         var network = records.LastOrDefault(x => Find(x, RangeKeys) is not null) ?? [];
-        var announced = prefixOverview.ValueKind == JsonValueKind.Object &&
-                        prefixOverview.TryGetProperty("announced", out var flag) &&
-                        flag.ValueKind == JsonValueKind.True;
-        var registry = Text(abuseContactFinder, "authoritative_rir") ??
-                       Items(whois, "authorities").Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : null).FirstOrDefault();
+        var announced =
+            prefixOverview.ValueKind == JsonValueKind.Object
+            && prefixOverview.TryGetProperty("announced", out var flag)
+            && flag.ValueKind == JsonValueKind.True;
+        var registry = Text(abuseContactFinder, "authoritative_rir")
+            ?? Items(whois, "authorities")
+                .Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : null)
+                .FirstOrDefault();
 
         return new WhoisDto(
             announced ? Text(prefixOverview, "resource") : null,
@@ -47,27 +51,30 @@ internal static partial class WhoisParser
                     .Select(x => x.ValueKind == JsonValueKind.String ? x.GetString()?.Trim() : null)
                     .OfType<string>()
                     .Where(x => EmailPattern().IsMatch(x))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Distinct(StringComparer.OrdinalIgnoreCase),
             ],
             string.Join("\n\n", records.Select(record => string.Join("\n", record.Select(x => $"{x.Key}: {x.Value}")))),
-            lookedUpAt);
+            lookedUpAt
+        );
     }
 
     private static IEnumerable<JsonElement> Items(JsonElement element, string name)
     {
-        return element.ValueKind == JsonValueKind.Object &&
-               element.TryGetProperty(name, out var items) &&
-               items.ValueKind == JsonValueKind.Array
+        return
+            element.ValueKind == JsonValueKind.Object
+            && element.TryGetProperty(name, out var items)
+            && items.ValueKind == JsonValueKind.Array
             ? items.EnumerateArray()
             : [];
     }
 
     private static string? Text(JsonElement element, string name)
     {
-        return element.ValueKind == JsonValueKind.Object &&
-               element.TryGetProperty(name, out var value) &&
-               value.ValueKind == JsonValueKind.String &&
-               !string.IsNullOrWhiteSpace(value.GetString())
+        return
+            element.ValueKind == JsonValueKind.Object
+            && element.TryGetProperty(name, out var value)
+            && value.ValueKind == JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(value.GetString())
             ? value.GetString()!.Trim()
             : null;
     }
@@ -75,29 +82,38 @@ internal static partial class WhoisParser
     private static Field[] ReadRecord(JsonElement record)
     {
         return record.ValueKind == JsonValueKind.Array
-            ? [.. record.EnumerateArray().Select(x => new Field(Text(x, "key") ?? string.Empty, Text(x, "value") ?? string.Empty)).Where(x => x.Key.Length > 0)]
+            ?
+            [
+                .. record
+                    .EnumerateArray()
+                    .Select(x => new Field(Text(x, "key") ?? string.Empty, Text(x, "value") ?? string.Empty))
+                    .Where(x => x.Key.Length > 0),
+            ]
             : [];
     }
 
     private static WhoisOriginDto? ReadOrigin(JsonElement origin)
     {
-        return origin.ValueKind == JsonValueKind.Object &&
-               origin.TryGetProperty("asn", out var asn) &&
-               asn.TryGetInt64(out var number)
+        return
+            origin.ValueKind == JsonValueKind.Object
+            && origin.TryGetProperty("asn", out var asn)
+            && asn.TryGetInt64(out var number)
             ? new WhoisOriginDto(number, Text(origin, "holder") ?? string.Empty)
             : null;
     }
 
     private static string? Find(Field[] record, string[] keys)
     {
-        return keys
-            .Select(key => record.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && x.Value.Length > 0)?.Value)
+        return keys.Select(key =>
+                record
+                    .FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase) && x.Value.Length > 0)
+                    ?.Value
+            )
             .FirstOrDefault(x => x is not null);
     }
 
     [GeneratedRegex(@"^[^@\s?&]+@[^@\s?&]+\.[^@\s?&]+$")]
     private static partial Regex EmailPattern();
 
-    private sealed record Field(string Key,
-        string Value);
+    private sealed record Field(string Key, string Value);
 }

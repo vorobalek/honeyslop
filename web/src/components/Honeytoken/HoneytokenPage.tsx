@@ -1,0 +1,79 @@
+import { useQuery } from '../../hooks/useLocation';
+import { useWatch } from '../../hooks/useWatch';
+import { useWatchPresence } from '../../hooks/useWatched';
+import { REQUEST_COLUMNS, REQUEST_OUTCOMES } from '../../lib/constants';
+import { oneOf, pageParam, sortingParam, textParam } from '../../lib/listQuery';
+import Link from '../Common/Link';
+import PageNotice from '../Common/PageNotice';
+import Presence from '../Common/Presence';
+import RequestFilters from '../Filters/RequestFilters';
+import RequestsPanel from '../Requests/RequestsPanel';
+import HoneytokenDetails from './HoneytokenDetails';
+import React, { useMemo } from 'react';
+
+type HoneytokenPageProps = {
+    id: number;
+};
+
+const HoneytokenPage: React.FC<HoneytokenPageProps> = ({ id }) => {
+    const query = useQuery();
+    const { clientIp, host, target, outcome, sorting, page } = useMemo(
+        () => ({
+            clientIp: textParam(query, 'ClientIp'),
+            host: textParam(query, 'Host'),
+            target: textParam(query, 'Target'),
+            outcome: oneOf(query, 'Outcome', REQUEST_OUTCOMES),
+            sorting: sortingParam(query, REQUEST_COLUMNS),
+            page: pageParam(query),
+        }),
+        [query],
+    );
+    const path = `/tokens/${id}`;
+    const filter = useMemo(
+        () => ({
+            clientIp: clientIp || null,
+            host: host || null,
+            target: target || null,
+            outcome,
+            entryId: null,
+            honeytokenId: id,
+        }),
+        [id, clientIp, host, target, outcome],
+    );
+    const links = useMemo(
+        () => ({ ClientIp: clientIp, Host: host, Target: target, Outcome: outcome }),
+        [clientIp, host, target, outcome],
+    );
+    const watch = useWatch({ view: 'honeytoken', id });
+    const presence = useWatchPresence(watch);
+
+    if (presence !== 'present') return <Presence presence={presence} />;
+    return (
+        <>
+            <p className='back'>
+                <Link to='/tokens'>← All honeytokens</Link>
+            </p>
+            <PageNotice />
+            <HoneytokenDetails watch={watch} />
+            <h2>Requests with it</h2>
+            <RequestFilters
+                path={path}
+                clientIp={clientIp}
+                clientIpLocked={false}
+                host={host}
+                target={target}
+                outcome={outcome}
+                entryId={null}
+            />
+            <RequestsPanel
+                path={path}
+                filter={filter}
+                links={links}
+                sorting={sorting}
+                page={page}
+            />
+        </>
+    );
+};
+
+export default React.memo(HoneytokenPage);

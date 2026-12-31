@@ -3,8 +3,14 @@ import { useWatched } from '../../hooks/useWatched';
 import { Watch } from '../../lib/watchStore';
 import { RequestDetailsType } from '../../types/requestDetailsType';
 import Link from '../Common/Link';
+import PageNotice from '../Common/PageNotice';
+import DecodedTexts from '../Honeytoken/DecodedTexts';
+import HoneytokenSelection from '../Honeytoken/HoneytokenSelection';
+import HoneytokenText from '../Honeytoken/HoneytokenText';
+import RequestHeaders from './RequestHeaders';
 import RequestHeading from './RequestHeading';
 import RequestMeta from './RequestMeta';
+import RequestResponse from './RequestResponse';
 import React from 'react';
 
 type RequestDetailsProps = {
@@ -15,6 +21,10 @@ const RequestDetails: React.FC<RequestDetailsProps> = ({ watch }) => {
     const record = useWatched(watch, (view) => view.request);
     const country = useWatched(watch, (view) => view.country);
     const favorite = useWatched(watch, (view) => view.favorite);
+    const found = useWatched(watch, (view) => view.found);
+    const headers = useWatched(watch, (view) => view.headers);
+    const notes = useWatched(watch, (view) => view.notes);
+    const honeytokens = useWatched(watch, (view) => view.honeytokens);
     useTitle(`${record.method} ${record.host}${record.target}`);
     return (
         <>
@@ -25,14 +35,46 @@ const RequestDetails: React.FC<RequestDetailsProps> = ({ watch }) => {
                     to={`/clients/${encodeURIComponent(record.clientIp)}`}
                 >{`everything from ${record.clientIp}`}</Link>
             </p>
-            <RequestHeading record={record} />
+            <PageNotice />
+            <RequestHeading
+                record={record}
+                host={notes.host.marks}
+                target={notes.target.marks}
+                found={found}
+                honeytokens={honeytokens}
+            />
+            <DecodedTexts
+                texts={notes.target.decoded}
+                honeytokens={honeytokens}
+            />
             <RequestMeta
                 record={record}
                 country={country}
                 favorite={favorite}
+                found={found}
             />
-            <h2>Request</h2>
-            <pre className='code'>{`${record.method} ${record.target}\n${record.headers ?? ''}\n${record.body ?? ''}`}</pre>
+            <RequestHeaders
+                headers={headers}
+                honeytokens={honeytokens}
+            />
+            {record.body && (
+                <>
+                    <h2>Request body</h2>
+                    <pre className='code body'>
+                        <HoneytokenText
+                            text={record.body}
+                            marks={notes.body.marks}
+                            honeytokens={honeytokens}
+                        />
+                    </pre>
+                    <DecodedTexts
+                        texts={notes.body.decoded}
+                        honeytokens={honeytokens}
+                    />
+                </>
+            )}
+            <RequestResponse watch={watch} />
+            <HoneytokenSelection honeytokens={honeytokens} />
         </>
     );
 };

@@ -9,9 +9,11 @@ public static partial class AbuseContactBlocklist
         return
         [
             .. contacts
-                .SelectMany(x => x.Split(['\n', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                .SelectMany(x =>
+                    x.Split(['\n', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                )
                 .Select(x => x.ToLowerInvariant())
-                .Distinct(StringComparer.Ordinal)
+                .Distinct(StringComparer.Ordinal),
         ];
     }
 
@@ -28,13 +30,8 @@ public static partial class AbuseContactBlocklist
         [
             .. addresses
                 .Select(x => x.Trim().ToLowerInvariant())
-                .SelectMany(x => x.IndexOf('@') is var at and > 0
-                    ? [x, x[at..]]
-                    : new[]
-                    {
-                        x
-                    })
-                .Distinct(StringComparer.Ordinal)
+                .SelectMany(x => x.IndexOf('@') is var at and > 0 ? [x, x[at..]] : new[] { x })
+                .Distinct(StringComparer.Ordinal),
         ];
     }
 

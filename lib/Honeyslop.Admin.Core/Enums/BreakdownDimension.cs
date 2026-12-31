@@ -11,5 +11,5 @@ public enum BreakdownDimension
     Outcome,
     Status,
     Hour,
-    Day
+    Day,
 }

@@ -1,61 +1,48 @@
 using System.Globalization;
+using Honeyslop.Data.Notifications;
 using Honeyslop.Data.Providers;
 using Honeyslop.Trap.Settings;
-using Npgsql;
 
 namespace Honeyslop.Trap.Caching.Internals;
 
 internal sealed partial class ChangeListener(
-    string connectionString,
+    ChangeFeed feed,
     IResponseCache responseCache,
     ISettingsProvider settingsProvider,
     IClientSettings clientSettings,
-    TimeProvider timeProvider,
-    ILogger<ChangeListener> logger) : BackgroundService
+    ILogger<ChangeListener> logger
+) : BackgroundService
 {
-    private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(5);
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var builder = new NpgsqlConnectionStringBuilder(connectionString)
-        {
-            KeepAlive = 30,
-            Pooling = false
-        };
-        while (!stoppingToken.IsCancellationRequested)
-            try
-            {
-                await using var connection = new NpgsqlConnection(builder.ConnectionString);
-                connection.Notification += (_, notification) => Dispatch(notification.Channel, notification.Payload);
-                await connection.OpenAsync(stoppingToken);
-                await using (var command = new NpgsqlCommand("listen honeyslop_entries; listen honeyslop_settings; listen honeyslop_clients;", connection))
-                {
-                    await command.ExecuteNonQueryAsync(stoppingToken);
-                }
+        return feed.ListenAsync(
+            [Channels.Entries, Channels.Settings, Channels.Clients],
+            OnConnected,
+            Dispatch,
+            OnDisconnected,
+            stoppingToken
+        );
+    }
 
-                responseCache.Enable();
-                settingsProvider.Reset();
-                clientSettings.Reset();
-                LogListening(logger);
-                while (!stoppingToken.IsCancellationRequested)
-                    await connection.WaitAsync(stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-            {
-            }
-            catch (Exception exception)
-            {
-                responseCache.Disable();
-                LogDisconnected(logger, exception);
-                await Task.Delay(ReconnectDelay, timeProvider, stoppingToken).ContinueWith(_ => { }, TaskScheduler.Default);
-            }
+    private void OnConnected()
+    {
+        responseCache.Enable();
+        settingsProvider.Reset();
+        clientSettings.Reset();
+        LogListening(logger);
+    }
+
+    private void OnDisconnected(Exception exception)
+    {
+        responseCache.Disable();
+        LogDisconnected(logger, exception);
     }
 
     internal void Dispatch(string channel, string payload)
     {
-        if (channel == "honeyslop_settings")
+        if (channel == Channels.Settings)
             settingsProvider.Reset();
-        else if (channel == "honeyslop_clients")
+        else if (channel == Channels.Clients)
             clientSettings.Reset();
         else if (long.TryParse(payload, NumberStyles.Integer, CultureInfo.InvariantCulture, out var entryId))
             responseCache.Evict(entryId);

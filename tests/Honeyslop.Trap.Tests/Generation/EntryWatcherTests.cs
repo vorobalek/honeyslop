@@ -16,16 +16,20 @@ public sealed class EntryWatcherTests
     {
         var repository = new Mock<IEntryRepository>();
         repository
-            .Setup(x => x.GetFinishedAsync(It.Is<IReadOnlyCollection<long>>(ids => ids.Contains(3)), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(
-            [
+            .Setup(x =>
+                x.GetFinishedAsync(
+                    It.Is<IReadOnlyCollection<long>>(ids => ids.Contains(3)),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync([
                 new Entry
                 {
                     Id = 3,
                     Status = EntryStatus.Ready,
                     ResponseStatus = 200,
-                    ResponseBody = "ok"
-                }
+                    ResponseBody = "ok",
+                },
             ]);
         using var watcher = Create(repository.Object);
 
@@ -43,14 +47,14 @@ public sealed class EntryWatcherTests
         var repository = new Mock<IEntryRepository>();
         repository
             .Setup(x => x.GetFinishedAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(
-            [
+            .ReturnsAsync([
                 new Entry
                 {
                     Id = 4,
                     Status = EntryStatus.Failed,
-                    Attempts = 3
-                }
+                    Attempts = 1,
+                    Exhausted = true,
+                },
             ]);
         using var watcher = Create(repository.Object);
 
@@ -66,14 +70,13 @@ public sealed class EntryWatcherTests
         var repository = new Mock<IEntryRepository>();
         repository
             .Setup(x => x.GetFinishedAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(
-            [
+            .ReturnsAsync([
                 new Entry
                 {
                     Id = 4,
                     Status = EntryStatus.Failed,
-                    Attempts = 1
-                }
+                    Attempts = 5,
+                },
             ]);
         using var watcher = Create(repository.Object);
 
@@ -87,13 +90,12 @@ public sealed class EntryWatcherTests
 
     private static EntryWatcher Create(IEntryRepository repository)
     {
-        var services = new ServiceCollection()
-            .AddSingleton(repository)
-            .BuildServiceProvider();
+        var services = new ServiceCollection().AddSingleton(repository).BuildServiceProvider();
         return new EntryWatcher(
             services.GetRequiredService<IServiceScopeFactory>(),
             TestOptions.Trap(),
             TimeProvider.System,
-            NullLogger<EntryWatcher>.Instance);
+            NullLogger<EntryWatcher>.Instance
+        );
     }
 }

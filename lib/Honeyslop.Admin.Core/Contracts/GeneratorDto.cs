@@ -10,4 +10,5 @@ public sealed record GeneratorDto(
     int Generated,
     double AverageMs,
     double AverageTokens,
-    DateTimeOffset? LastGeneratedAt);
+    DateTimeOffset? LastGeneratedAt
+);

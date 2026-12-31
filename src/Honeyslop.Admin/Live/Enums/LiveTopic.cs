@@ -7,5 +7,6 @@ public enum LiveTopic
     Outputs,
     Reports,
     Clients,
-    Favorites
+    Favorites,
+    Honeytokens,
 }

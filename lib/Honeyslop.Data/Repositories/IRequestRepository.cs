@@ -16,6 +16,7 @@ public interface IRequestRepository
         string? target,
         RequestOutcome? outcome,
         long? entryId,
+        long? honeytokenId,
         string? method,
         string? userAgent,
         DateTimeOffset? since,
@@ -24,7 +25,8 @@ public interface IRequestRepository
         SortDirection direction,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     Task<int> CountAsync(
         string? clientIp,
@@ -32,12 +34,14 @@ public interface IRequestRepository
         string? target,
         RequestOutcome? outcome,
         long? entryId,
+        long? honeytokenId,
         string? method,
         string? userAgent,
         DateTimeOffset? since,
         DateTimeOffset? until,
         long? afterId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     Task<RequestBucket[]> GetBreakdownAsync(
         string? clientIp,
@@ -45,13 +49,15 @@ public interface IRequestRepository
         string? target,
         RequestOutcome? outcome,
         long? entryId,
+        long? honeytokenId,
         string? method,
         string? userAgent,
         DateTimeOffset? since,
         DateTimeOffset? until,
         RequestDimension dimension,
         int top,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
     Task<ClientActivity[]> GetClientsAsync(
         DateTimeOffset since,
@@ -60,13 +66,23 @@ public interface IRequestRepository
         SortDirection direction,
         int pageNumber,
         int pageSize,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken
+    );
 
-    Task<int> CountClientsAsync(DateTimeOffset since, IReadOnlyCollection<string>? clientIps, CancellationToken cancellationToken);
+    Task<int> CountClientsAsync(
+        DateTimeOffset since,
+        IReadOnlyCollection<string>? clientIps,
+        CancellationToken cancellationToken
+    );
     Task<ClientActivity?> GetClientOrDefaultAsync(string clientIp, CancellationToken cancellationToken);
     Task<long?> GetLogStartAsync(string clientIp, int latest, CancellationToken cancellationToken);
     Task<RequestRecord[]> GetLogAsync(string clientIp, long fromId, int limit, CancellationToken cancellationToken);
-    Task<RequestRecord[]> GetTimingsAsync(IReadOnlyCollection<string> clientIps, long afterId, int limit, CancellationToken cancellationToken);
+    Task<RequestRecord[]> GetTimingsAsync(
+        string clientIp,
+        long afterId,
+        int limit,
+        CancellationToken cancellationToken
+    );
     Task<string[]> GetClientIpsAsync(CancellationToken cancellationToken);
     Task<int> DeleteReceivedBeforeAsync(DateTimeOffset threshold, CancellationToken cancellationToken);
 }

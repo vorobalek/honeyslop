@@ -19,7 +19,8 @@ internal sealed class SmtpMailSender(IOptions<SmtpOptions> options) : IMailSende
             smtp.Host!,
             smtp.Port,
             smtp.StartTls ? SecureSocketOptions.StartTls : SecureSocketOptions.None,
-            cancellationToken);
+            cancellationToken
+        );
         await client.AuthenticateAsync(smtp.Username!, smtp.Password!, cancellationToken);
         await client.SendAsync(message, cancellationToken);
         await client.DisconnectAsync(true, cancellationToken);

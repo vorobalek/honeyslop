@@ -7,10 +7,30 @@ internal sealed class RequestArchiveBuilder(IRequestRepository requestRepository
 {
     private const int BatchSize = 1000;
 
-    public async Task<RequestLogArchive?> BuildAsync(string clientIp, int maxRequests, CancellationToken cancellationToken)
+    public async Task<RequestLogArchive?> BuildAsync(
+        string clientIp,
+        int maxRequests,
+        CancellationToken cancellationToken
+    )
     {
-        var total = await requestRepository.CountAsync(clientIp, null, null, null, null, null, null, null, null, null, cancellationToken);
-        if (total == 0 || await requestRepository.GetLogStartAsync(clientIp, maxRequests, cancellationToken) is not { } fromId)
+        var total = await requestRepository.CountAsync(
+            clientIp,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            cancellationToken
+        );
+        if (
+            total == 0
+            || await requestRepository.GetLogStartAsync(clientIp, maxRequests, cancellationToken) is not { } fromId
+        )
             return null;
 
         var included = Math.Min(total, maxRequests);
@@ -18,7 +38,12 @@ internal sealed class RequestArchiveBuilder(IRequestRepository requestRepository
         using var archive = new RequestArchive(clientIp, total, included);
         while (archive.Count < included)
         {
-            var batch = await requestRepository.GetLogAsync(clientIp, fromId, Math.Min(BatchSize, included - archive.Count), cancellationToken);
+            var batch = await requestRepository.GetLogAsync(
+                clientIp,
+                fromId,
+                Math.Min(BatchSize, included - archive.Count),
+                cancellationToken
+            );
             if (batch.Length == 0)
                 break;
             foreach (var request in batch)
@@ -27,6 +52,8 @@ internal sealed class RequestArchiveBuilder(IRequestRepository requestRepository
             fromId = lastRequestId + 1;
         }
 
-        return archive.Count == 0 ? null : new RequestLogArchive(archive.ToArray(), archive.Count, total, lastRequestId);
+        return archive.Count == 0
+            ? null
+            : new RequestLogArchive(archive.ToArray(), archive.Count, total, lastRequestId);
     }
 }

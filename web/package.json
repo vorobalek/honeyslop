@@ -6,8 +6,9 @@
         "dev": "vite",
         "build": "tsc --noEmit && vite build",
         "build:audit": "vite build --mode audit",
-        "check": "tsc --noEmit && tsc --noEmit -p tests/tsconfig.json && prettier . --check",
-        "prettify": "prettier . --write",
+        "check": "tsc --noEmit && tsc --noEmit -p tests/tsconfig.json && npm run format -- --check",
+        "prettify": "npm run format -- --write",
+        "format": "prettier --config package.json . ../README.md ../docker-compose.yaml ../.github \"../src/*/appsettings*.json\" \"../src/*/Properties/*.json\" \"../tests/visual/*.{mjs,json}\" \"!../tests/visual/package-lock.json\"",
         "audit:renders": "playwright test"
     },
     "dependencies": {
@@ -43,6 +44,17 @@
         "bracketSameLine": false,
         "plugins": [
             "@trivago/prettier-plugin-sort-imports"
+        ],
+        "overrides": [
+            {
+                "files": [
+                    "*.yml",
+                    "*.yaml"
+                ],
+                "options": {
+                    "tabWidth": 2
+                }
+            }
         ]
     }
 }

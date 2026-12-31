@@ -11,7 +11,8 @@ internal static class Trickle
         Func<long, long, Task> writePart,
         TimeSpan remaining,
         TimeProvider timeProvider,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var pauses = (long)Math.Min(length, Math.Ceiling(remaining / LongestPause));
         if (pauses <= 0)

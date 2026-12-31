@@ -14,7 +14,8 @@ internal sealed class VersionsService(
     ILlmClient llmClient,
     IOptions<LlmOptions> llmOptions,
     IAccessGuard access,
-    IServerTimeRepository serverTime) : IVersionsService
+    IServerTimeRepository serverTime
+) : IVersionsService
 {
     public async Task<VersionsDto> GetAsync(CancellationToken cancellationToken)
     {
@@ -25,11 +26,9 @@ internal sealed class VersionsService(
             .Where(x => x.Component == ComponentKind.Migrator || x.SeenAt >= threshold)
             .ToLookup(x => x.Component, x => new ReplicaDto(x.Name, x.Commit));
         var generators = await GetGeneratorsAsync(cancellationToken);
-        return new VersionsDto(
-        [
-            .. Enum
-                .GetValues<ComponentKind>()
-                .Select(x => new ComponentDto(x, x == ComponentKind.Generator ? generators : [.. replicas[x]]))
+        return new VersionsDto([
+            .. Enum.GetValues<ComponentKind>()
+                .Select(x => new ComponentDto(x, x == ComponentKind.Generator ? generators : [.. replicas[x]])),
         ]);
     }
 
@@ -38,7 +37,11 @@ internal sealed class VersionsService(
         if (llmOptions.Value.Urls.Count == 0)
             return [];
         var endpoints = await endpointProvider.GetEndpointsAsync(cancellationToken);
-        return await Task.WhenAll(endpoints.Select(async x =>
-            new ReplicaDto(x.Name, await llmClient.GetCommitAsync(x.Url, cancellationToken))));
+        return await Task.WhenAll(
+            endpoints.Select(async x => new ReplicaDto(
+                x.Name,
+                await llmClient.GetCommitAsync(x.Url, cancellationToken)
+            ))
+        );
     }
 }

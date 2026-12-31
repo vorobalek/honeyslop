@@ -8,4 +8,5 @@ public sealed record RequestsViewDto(
     IReadOnlyDictionary<string, int> Delays,
     IReadOnlyDictionary<string, int> LearnedDelays,
     string[] Favorites,
-    DateTimeOffset AsOf);
+    DateTimeOffset AsOf
+);

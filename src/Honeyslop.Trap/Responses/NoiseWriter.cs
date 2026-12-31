@@ -1,3 +1,5 @@
+using Honeyslop.Data.Responses;
+
 namespace Honeyslop.Trap.Responses;
 
 internal static class NoiseWriter
@@ -7,7 +9,8 @@ internal static class NoiseWriter
         string path,
         TimeSpan remaining,
         TimeProvider timeProvider,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         var response = httpContext.Response;
         var length = new FileInfo(path).Length;
@@ -18,7 +21,8 @@ internal static class NoiseWriter
             (from, count) => response.SendFileAsync(path, from, count, cancellationToken),
             remaining,
             timeProvider,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     public static async Task WriteAsync(HttpContext httpContext, string path, CancellationToken cancellationToken)
@@ -32,8 +36,8 @@ internal static class NoiseWriter
     private static void WriteHead(HttpResponse response, long length)
     {
         response.StatusCode = StatusCodes.Status200OK;
-        response.Headers.ContentEncoding = "gzip";
-        response.ContentType = "text/html; charset=utf-8";
+        foreach (var header in SentResponse.NoiseHeaders)
+            response.Headers[header.Name] = header.Value;
         response.ContentLength = length;
     }
 }

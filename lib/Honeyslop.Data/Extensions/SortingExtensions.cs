@@ -8,10 +8,9 @@ internal static class SortingExtensions
     public static IOrderedQueryable<T> SortBy<T, TKey>(
         this IQueryable<T> query,
         Expression<Func<T, TKey>> key,
-        SortDirection direction)
+        SortDirection direction
+    )
     {
-        return direction == SortDirection.Asc
-            ? query.OrderBy(key)
-            : query.OrderByDescending(key);
+        return direction == SortDirection.Asc ? query.OrderBy(key) : query.OrderByDescending(key);
     }
 }

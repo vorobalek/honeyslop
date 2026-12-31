@@ -9,8 +9,7 @@ internal sealed class ClientWhoisRepository(ApplicationDbContext dbContext) : IC
     public Task<ClientWhois?> GetOrDefaultAsync(string clientIp, CancellationToken cancellationToken)
     {
         return dbContext
-            .ClientWhois
-            .AsNoTracking()
+            .ClientWhois.AsNoTracking()
             .SingleOrDefaultAsync(x => x.ClientIp == clientIp, cancellationToken);
     }
 
@@ -23,7 +22,7 @@ internal sealed class ClientWhoisRepository(ApplicationDbContext dbContext) : IC
         {
             ClientIp = clientIp,
             Info = info,
-            UpdatedAt = now
+            UpdatedAt = now,
         };
         await dbContext.ClientWhois.AddAsync(whois, cancellationToken);
         try
@@ -40,12 +39,10 @@ internal sealed class ClientWhoisRepository(ApplicationDbContext dbContext) : IC
     private Task<int> UpdateAsync(string clientIp, string info, DateTimeOffset now, CancellationToken cancellationToken)
     {
         return dbContext
-            .ClientWhois
-            .Where(x => x.ClientIp == clientIp)
+            .ClientWhois.Where(x => x.ClientIp == clientIp)
             .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(x => x.Info, info)
-                    .SetProperty(x => x.UpdatedAt, now),
-                cancellationToken);
+                setters => setters.SetProperty(x => x.Info, info).SetProperty(x => x.UpdatedAt, now),
+                cancellationToken
+            );
     }
 }

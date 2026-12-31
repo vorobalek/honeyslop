@@ -12,4 +12,5 @@ public sealed record GeneratorsViewDto(
     EntryRowDto[] Queued,
     int TotalSlots,
     int BusySlots,
-    DateTimeOffset AsOf);
+    DateTimeOffset AsOf
+);

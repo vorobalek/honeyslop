@@ -4,4 +4,5 @@ export interface SessionType {
     name: string | null;
     userId: string | null;
     canOperate: boolean;
+    webCommit: string | null;
 }

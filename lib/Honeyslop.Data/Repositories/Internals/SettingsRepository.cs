@@ -12,24 +12,19 @@ internal sealed class SettingsRepository(ApplicationDbContext dbContext) : ISett
     public async Task<Settings> GetAsync(string? userId, CancellationToken cancellationToken)
     {
         var values = await dbContext
-            .Settings
-            .AsNoTracking()
+            .Settings.AsNoTracking()
             .ToDictionaryAsync(x => x.Key, x => x.Value, cancellationToken);
         if (userId is null)
-            return new Settings
-            {
-                Honeyslop = SettingsConverter.ToSettings(values)
-            };
+            return new Settings { Honeyslop = SettingsConverter.ToSettings(values) };
 
         var userValues = await dbContext
-            .UserSettings
-            .AsNoTracking()
+            .UserSettings.AsNoTracking()
             .Where(x => x.UserId == userId)
             .ToDictionaryAsync(x => x.Key, x => x.Value, cancellationToken);
         return new Settings
         {
             Honeyslop = SettingsConverter.ToSettings(values),
-            User = SettingsConverter.ToUserSettings(userId, userValues)
+            User = SettingsConverter.ToUserSettings(userId, userValues),
         };
     }
 
@@ -37,20 +32,20 @@ internal sealed class SettingsRepository(ApplicationDbContext dbContext) : ISett
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await dbContext.LockAsync(ResourceLock.Settings, cancellationToken);
-        var existing = await dbContext
-            .Settings
-            .ToDictionaryAsync(x => x.Key, cancellationToken);
+        var existing = await dbContext.Settings.ToDictionaryAsync(x => x.Key, cancellationToken);
         Apply(
             dbContext.Settings,
             existing,
             SettingsConverter.ToValues(settings),
-            (key, value) => new Setting
-            {
-                Key = key,
-                Value = value,
-                UpdatedAt = now
-            },
-            now);
+            (key, value) =>
+                new Setting
+                {
+                    Key = key,
+                    Value = value,
+                    UpdatedAt = now,
+                },
+            now
+        );
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
@@ -60,21 +55,22 @@ internal sealed class SettingsRepository(ApplicationDbContext dbContext) : ISett
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         await dbContext.LockAsync(ResourceLock.Settings, cancellationToken);
         var existing = await dbContext
-            .UserSettings
-            .Where(x => x.UserId == settings.UserId)
+            .UserSettings.Where(x => x.UserId == settings.UserId)
             .ToDictionaryAsync(x => x.Key, cancellationToken);
         Apply(
             dbContext.UserSettings,
             existing,
             SettingsConverter.ToValues(settings),
-            (key, value) => new UserSetting
-            {
-                UserId = settings.UserId,
-                Key = key,
-                Value = value,
-                UpdatedAt = now
-            },
-            now);
+            (key, value) =>
+                new UserSetting
+                {
+                    UserId = settings.UserId,
+                    Key = key,
+                    Value = value,
+                    UpdatedAt = now,
+                },
+            now
+        );
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
@@ -84,7 +80,8 @@ internal sealed class SettingsRepository(ApplicationDbContext dbContext) : ISett
         Dictionary<string, TRow> existing,
         Dictionary<string, string?> values,
         Func<string, string, TRow> create,
-        DateTimeOffset now)
+        DateTimeOffset now
+    )
         where TRow : class, ISettingRow
     {
         foreach (var (key, value) in values)
