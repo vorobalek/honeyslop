@@ -6,10 +6,12 @@ using Honeyslop.Admin.Core.Enums;
 using Honeyslop.Admin.Core.Services;
 using Honeyslop.Admin.Mcp;
 using Honeyslop.Admin.Mcp.Records;
+using Honeyslop.Admin.Views.Internals;
 using Honeyslop.Common;
 using Honeyslop.Data.Contracts;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
+using Honeyslop.Data.Honeytokens;
 using Honeyslop.Data.Responses;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
@@ -29,6 +31,18 @@ public sealed class RecordToolsTests
     private readonly Mock<IReportsService> _reports = new();
     private readonly Mock<IBlockedContactsService> _contacts = new();
     private readonly Mock<ISettingsService> _settings = new();
+    private readonly Mock<INotedTexts> _texts = new();
+
+    public RecordToolsTests()
+    {
+        var nothing = new TextNotesDto([], []);
+        _texts.Setup(x => x.Note(It.IsAny<string?>())).Returns(nothing);
+        _texts.Setup(x => x.Note(It.IsAny<string?>(), It.IsAny<HoneytokenFields>())).Returns(nothing);
+        _texts.Setup(x => x.NoteTarget(It.IsAny<string>())).Returns(nothing);
+        _texts.Setup(x => x.GetHoneytokensAsync(It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _honeytokens.Setup(x => x.NoteTextsAsync(It.IsAny<long?>(), It.IsAny<long?>(), It.IsAny<CancellationToken>())).ReturnsAsync(_texts.Object);
+        _honeytokens.Setup(x => x.GetFoundAsync(It.IsAny<long>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+    }
 
     [TestMethod]
     [DataRow(EntryRecords.Readable, typeof(EntryRecords.Filters), "All")]
@@ -572,22 +586,76 @@ public sealed class RecordToolsTests
     }
 
     [TestMethod]
-    public async Task GetAsync_Request_ShowsTheResponseItGotAndItsTokens()
+    public async Task GetAsync_Request_ShowsWhatItsPageDoes()
     {
-        var request = new RequestRecord { Id = 3, Method = "GET", Host = "a.example", Target = "/.env", Outcome = RequestOutcome.Hit, ResponseStatus = 200, EntryId = 5 };
+        var request = new RequestRecord
+        {
+            Id = 3, Method = "GET", Host = "a.example", Target = "/.env", Headers = "Accept: */*\nCookie: session=…", Outcome = RequestOutcome.Hit, ResponseStatus = 200, EntryId = 5
+        };
         _requests
             .Setup(x => x.GetAsync(3, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new RequestDetailsDto(request, null, false, new SentResponse(200, [new ResponseHeader { Name = "Server", Value = "nginx" }], "KEY=1"), "session=s3cret"));
-        _honeytokens
-            .Setup(x => x.GetFoundAsync(3, It.IsAny<CancellationToken>()))
-            .ReturnsAsync([new HoneytokenMatchDto(new HoneytokenDto(7, "s3cret", [HoneytokenFields.Body], null, DateTimeOffset.UnixEpoch, false, 1, null), [HoneytokenFields.Cookies])]);
+            .ReturnsAsync(new RequestDetailsDto(request, null, false, new SentResponse(200, [new ResponseHeader { Name = "Server", Value = "nginx" }], "KEY=1"), "session=czNjcmV0LXZhbHVl"));
+        _honeytokens.Setup(x => x.GetFoundAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync([new HoneytokenMatchDto(Token(7, "s3cret-value"), [HoneytokenFields.Cookies])]);
+        _texts
+            .Setup(x => x.Note("session=czNjcmV0LXZhbHVl", HoneytokenFields.Cookies))
+            .Returns(new TextNotesDto([Mark(7)], [new DecodedTextDto([TextEncodingKind.Base64], "s3cret-value", [Mark(7)])]));
+        _texts.Setup(x => x.Note("KEY=1")).Returns(new TextNotesDto([Mark(8)], []));
+        _texts.Setup(x => x.GetHoneytokensAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Token(7, "s3cret-value"), Token(8, "KEY=1")]);
 
         var shown = JsonNode.Parse(await Tools().GetAsync("requests", JsonDocument.Parse("3").RootElement))!;
 
         Assert.AreEqual("KEY=1", (string?)shown["response"]!["body"]);
-        Assert.AreEqual("session=s3cret", (string?)shown["cookies"]);
         Assert.AreEqual("nginx", (string?)shown["response"]!["headers"]!["Server"]);
-        Assert.AreEqual("""[{"id":7,"value":"s3cret","in":["Cookies"]}]""", shown["tokens"]!.ToJsonString());
+        Assert.AreEqual("Accept: */*\nCookie: session=czNjcmV0LXZhbHVl", (string?)shown["headers"]);
+        Assert.AreEqual("""[{"in":"headers.Cookie","from":["Base64"],"text":"s3cret-value"}]""", shown["decoded"]!.ToJsonString());
+        Assert.AreEqual("""[{"id":7,"value":"s3cret-value","in":["Cookies"]},{"id":8,"value":"KEY=1","in":["response.body"]}]""", shown["tokens"]!.ToJsonString());
+    }
+
+    [TestMethod]
+    public async Task GetAsync_Entry_ShowsWhatItsPageDoes()
+    {
+        var entry = new Entry { Id = 5, Method = "GET", Host = "a.example", Target = "/", Status = EntryStatus.Ready, ResponseStatus = 200, ResponseHeaders = [new ResponseHeader { Name = "X-Key", Value = "s3cret%2Dvalue" }] };
+        _entries.Setup(x => x.GetAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(new EntryDetailsDto(entry, new CountryDto("NL", "Netherlands"), true, 5, null, 0, false, DateTimeOffset.UnixEpoch));
+        _texts.Setup(x => x.Note("s3cret%2Dvalue")).Returns(new TextNotesDto([Mark(7)], [new DecodedTextDto([TextEncodingKind.Url], "s3cret-value", [Mark(7)])]));
+        _texts.Setup(x => x.GetHoneytokensAsync(It.IsAny<CancellationToken>())).ReturnsAsync([Token(7, "s3cret-value")]);
+
+        var shown = JsonNode.Parse(await Tools().GetAsync("entries", JsonDocument.Parse("5").RootElement))!;
+
+        Assert.AreEqual("Netherlands", (string?)shown["country"]);
+        Assert.AreEqual("""[{"in":"response.headers.X-Key","from":["Url"],"text":"s3cret-value"}]""", shown["decoded"]!.ToJsonString());
+        Assert.AreEqual("""[{"id":7,"value":"s3cret-value","in":["response.headers.X-Key"]}]""", shown["tokens"]!.ToJsonString());
+    }
+
+    [TestMethod]
+    public async Task GetAsync_Requests_TellWhereTheirTokensAre()
+    {
+        var request = new RequestRecord { Id = 3, ClientIp = "192.0.2.1", Method = "GET", Host = "a.example", Target = "/" };
+        _requests
+            .Setup(x => x.GetPageAsync(It.IsAny<RequestsQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RequestsPageDto(
+                new PagedDto<RequestRecord>([request], 1, 0, 20),
+                new Dictionary<string, CountryDto> { ["192.0.2.1"] = new("NL", "Netherlands") },
+                new Dictionary<string, int>(),
+                new Dictionary<string, int>(),
+                ["192.0.2.1"],
+                new Dictionary<long, RequestHoneytokenDto[]> { [3] = [new RequestHoneytokenDto(7, "s3cret-value", [HoneytokenFields.Query])] },
+                DateTimeOffset.UnixEpoch));
+
+        var listed = await GetAsync(RecordKind.Requests);
+
+        Assert.AreEqual("""{"7":["Query"]}""", Cell(listed, "tokens")!.ToJsonString());
+        Assert.AreEqual("Netherlands", (string?)Cell(listed, "country"));
+        Assert.IsTrue((bool?)Cell(listed, "favorite"));
+    }
+
+    private static HoneytokenDto Token(long id, string value)
+    {
+        return new HoneytokenDto(id, value, [HoneytokenFields.Body], null, DateTimeOffset.UnixEpoch, false, 1, null);
+    }
+
+    private static TextMarkDto Mark(long honeytokenId)
+    {
+        return new TextMarkDto(0, 5, [new TextHitDto(honeytokenId, [], null)]);
     }
 
     private async Task<JsonNode> GetAsync(RecordKind what, string? filter = null, string? sort = null, int limit = RecordQuery.DefaultLimit, int page = 0)
@@ -602,11 +670,21 @@ public sealed class RecordToolsTests
 
     private RecordTools Tools()
     {
+        var views = new ViewBuilder(
+            _entries.Object,
+            _requests.Object,
+            _clients.Object,
+            _reports.Object,
+            _contacts.Object,
+            Mock.Of<IGeneratorsService>(),
+            Mock.Of<IVersionsService>(),
+            _honeytokens.Object,
+            _settings.Object);
         return new RecordTools(
         [
-            new EntryRecords(_entries.Object),
+            new EntryRecords(_entries.Object, views),
             new ClientRecords(_clients.Object),
-            new RequestRecords(_requests.Object, _honeytokens.Object),
+            new RequestRecords(_requests.Object, _honeytokens.Object, views),
             new TokenRecords(_honeytokens.Object),
             new ReportRecords(_reports.Object, _clients.Object),
             new ContactRecords(_contacts.Object, _reports.Object),

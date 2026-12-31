@@ -41,14 +41,14 @@ public sealed class ReportRecords(IReportsService reportsService, IClientsServic
 
         query.EnsureOnly(sort: true, page: true);
         var page = await reportsService.GetPageAsync(new ReportsQuery(RecordTable.Sort(query.Sort, Columns), query.Page, query.Limit), cancellationToken);
-        return RecordTable.From(page.Reports, Row);
+        return RecordTable.From(page.Reports, x => Row(x, page.Countries.GetValueOrDefault(x.ClientIp), page.Favorites.Contains(x.ClientIp)));
     }
 
     public async Task<object> GetAsync(string[] ids, CancellationToken cancellationToken)
     {
         if (ids.FirstOrDefault(x => !long.TryParse(x, out _) && IPAddress.TryParse(x, out _)) is { } ip)
             throw new MalformedCallException($"filter ids are the numbers of reports here. For what a report on {ip} would say give it as id, one IP at a time.");
-        return await RecordTable.FromAsync(ids, async id => await reportsService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details ? Row(details.Report) : null);
+        return await RecordTable.FromAsync(ids, async id => await reportsService.GetAsync(RecordJson.ReadId(id), cancellationToken) is { } details ? Row(details.Report, details.Country, details.Favorite) : null);
     }
 
     public async Task<object> SetAsync(RecordChange change, CancellationToken cancellationToken)
@@ -71,13 +71,15 @@ public sealed class ReportRecords(IReportsService reportsService, IClientsServic
         return outcomes;
     }
 
-    private static Dictionary<string, object?> Row(ReportDto x)
+    private static Dictionary<string, object?> Row(ReportDto x, CountryDto? country, bool favorite)
     {
         return new Dictionary<string, object?>
         {
             ["id"] = x.Id,
             ["created"] = RecordTable.Time(x.CreatedAt),
             ["client"] = x.ClientIp,
+            ["country"] = country?.Name,
+            ["favorite"] = favorite ? true : null,
             ["to"] = string.Join(", ", x.Recipients),
             ["state"] = x.State,
             ["attempts"] = x.Attempts,

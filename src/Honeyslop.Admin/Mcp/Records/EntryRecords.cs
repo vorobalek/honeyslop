@@ -4,15 +4,16 @@ using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Enums;
 using Honeyslop.Admin.Core.Extensions;
 using Honeyslop.Admin.Core.Services;
+using Honeyslop.Admin.Views;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using ModelContextProtocol;
 
 namespace Honeyslop.Admin.Mcp.Records;
 
-public sealed class EntryRecords(IEntriesService entriesService) : IRecords
+public sealed class EntryRecords(IEntriesService entriesService, IViewBuilder views) : IRecords
 {
-    internal const string Readable = "entries: cached responses. filter host, path, state Queued|Generating|Ready|Failed|Expired. Expired ones only show with that state";
+    internal const string Readable = "entries: cached responses. filter host, path, state Queued|Generating|Ready|Failed|Expired. Expired ones only show with that state. By id also with its honeytokens and with what is encoded in its texts decoded";
 
     internal const string Writable =
         """
@@ -108,7 +109,7 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
 
     internal static Dictionary<string, object?> Row(Entry entry)
     {
-        return new Dictionary<string, object?>
+        var row = new Dictionary<string, object?>
         {
             ["id"] = entry.Id,
             ["state"] = entry.State,
@@ -122,8 +123,16 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
             ["lastHit"] = RecordTable.Time(entry.LastHitAt),
             ["error"] = entry.Error,
             ["delayMs"] = entry.ResponseDelayMilliseconds,
-            ["noise"] = entry.Noise
+            ["noise"] = entry.Noise,
+            ["created"] = RecordTable.Time(entry.CreatedAt)
         };
+        if (entry.Status != EntryStatus.Pending)
+            return row;
+        row["requested"] = RecordTable.Time(entry.RequestedAt);
+        row["claimed"] = RecordTable.Time(entry.ClaimedAt);
+        row["generator"] = entry.Generator;
+        row["attempts"] = entry.Attempts;
+        return row;
     }
 
     private async Task<object> ExpireAsync(RecordChange change, CancellationToken cancellationToken)
@@ -211,13 +220,19 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
 
     private async Task<object> GetOneAsync(long id, CancellationToken cancellationToken)
     {
-        var details = await entriesService.GetAsync(id, cancellationToken) ?? throw new McpException($"There is no entry {id}.");
-        var entry = details.Entry;
+        var view = await views.GetEntryAsync(id, cancellationToken) ?? throw new McpException($"There is no entry {id}.");
+        var entry = view.Entry;
+        var notes = new RecordNotes()
+            .Add("host", view.Notes.Host)
+            .Add("path", view.Notes.Target)
+            .Add("requestHeaders", view.Notes.RequestHeaders)
+            .Add("requestBody", view.Notes.RequestBody)
+            .Add(entry.ResponseHeaders, view.Notes.Response);
         return new
         {
             entry.Id,
             entry.State,
-            CurrentId = details.CurrentId == entry.Id ? null : details.CurrentId,
+            CurrentId = view.CurrentId == entry.Id ? null : view.CurrentId,
             Static = entry.ForStatic ? true : (bool?)null,
             entry.Method,
             entry.Host,
@@ -233,17 +248,23 @@ public sealed class EntryRecords(IEntriesService entriesService) : IRecords
                     Headers = entry.ResponseHeaders.GroupBy(x => x.Name).ToDictionary(x => x.Key, x => string.Join(", ", x.Select(y => y.Value))),
                     Body = entry.ResponseBody
                 },
-            details.Output,
+            Decoded = notes.Decoded(),
+            Tokens = notes.Tokens(view.Honeytokens, []),
+            view.Output,
             DelayMs = entry.ResponseDelayMilliseconds,
             entry.Noise,
             entry.Hits,
             LastHit = RecordTable.Time(entry.LastHitAt),
             FirstClient = entry.ClientIp,
+            Country = view.Country?.Name,
+            Favorite = view.Favorite ? true : (bool?)null,
             entry.UserAgent,
             entry.Attempts,
             Exhausted = entry.Exhausted ? true : (bool?)null,
             entry.Error,
             entry.ClaimedBy,
+            Claimed = RecordTable.Time(entry.ClaimedAt),
+            Requested = RecordTable.Time(entry.RequestedAt),
             entry.Model,
             entry.Generator,
             entry.PromptTokens,
