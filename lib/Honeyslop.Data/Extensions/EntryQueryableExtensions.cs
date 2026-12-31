@@ -92,8 +92,11 @@ internal static class EntryQueryableExtensions
 
             if (!string.IsNullOrWhiteSpace(method))
             {
-                var upperMethod = method.Trim().ToUpperInvariant();
-                query = query.Where(x => x.Method == upperMethod);
+                // Several are separated by commas. The log keeps the method as it was sent.
+                var methods = method
+                    .ToUpperInvariant()
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                query = query.Where(x => methods.Contains(x.Method.ToUpper()));
             }
 
             if (!string.IsNullOrWhiteSpace(userAgent))

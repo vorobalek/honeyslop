@@ -7,6 +7,7 @@ export type FilterValues = Record<string, string>;
 
 export type AutoFilter = {
     formKey: number;
+    schedule: (form: HTMLFormElement) => void;
     onInput: (event: FormEvent<HTMLFormElement>) => void;
     onChange: (event: ChangeEvent<HTMLFormElement>) => void;
     onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -45,13 +46,17 @@ export function useAutoFilter(path: string, applied: FilterValues): AutoFilter {
         navigate(href(path, { ...currentSorting(), ...values }), { replace: true });
     };
 
+    const schedule = (form: HTMLFormElement) => {
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => apply(form), FILTER_DELAY);
+    };
+
     return {
         formKey,
+        schedule,
         onInput: (event) => {
             if (!(event.target instanceof HTMLInputElement)) return;
-            const form = event.currentTarget;
-            window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => apply(form), FILTER_DELAY);
+            schedule(event.currentTarget);
         },
         onChange: (event) => {
             if (event.target instanceof HTMLSelectElement) apply(event.currentTarget);

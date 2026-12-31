@@ -19,6 +19,26 @@ export const ENTRY_ORIGIN_LABELS: Record<EntryOriginType, string> = {
     Unknown: 'not recorded',
 };
 
+// Those of HTTP, then those of WebDAV.
+export const LOGGED_METHODS: readonly string[] = [
+    'GET',
+    'HEAD',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+    'OPTIONS',
+    'CONNECT',
+    'TRACE',
+    'PROPFIND',
+    'PROPPATCH',
+    'MKCOL',
+    'COPY',
+    'MOVE',
+    'LOCK',
+    'UNLOCK',
+];
+
 export const REQUEST_OUTCOMES: readonly RequestOutcomeType[] = [
     'Hit',
     'Generated',

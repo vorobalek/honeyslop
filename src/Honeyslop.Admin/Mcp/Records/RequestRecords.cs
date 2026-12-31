@@ -17,7 +17,7 @@ public sealed class RequestRecords(
 ) : IRecords
 {
     internal const string Readable = """
-        requests: the log. filter client, host, path, method, userAgent, outcome Hit|Generated|Fallback|Static|Abandoned|Error|Waiting|Noise, entry, token, since, until. tokens: the ids of its honeytokens and where they are. By id also with the response as it was sent, and with what is encoded in its texts decoded
+        requests: the log. filter client, host, path, method GET or several GET,POST, userAgent, outcome Hit|Generated|Fallback|Static|Abandoned|Error|Waiting|Noise, entry, token, since, until. tokens: the ids of its honeytokens and where they are. By id also with the response as it was sent, and with what is encoded in its texts decoded
          by counts them in groups, largest first
         """;
 

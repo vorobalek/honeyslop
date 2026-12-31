@@ -15,7 +15,6 @@ type RequestsTableRowProps = {
     delay: number | undefined;
     learned: boolean;
     favorite: boolean;
-    marked: boolean;
     selection: SelectionStore;
     canOperate: boolean;
 };
@@ -26,7 +25,6 @@ const RequestsTableRow: React.FC<RequestsTableRowProps> = ({
     delay,
     learned,
     favorite,
-    marked,
     selection,
     canOperate,
 }) => (
@@ -41,7 +39,7 @@ const RequestsTableRow: React.FC<RequestsTableRowProps> = ({
         </td>
         <td className='time'>
             <Link to={`/requests/${request.id}`}>{display(request.receivedAt)}</Link>
-            {marked && request.honeytokens.length > 0 && <HoneytokenSign honeytokens={request.honeytokens} />}
+            {request.honeytokens.length > 0 && <HoneytokenSign honeytokens={request.honeytokens} />}
         </td>
         <td className='mono'>
             <ClientIp

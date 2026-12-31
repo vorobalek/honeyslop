@@ -531,6 +531,50 @@ public sealed class RequestRepositoryTests : DatabaseTests
         Assert.AreEqual(2, window);
     }
 
+    [TestMethod]
+    public async Task GetPageAsync_FiltersByAnyOfTheMethodsInAnyCase()
+    {
+        var clientIp = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
+        var now = DateTimeOffset.UtcNow;
+        var lower = Record(clientIp, "a.example.test", "/lower", now.AddMinutes(-2), RequestOutcome.Static);
+        lower.Method = "propfind";
+        var upper = Record(clientIp, "a.example.test", "/upper", now.AddMinutes(-1), RequestOutcome.Static);
+        upper.Method = "PROPFIND";
+        var post = Record(clientIp, "a.example.test", "/post", now, RequestOutcome.Static);
+        post.Method = "POST";
+        await using (var scope = Database.CreateScope())
+        {
+            await scope
+                .ServiceProvider.GetRequiredService<IRequestRepository>()
+                .AddRangeAsync(
+                    [lower, upper, post, Record(clientIp, "a.example.test", "/get", now, RequestOutcome.Static)],
+                    CancellationToken.None
+                );
+        }
+
+        await using var readScope = Database.CreateScope();
+        var repository = readScope.ServiceProvider.GetRequiredService<IRequestRepository>();
+        var page = await repository.GetPageAsync(
+            clientIp,
+            null,
+            null,
+            null,
+            null,
+            null,
+            " PropFind , post",
+            null,
+            null,
+            null,
+            RequestOrder.ReceivedAt,
+            SortDirection.Desc,
+            0,
+            10,
+            CancellationToken.None
+        );
+
+        CollectionAssert.AreEqual(new[] { "/post", "/upper", "/lower" }, page.Select(x => x.Target).ToArray());
+    }
+
     private static RequestRecord Record(
         string clientIp,
         string host,

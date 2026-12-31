@@ -4,6 +4,7 @@ import { useWatch } from '../../hooks/useWatch';
 import { useWatchPresence } from '../../hooks/useWatched';
 import { REQUEST_COLUMNS, REQUEST_OUTCOMES } from '../../lib/constants';
 import { oneOf, pageParam, sortingParam, textParam } from '../../lib/listQuery';
+import { methodsOf, methodsValue } from '../../lib/requests';
 import Link from '../Common/Link';
 import PageNotice from '../Common/PageNotice';
 import Presence from '../Common/Presence';
@@ -21,8 +22,9 @@ type ClientPageProps = {
 const ClientPage: React.FC<ClientPageProps> = ({ ip }) => {
     useTitle(ip);
     const query = useQuery();
-    const { host, target, outcome, sorting, page } = useMemo(
+    const { method, host, target, outcome, sorting, page } = useMemo(
         () => ({
+            method: methodsValue(methodsOf(textParam(query, 'Method'))),
             host: textParam(query, 'Host'),
             target: textParam(query, 'Target'),
             outcome: oneOf(query, 'Outcome', REQUEST_OUTCOMES),
@@ -35,15 +37,19 @@ const ClientPage: React.FC<ClientPageProps> = ({ ip }) => {
     const filter = useMemo(
         () => ({
             clientIp: ip,
+            method: method || null,
             host: host || null,
             target: target || null,
             outcome,
             entryId: null,
             honeytokenId: null,
         }),
-        [ip, host, target, outcome],
+        [ip, method, host, target, outcome],
     );
-    const links = useMemo(() => ({ Host: host, Target: target, Outcome: outcome }), [host, target, outcome]);
+    const links = useMemo(
+        () => ({ Method: method, Host: host, Target: target, Outcome: outcome }),
+        [method, host, target, outcome],
+    );
     const watch = useWatch({ view: 'client', ip });
     const presence = useWatchPresence(watch);
 
@@ -63,6 +69,7 @@ const ClientPage: React.FC<ClientPageProps> = ({ ip }) => {
                 path={path}
                 clientIp={ip}
                 clientIpLocked
+                method={method}
                 host={host}
                 target={target}
                 outcome={outcome}

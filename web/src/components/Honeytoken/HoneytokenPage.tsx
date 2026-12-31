@@ -3,6 +3,7 @@ import { useWatch } from '../../hooks/useWatch';
 import { useWatchPresence } from '../../hooks/useWatched';
 import { REQUEST_COLUMNS, REQUEST_OUTCOMES } from '../../lib/constants';
 import { oneOf, pageParam, sortingParam, textParam } from '../../lib/listQuery';
+import { methodsOf, methodsValue } from '../../lib/requests';
 import Link from '../Common/Link';
 import PageNotice from '../Common/PageNotice';
 import Presence from '../Common/Presence';
@@ -17,9 +18,10 @@ type HoneytokenPageProps = {
 
 const HoneytokenPage: React.FC<HoneytokenPageProps> = ({ id }) => {
     const query = useQuery();
-    const { clientIp, host, target, outcome, sorting, page } = useMemo(
+    const { clientIp, method, host, target, outcome, sorting, page } = useMemo(
         () => ({
             clientIp: textParam(query, 'ClientIp'),
+            method: methodsValue(methodsOf(textParam(query, 'Method'))),
             host: textParam(query, 'Host'),
             target: textParam(query, 'Target'),
             outcome: oneOf(query, 'Outcome', REQUEST_OUTCOMES),
@@ -32,17 +34,18 @@ const HoneytokenPage: React.FC<HoneytokenPageProps> = ({ id }) => {
     const filter = useMemo(
         () => ({
             clientIp: clientIp || null,
+            method: method || null,
             host: host || null,
             target: target || null,
             outcome,
             entryId: null,
             honeytokenId: id,
         }),
-        [id, clientIp, host, target, outcome],
+        [id, clientIp, method, host, target, outcome],
     );
     const links = useMemo(
-        () => ({ ClientIp: clientIp, Host: host, Target: target, Outcome: outcome }),
-        [clientIp, host, target, outcome],
+        () => ({ ClientIp: clientIp, Method: method, Host: host, Target: target, Outcome: outcome }),
+        [clientIp, method, host, target, outcome],
     );
     const watch = useWatch({ view: 'honeytoken', id });
     const presence = useWatchPresence(watch);
@@ -60,6 +63,7 @@ const HoneytokenPage: React.FC<HoneytokenPageProps> = ({ id }) => {
                 path={path}
                 clientIp={clientIp}
                 clientIpLocked={false}
+                method={method}
                 host={host}
                 target={target}
                 outcome={outcome}
