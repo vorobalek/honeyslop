@@ -34,11 +34,11 @@ internal sealed partial class EntriesService(
         await access.EnsureCanReadAsync(cancellationToken);
         var page = Math.Max(0, query.Page);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
-        var (host, target, state) = query.Filter;
+        var (host, target, state, origin) = query.Filter;
         var (order, direction) = query.Sort.ToOrder();
         var totals = await entryRepository.GetTotalsAsync(cancellationToken);
-        var total = await entryRepository.CountAsync(host, target, state, cancellationToken);
-        var entries = await entryRepository.GetPageAsync(host, target, state, order, direction, page, query.PageSize, cancellationToken);
+        var total = await entryRepository.CountAsync(host, target, state, origin, cancellationToken);
+        var entries = await entryRepository.GetPageAsync(host, target, state, origin, order, direction, page, query.PageSize, cancellationToken);
         return new EntriesPageDto(totals, new PagedDto<Entry>(entries, total, page, query.PageSize), asOf);
     }
 
@@ -92,7 +92,7 @@ internal sealed partial class EntriesService(
     public async Task<int> ExpireMatchingAsync(EntryFilter filter, CancellationToken cancellationToken)
     {
         access.EnsureCanOperate();
-        return await entryRepository.ExpireMatchingAsync(filter.Host, filter.Target, filter.State, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
+        return await entryRepository.ExpireMatchingAsync(filter.Host, filter.Target, filter.State, filter.Origin, await serverTime.GetNowAsync(cancellationToken), cancellationToken);
     }
 
     public async Task<EntryChangeDto> RegenerateAsync(

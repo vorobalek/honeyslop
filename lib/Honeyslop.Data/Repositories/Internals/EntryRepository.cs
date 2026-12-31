@@ -345,6 +345,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
         string? host,
         string? target,
         EntryState? state,
+        EntryOrigin? origin,
         EntryOrder order,
         SortDirection direction,
         int pageNumber,
@@ -354,7 +355,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
         var query = dbContext
             .Entries
             .AsNoTracking()
-            .FilterBy(host, target, state);
+            .FilterBy(host, target, state, origin);
         query = order switch
         {
             EntryOrder.Status => query.SortBy(x => x.Status, direction).ThenByDescending(x => x.Id),
@@ -373,11 +374,11 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
             .ToArrayAsync(cancellationToken);
     }
 
-    public Task<int> CountAsync(string? host, string? target, EntryState? state, CancellationToken cancellationToken)
+    public Task<int> CountAsync(string? host, string? target, EntryState? state, EntryOrigin? origin, CancellationToken cancellationToken)
     {
         return dbContext
             .Entries
-            .FilterBy(host, target, state)
+            .FilterBy(host, target, state, origin)
             .CountAsync(cancellationToken);
     }
 
@@ -453,11 +454,11 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
             .ExpireAsync(now, cancellationToken);
     }
 
-    public Task<int> ExpireMatchingAsync(string? host, string? target, EntryState? state, DateTimeOffset now, CancellationToken cancellationToken)
+    public Task<int> ExpireMatchingAsync(string? host, string? target, EntryState? state, EntryOrigin? origin, DateTimeOffset now, CancellationToken cancellationToken)
     {
         return dbContext
             .Entries
-            .FilterBy(host, target, state)
+            .FilterBy(host, target, state, origin)
             .ExpireAsync(now, cancellationToken);
     }
 

@@ -73,18 +73,19 @@ public interface IEntryRepository
         string? host,
         string? target,
         EntryState? state,
+        EntryOrigin? origin,
         EntryOrder order,
         SortDirection direction,
         int pageNumber,
         int pageSize,
         CancellationToken cancellationToken);
 
-    Task<int> CountAsync(string? host, string? target, EntryState? state, CancellationToken cancellationToken);
+    Task<int> CountAsync(string? host, string? target, EntryState? state, EntryOrigin? origin, CancellationToken cancellationToken);
     Task<EntryTotals> GetTotalsAsync(CancellationToken cancellationToken);
     Task<DateTimeOffset?> GetOldestQueuedAtAsync(CancellationToken cancellationToken);
     Task<GeneratorActivity[]> GetGeneratorActivityAsync(DateTimeOffset since, CancellationToken cancellationToken);
     Task<int> ExpireAsync(IReadOnlyCollection<long> ids, DateTimeOffset now, CancellationToken cancellationToken);
-    Task<int> ExpireMatchingAsync(string? host, string? target, EntryState? state, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<int> ExpireMatchingAsync(string? host, string? target, EntryState? state, EntryOrigin? origin, DateTimeOffset now, CancellationToken cancellationToken);
     Task<int> ExpireUnusedSinceAsync(DateTimeOffset threshold, DateTimeOffset now, CancellationToken cancellationToken);
     Task<int> ExpireGeneratedBeforeAsync(DateTimeOffset threshold, DateTimeOffset now, CancellationToken cancellationToken);
     Task<int> DeleteExpiredUnreferencedAsync(DateTimeOffset expiredBefore, long? keptId, CancellationToken cancellationToken);

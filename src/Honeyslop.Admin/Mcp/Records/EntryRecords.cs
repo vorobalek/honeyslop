@@ -13,7 +13,7 @@ namespace Honeyslop.Admin.Mcp.Records;
 
 public sealed class EntryRecords(IEntriesService entriesService, IViewBuilder views) : IRecords
 {
-    internal const string Readable = "entries: cached responses. filter host, path, state Queued|Generating|Ready|Failed|Expired. Expired ones only show with that state. By id also with its honeytokens and with what is encoded in its texts decoded";
+    internal const string Readable = "entries: cached responses. filter host, path, state Queued|Generating|Ready|Failed|Expired, origin Written by a person|Guided, by the model with a comment|Generated, by the model alone. Expired ones only show with that state. By id also with its honeytokens and with what is encoded in its texts decoded";
 
     internal const string Writable =
         """
@@ -286,7 +286,7 @@ public sealed class EntryRecords(IEntriesService entriesService, IViewBuilder vi
         var filters = RecordJson.Read<Filters>(json, "filter");
         var filter = filters.ToFilter();
         if (filter.IsEmpty != filters.All)
-            throw new MalformedCallException("Filter by host, path or state, by ids, or by {\"all\": true} alone for every entry.");
+            throw new MalformedCallException("Filter by host, path, state or origin, by ids, or by {\"all\": true} alone for every entry.");
         return filter;
     }
 
@@ -300,11 +300,12 @@ public sealed class EntryRecords(IEntriesService entriesService, IViewBuilder vi
         public string? Host { get; init; }
         public string? Path { get; init; }
         public EntryState? State { get; init; }
+        public EntryOrigin? Origin { get; init; }
         public bool All { get; init; }
 
         public EntryFilter ToFilter()
         {
-            return new EntryFilter(Host, Path, State);
+            return new EntryFilter(Host, Path, State, Origin);
         }
     }
 

@@ -9,7 +9,7 @@ internal static class EntryQueryableExtensions
 {
     extension(IQueryable<Entry> query)
     {
-        public IQueryable<Entry> FilterBy(string? host, string? target, EntryState? state)
+        public IQueryable<Entry> FilterBy(string? host, string? target, EntryState? state, EntryOrigin? origin)
         {
             if (!string.IsNullOrWhiteSpace(host))
             {
@@ -33,7 +33,13 @@ internal static class EntryQueryableExtensions
                 _ => query.Where(x => x.Status != EntryStatus.Expired)
             };
 
-            return query;
+            return origin switch
+            {
+                EntryOrigin.Written => query.Where(x => x.ResponseStatus != null && x.Model == null && x.Generator == null),
+                EntryOrigin.Guided => query.Where(x => x.Guidance != null && (x.ResponseStatus == null || x.Model != null || x.Generator != null)),
+                EntryOrigin.Generated => query.Where(x => x.Guidance == null && (x.ResponseStatus == null || x.Model != null || x.Generator != null)),
+                _ => query
+            };
         }
 
         public Task<int> ExpireAsync(DateTimeOffset now, CancellationToken cancellationToken)

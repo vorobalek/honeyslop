@@ -1,5 +1,6 @@
 import { ClientColumnType } from '../types/clientColumnType';
 import { EntryColumnType } from '../types/entryColumnType';
+import { EntryOriginType } from '../types/entryOriginType';
 import { EntryStateType } from '../types/entryStateType';
 import { HoneytokenColumnType } from '../types/honeytokenColumnType';
 import { ReportColumnType } from '../types/reportColumnType';
@@ -7,6 +8,8 @@ import { RequestColumnType } from '../types/requestColumnType';
 import { RequestOutcomeType } from '../types/requestOutcomeType';
 
 export const ENTRY_STATES: readonly EntryStateType[] = ['Queued', 'Generating', 'Ready', 'Failed', 'Expired'];
+
+export const ENTRY_ORIGINS: readonly EntryOriginType[] = ['Written', 'Guided', 'Generated'];
 
 export const REQUEST_OUTCOMES: readonly RequestOutcomeType[] = [
     'Hit',
