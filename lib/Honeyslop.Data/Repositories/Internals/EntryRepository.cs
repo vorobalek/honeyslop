@@ -334,8 +334,8 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
     public Task<Entry[]> GetPageAsync(
         string? host,
         string? target,
-        EntryState? state,
-        EntryOrigin? origin,
+        IReadOnlyCollection<EntryState>? states,
+        IReadOnlyCollection<EntryOrigin>? origins,
         long? honeytokenId,
         EntryOrder order,
         SortDirection direction,
@@ -344,7 +344,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
         CancellationToken cancellationToken
     )
     {
-        var query = Having(honeytokenId).AsNoTracking().FilterBy(host, target, state, origin);
+        var query = Having(honeytokenId).AsNoTracking().FilterBy(host, target, states, origins);
         query = order switch
         {
             EntryOrder.Status => query.SortBy(x => x.Status, direction).ThenByDescending(x => x.Id),
@@ -369,13 +369,13 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
     public Task<int> CountAsync(
         string? host,
         string? target,
-        EntryState? state,
-        EntryOrigin? origin,
+        IReadOnlyCollection<EntryState>? states,
+        IReadOnlyCollection<EntryOrigin>? origins,
         long? honeytokenId,
         CancellationToken cancellationToken
     )
     {
-        return Having(honeytokenId).FilterBy(host, target, state, origin).CountAsync(cancellationToken);
+        return Having(honeytokenId).FilterBy(host, target, states, origins).CountAsync(cancellationToken);
     }
 
     public async Task<EntryTotals> GetTotalsAsync(CancellationToken cancellationToken)
@@ -442,14 +442,14 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
     public Task<int> ExpireMatchingAsync(
         string? host,
         string? target,
-        EntryState? state,
-        EntryOrigin? origin,
+        IReadOnlyCollection<EntryState>? states,
+        IReadOnlyCollection<EntryOrigin>? origins,
         long? honeytokenId,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
     {
-        return Having(honeytokenId).FilterBy(host, target, state, origin).ExpireAsync(now, cancellationToken);
+        return Having(honeytokenId).FilterBy(host, target, states, origins).ExpireAsync(now, cancellationToken);
     }
 
     public Task<int> ExpireUnusedSinceAsync(

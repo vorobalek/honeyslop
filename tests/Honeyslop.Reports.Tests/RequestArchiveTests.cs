@@ -107,7 +107,7 @@ public sealed class RequestArchiveTests
                     It.IsAny<string?>(),
                     It.IsAny<string?>(),
                     It.IsAny<string?>(),
-                    It.IsAny<RequestOutcome?>(),
+                    It.IsAny<IReadOnlyCollection<RequestOutcome>?>(),
                     It.IsAny<long?>(),
                     It.IsAny<long?>(),
                     It.IsAny<string?>(),

@@ -2,8 +2,9 @@ import { useQuery } from '../../hooks/useLocation';
 import { useSession } from '../../hooks/useSession';
 import { useWatch } from '../../hooks/useWatch';
 import { useWatchPresence } from '../../hooks/useWatched';
-import { ENTRY_COLUMNS, ENTRY_ORIGINS, ENTRY_STATES } from '../../lib/constants';
-import { listPath, oneOf, ownQuery, pageParam, sortingParam, textParam } from '../../lib/listQuery';
+import { ENTRY_COLUMNS } from '../../lib/constants';
+import { choiceParam, ORIGIN_CHOICE, STATE_CHOICE } from '../../lib/filterChoices';
+import { listPath, ownQuery, pageParam, sortingParam, textParam } from '../../lib/listQuery';
 import { createSelectionStore } from '../../lib/selectionStore';
 import { EntriesViewType } from '../../types/entriesViewType';
 import ListPager from '../Common/ListPager';
@@ -31,14 +32,20 @@ const EntriesPanel: React.FC<EntriesPanelProps> = ({ path: pagePath, prefix = ''
         return {
             host: textParam(own, 'Host'),
             target: textParam(own, 'Target'),
-            state: oneOf(own, 'State', ENTRY_STATES),
-            origin: canOperate ? oneOf(own, 'Origin', ENTRY_ORIGINS) : null,
+            state: choiceParam(own, STATE_CHOICE),
+            origin: canOperate ? choiceParam(own, ORIGIN_CHOICE) : '',
             sorting: sortingParam(own, ENTRY_COLUMNS),
             page: pageParam(own),
         };
     }, [query, prefix, canOperate]);
     const filter = useMemo(
-        () => ({ host: host || null, target: target || null, state, origin, honeytokenId }),
+        () => ({
+            host: host || null,
+            target: target || null,
+            state: state || null,
+            origin: origin || null,
+            honeytokenId,
+        }),
         [host, target, state, origin, honeytokenId],
     );
     const links = useMemo(

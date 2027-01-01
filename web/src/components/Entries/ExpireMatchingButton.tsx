@@ -22,10 +22,12 @@ const ExpireMatchingButton: React.FC<ExpireMatchingButtonProps> = ({ watch, filt
     const { canOperate } = useSession();
     const total = useWatched(watch, (view) => view.entries.total);
     if (total === 0 || filter.state === 'Expired') return null;
+    // The total counts the expired entries the filter also lists, and there is nothing to expire in them.
+    const counted = filter.state?.split(',').includes('Expired') ? '' : `${total} `;
     const expire = async (event: FormEvent) => {
         event.preventDefault();
         const which = filter.honeytokenId === null ? 'matching' : 'with this honeytoken that match';
-        if (!(await confirmAction({ question: `Expire all ${total} entries ${which} the filter?` }))) return;
+        if (!(await confirmAction({ question: `Expire all ${counted}entries ${which} the filter?` }))) return;
         const count = await invokeHub<number>('expireMatching', filter);
         navigate(firstPageHref(prefix), { replace: true });
         postNotice(expiredNotice(count));
@@ -38,7 +40,7 @@ const ExpireMatchingButton: React.FC<ExpireMatchingButtonProps> = ({ watch, filt
                 disabled={!canOperate}
                 title={canOperate ? undefined : 'Sign in to expire entries'}
             >
-                {`Expire ${total} matching`}
+                {`Expire ${counted}matching`}
             </button>
         </form>
     );

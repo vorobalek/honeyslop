@@ -642,8 +642,8 @@ public sealed class EntriesServiceTests
                 x.ExpireMatchingAsync(
                     "a.example",
                     "/.env",
-                    EntryState.Ready,
-                    EntryOrigin.Generated,
+                    new AnyOf<EntryState>(EntryState.Queued, EntryState.Ready),
+                    new AnyOf<EntryOrigin>(EntryOrigin.Generated, EntryOrigin.Fixed),
                     9,
                     Now,
                     It.IsAny<CancellationToken>()
@@ -653,7 +653,13 @@ public sealed class EntriesServiceTests
 
         var expired = await Service(Viewers.Operator)
             .ExpireMatchingAsync(
-                new EntryFilter("a.example", "/.env", EntryState.Ready, EntryOrigin.Generated, 9),
+                new EntryFilter(
+                    "a.example",
+                    "/.env",
+                    new AnyOf<EntryState>(EntryState.Ready, EntryState.Queued),
+                    new AnyOf<EntryOrigin>(EntryOrigin.Fixed, EntryOrigin.Generated),
+                    9
+                ),
                 CancellationToken.None
             );
 
@@ -670,7 +676,9 @@ public sealed class EntriesServiceTests
     [TestMethod]
     public async Task GetPageAsync_GuestFiltersByOrigin_IsDenied()
     {
-        var query = new EntriesQuery(new EntryFilter(Origin: EntryOrigin.Written));
+        var query = new EntriesQuery(
+            new EntryFilter(Origin: new AnyOf<EntryOrigin>(EntryOrigin.Written, EntryOrigin.Fixed))
+        );
 
         await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
             Service(new ViewerDto(null, null, false)).GetPageAsync(query, CancellationToken.None)

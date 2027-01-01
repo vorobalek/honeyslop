@@ -74,8 +74,8 @@ public interface IEntryRepository
     Task<Entry[]> GetPageAsync(
         string? host,
         string? target,
-        EntryState? state,
-        EntryOrigin? origin,
+        IReadOnlyCollection<EntryState>? states,
+        IReadOnlyCollection<EntryOrigin>? origins,
         long? honeytokenId,
         EntryOrder order,
         SortDirection direction,
@@ -87,8 +87,8 @@ public interface IEntryRepository
     Task<int> CountAsync(
         string? host,
         string? target,
-        EntryState? state,
-        EntryOrigin? origin,
+        IReadOnlyCollection<EntryState>? states,
+        IReadOnlyCollection<EntryOrigin>? origins,
         long? honeytokenId,
         CancellationToken cancellationToken
     );
@@ -99,8 +99,8 @@ public interface IEntryRepository
     Task<int> ExpireMatchingAsync(
         string? host,
         string? target,
-        EntryState? state,
-        EntryOrigin? origin,
+        IReadOnlyCollection<EntryState>? states,
+        IReadOnlyCollection<EntryOrigin>? origins,
         long? honeytokenId,
         DateTimeOffset now,
         CancellationToken cancellationToken

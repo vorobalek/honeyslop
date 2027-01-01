@@ -362,7 +362,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
     }
 
     [TestMethod]
-    public async Task ExpireMatchingAsync_ByOrigin_LeavesTheOthers()
+    public async Task ExpireMatchingAsync_ByOrigins_LeavesTheOthers()
     {
         var host = Unique.Host();
         var entries = new Dictionary<EntryOrigin, long>();
@@ -382,7 +382,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
                 host,
                 null,
                 null,
-                EntryOrigin.Generated,
+                [EntryOrigin.Generated, EntryOrigin.Written],
                 null,
                 CancellationToken.None
             );
@@ -390,20 +390,83 @@ public sealed class EntryRepositoryTests : DatabaseTests
                 host,
                 null,
                 null,
-                EntryOrigin.Generated,
+                [EntryOrigin.Generated, EntryOrigin.Written],
                 null,
                 DateTimeOffset.UtcNow,
                 CancellationToken.None
             );
         }
 
-        Assert.AreEqual(1, counted);
-        Assert.AreEqual(1, expired);
+        Assert.AreEqual(2, counted);
+        Assert.AreEqual(2, expired);
         foreach (var (origin, id) in entries)
             Assert.AreEqual(
-                origin == EntryOrigin.Generated ? EntryStatus.Expired : EntryStatus.Ready,
+                origin is EntryOrigin.Generated or EntryOrigin.Written ? EntryStatus.Expired : EntryStatus.Ready,
                 (await GetAsync(id)).Status
             );
+    }
+
+    [TestMethod]
+    [DataRow]
+    [DataRow(EntryState.Queued)]
+    [DataRow(EntryState.Generating)]
+    [DataRow(EntryState.Ready)]
+    [DataRow(EntryState.Expired)]
+    [DataRow(EntryState.Queued, EntryState.Generating)]
+    [DataRow(EntryState.Queued, EntryState.Ready)]
+    [DataRow(EntryState.Generating, EntryState.Failed, EntryState.Expired)]
+    [DataRow(EntryState.Queued, EntryState.Generating, EntryState.Ready, EntryState.Failed, EntryState.Expired)]
+    public async Task FilterByStates_TakesAnyOfThem(params EntryState[] states)
+    {
+        var host = Unique.Host();
+        var entries = new Dictionary<long, EntryState>();
+        foreach (var state in Enum.GetValues<EntryState>())
+        {
+            var entry = PendingEntry(
+                RandomNumberGenerator.GetBytes(32),
+                state switch
+                {
+                    EntryState.Ready => EntryStatus.Ready,
+                    EntryState.Failed => EntryStatus.Failed,
+                    EntryState.Expired => EntryStatus.Expired,
+                    _ => EntryStatus.Pending,
+                },
+                host
+            );
+            entry.ClaimedBy = state == EntryState.Generating ? "worker" : null;
+            entries[(await AddAsync(entry)).Id] = state;
+        }
+
+        await using var scope = Database.CreateScope();
+        var repository = scope.Repository();
+        var page = await repository.GetPageAsync(
+            host,
+            null,
+            states,
+            null,
+            null,
+            EntryOrder.Id,
+            SortDirection.Asc,
+            0,
+            10,
+            CancellationToken.None
+        );
+        var counted = await repository.CountAsync(host, null, states, null, null, CancellationToken.None);
+        var expired = await repository.ExpireMatchingAsync(
+            host,
+            null,
+            states,
+            null,
+            null,
+            DateTimeOffset.UtcNow,
+            CancellationToken.None
+        );
+
+        // Without a state everything but the expired is listed.
+        var expected = states.Length > 0 ? states : [.. Enum.GetValues<EntryState>().Except([EntryState.Expired])];
+        CollectionAssert.AreEquivalent(expected, page.Select(x => entries[x.Id]).ToArray());
+        Assert.AreEqual(expected.Length, counted);
+        Assert.AreEqual(expected.Except([EntryState.Expired]).Count(), expired);
     }
 
     [TestMethod]
@@ -482,7 +545,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
                     .GetPageAsync(
                         host,
                         null,
-                        EntryState.Expired,
+                        [EntryState.Expired],
                         null,
                         null,
                         EntryOrder.Id,

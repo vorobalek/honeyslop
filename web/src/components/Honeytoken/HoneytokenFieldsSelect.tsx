@@ -15,7 +15,7 @@ const HoneytokenFieldsSelect: React.FC<HoneytokenFieldsSelectProps> = ({ fields,
         chosen={fields}
         label={fieldsLabel(fields)}
         disabled={disabled}
-        onChange={(chosen) => onChange(HONEYTOKEN_FIELDS.filter((field) => chosen.includes(field)))}
+        onChange={onChange}
     />
 );
 

@@ -34,7 +34,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         string? clientIp,
         string? host,
         string? target,
-        RequestOutcome? outcome,
+        IReadOnlyCollection<RequestOutcome>? outcomes,
         long? entryId,
         long? honeytokenId,
         string? method,
@@ -50,7 +50,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
     {
         var query = Having(honeytokenId)
             .AsNoTracking()
-            .FilterBy(clientIp, host, target, outcome, entryId, null, method, userAgent, since, until);
+            .FilterBy(clientIp, host, target, outcomes, entryId, null, method, userAgent, since, until);
         query = order switch
         {
             RequestOrder.ClientIp => query.SortBy(x => x.ClientIp, direction).ThenByDescending(x => x.Id),
@@ -74,7 +74,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         string? clientIp,
         string? host,
         string? target,
-        RequestOutcome? outcome,
+        IReadOnlyCollection<RequestOutcome>? outcomes,
         long? entryId,
         long? honeytokenId,
         string? method,
@@ -86,7 +86,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
     )
     {
         return Having(honeytokenId)
-            .FilterBy(clientIp, host, target, outcome, entryId, afterId, method, userAgent, since, until)
+            .FilterBy(clientIp, host, target, outcomes, entryId, afterId, method, userAgent, since, until)
             .CountAsync(cancellationToken);
     }
 
@@ -94,7 +94,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
         string? clientIp,
         string? host,
         string? target,
-        RequestOutcome? outcome,
+        IReadOnlyCollection<RequestOutcome>? outcomes,
         long? entryId,
         long? honeytokenId,
         string? method,
@@ -108,7 +108,7 @@ internal sealed class RequestRepository(ApplicationDbContext dbContext) : IReque
     {
         var query = Having(honeytokenId)
             .AsNoTracking()
-            .FilterBy(clientIp, host, target, outcome, entryId, null, method, userAgent, since, until);
+            .FilterBy(clientIp, host, target, outcomes, entryId, null, method, userAgent, since, until);
         return dimension switch
         {
             RequestDimension.Client => ByCountAsync(query, x => x.ClientIp, x => x, top, cancellationToken),

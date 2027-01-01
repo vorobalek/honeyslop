@@ -1,9 +1,9 @@
 import { useQuery } from '../../hooks/useLocation';
 import { useWatch } from '../../hooks/useWatch';
 import { useWatchPresence } from '../../hooks/useWatched';
-import { REQUEST_COLUMNS, REQUEST_OUTCOMES } from '../../lib/constants';
-import { listPath, oneOf, pageParam, sortingParam, textParam } from '../../lib/listQuery';
-import { methodsOf, methodsValue } from '../../lib/requests';
+import { REQUEST_COLUMNS } from '../../lib/constants';
+import { choiceParam, METHOD_CHOICE, OUTCOME_CHOICE } from '../../lib/filterChoices';
+import { listPath, pageParam, sortingParam, textParam } from '../../lib/listQuery';
 import Link from '../Common/Link';
 import PageNotice from '../Common/PageNotice';
 import Presence from '../Common/Presence';
@@ -22,10 +22,10 @@ const HoneytokenPage: React.FC<HoneytokenPageProps> = ({ id }) => {
     const { clientIp, method, host, target, outcome, sorting, page } = useMemo(
         () => ({
             clientIp: textParam(query, 'ClientIp'),
-            method: methodsValue(methodsOf(textParam(query, 'Method'))),
+            method: choiceParam(query, METHOD_CHOICE),
             host: textParam(query, 'Host'),
             target: textParam(query, 'Target'),
-            outcome: oneOf(query, 'Outcome', REQUEST_OUTCOMES),
+            outcome: choiceParam(query, OUTCOME_CHOICE),
             sorting: sortingParam(query, REQUEST_COLUMNS),
             page: pageParam(query),
         }),
@@ -39,7 +39,7 @@ const HoneytokenPage: React.FC<HoneytokenPageProps> = ({ id }) => {
             method: method || null,
             host: host || null,
             target: target || null,
-            outcome,
+            outcome: outcome || null,
             entryId: null,
             honeytokenId: id,
         }),

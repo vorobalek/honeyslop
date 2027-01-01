@@ -3,6 +3,7 @@ using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Enums;
 using Honeyslop.Admin.Core.Services;
 using Honeyslop.Admin.Views;
+using Honeyslop.Common;
 using Honeyslop.Data.Entities;
 using Honeyslop.Data.Enums;
 using Honeyslop.Data.Honeytokens;
@@ -17,7 +18,7 @@ public sealed class RequestRecords(
 ) : IRecords
 {
     internal const string Readable = """
-        requests: the log. filter client, host, path, method GET or several GET,POST, userAgent, outcome Hit|Generated|Fallback|Static|Abandoned|Error|Waiting|Noise, entry, token, since, until. tokens: the ids of its honeytokens and where they are. By id also with the response as it was sent, and with what is encoded in its texts decoded
+        requests: the log. filter client, host, path, method GET or several GET,POST, userAgent, outcome Hit|Generated|Fallback|Static|Abandoned|Error|Waiting|Noise or several Hit,Noise, entry, token, since, until. tokens: the ids of its honeytokens and where they are. By id also with the response as it was sent, and with what is encoded in its texts decoded
          by counts them in groups, largest first
         """;
 
@@ -233,7 +234,7 @@ public sealed class RequestRecords(
         public string? Path { get; init; }
         public string? Method { get; init; }
         public string? UserAgent { get; init; }
-        public RequestOutcome? Outcome { get; init; }
+        public AnyOf<RequestOutcome>? Outcome { get; init; }
         public long? Entry { get; init; }
         public long? Token { get; init; }
         public DateTimeOffset? Since { get; init; }

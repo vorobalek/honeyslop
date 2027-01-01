@@ -431,7 +431,7 @@ public sealed class RecordToolsTests
 
         await GetAsync(
             RecordKind.Requests,
-            filter: """{"client": "192.0.2.1", "host": "h", "path": "/p", "method": "POST", "userAgent": "curl", "outcome": "Hit", "entry": 4, "since": "2026-11-01T00:00:00Z", "until": "2026-11-02T00:00:00Z"}""",
+            filter: """{"client": "192.0.2.1", "host": "h", "path": "/p", "method": "POST", "userAgent": "curl", "outcome": "Hit,Noise", "entry": 4, "since": "2026-11-01T00:00:00Z", "until": "2026-11-02T00:00:00Z"}""",
             sort: "-durationMs",
             page: 2
         );
@@ -443,7 +443,7 @@ public sealed class RecordToolsTests
                         "192.0.2.1",
                         "h",
                         "/p",
-                        RequestOutcome.Hit,
+                        new AnyOf<RequestOutcome>(RequestOutcome.Hit, RequestOutcome.Noise),
                         4,
                         null,
                         "POST",
@@ -458,6 +458,48 @@ public sealed class RecordToolsTests
                 It.IsAny<CancellationToken>()
             )
         );
+    }
+
+    [TestMethod]
+    [DataRow("\"Queued,ready\"", EntryState.Queued, EntryState.Ready)]
+    [DataRow("[\"Ready\", \"Queued\"]", EntryState.Queued, EntryState.Ready)]
+    [DataRow("\"\"")]
+    [DataRow("[]")]
+    [DataRow("null")]
+    public async Task SetAsync_EntriesInAnyOfTheStates_PassesThemThrough(string state, params EntryState[] states)
+    {
+        await SetAsync(
+            RecordKind.Entries,
+            """{"state": "Expired"}""",
+            filter: $$"""{"host": "h", "state": {{state}}, "origin": "Guided, Written"}"""
+        );
+
+        _entries.Verify(x =>
+            x.ExpireMatchingAsync(
+                new EntryFilter(
+                    "h",
+                    null,
+                    states.Length > 0 ? new AnyOf<EntryState>(states) : null,
+                    new AnyOf<EntryOrigin>(EntryOrigin.Written, EntryOrigin.Guided)
+                ),
+                It.IsAny<CancellationToken>()
+            )
+        );
+    }
+
+    [TestMethod]
+    [DataRow("\"Ready,Gone\"")]
+    [DataRow("[\"Ready\", \"Gone\"]")]
+    [DataRow("[null]")]
+    [DataRow("\"1\"")]
+    [DataRow("1")]
+    public async Task GetAsync_UnknownStateAmongSeveral_IsRefused(string state)
+    {
+        var exception = await Assert.ThrowsExactlyAsync<McpException>(() =>
+            GetAsync(RecordKind.Entries, filter: $$"""{"state": {{state}}}""")
+        );
+
+        Assert.Contains("The filter cannot take state", exception.Message);
     }
 
     [TestMethod]

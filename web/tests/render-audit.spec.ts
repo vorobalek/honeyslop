@@ -41,12 +41,15 @@ const CHANGE_FIELDS = ['ResponseChangeTabs', 'GuidanceFields', 'ResponseFields']
 // Exactly what each step takes: the database is the same for every run, and so are the counts, here and in CI.
 const BUDGETS: Record<string, Budget> = {
     'cold load of the entries': {
-        renders: 211,
+        renders: 215,
         max: { App: 1, Header: 1, EntriesPage: 1, EntriesPanel: 1, EntriesTableRow: 50 },
     },
     'type into the host filter': { idle: true },
-    'apply the host filter': { renders: 55, forbidden: SHELL, max: { EntriesPanel: 1, EntryFilters: 1 } },
-    'reset the filter': { renders: 154, forbidden: SHELL, max: { EntriesPanel: 1, EntryFilters: 2 } },
+    'apply the host filter': { renders: 59, forbidden: SHELL, max: { EntriesPanel: 1, EntryFilters: 1 } },
+    'reset the filter': { renders: 162, forbidden: SHELL, max: { EntriesPanel: 1, EntryFilters: 2 } },
+    'choose two states': { renders: 4, forbidden: [...STILL, ...ENTRY_LIST], max: { ChoiceFilter: 2, MultiSelect: 2 } },
+    'apply the states': { renders: 80, forbidden: SHELL, max: { EntriesPanel: 1, EntryFilters: 1 } },
+    'reset the states': { renders: 83, forbidden: SHELL, max: { EntriesPanel: 1, EntryFilters: 2 } },
     'select an entry': {
         renders: 4,
         forbidden: [...STILL, ...ENTRY_LIST, 'EntriesStats', 'ListPager'],
@@ -114,7 +117,7 @@ const BUDGETS: Record<string, Budget> = {
         maxInstances: { EntriesTableRow: 1 },
     },
     'sort the entries by hits': { renders: 35, forbidden: [...SHELL, 'EntryFilters'], max: { SortHeader: 2 } },
-    'go to the requests': { renders: 641, forbidden: SHELL },
+    'go to the requests': { renders: 643, forbidden: SHELL },
     'a request arrives': {
         renders: 8,
         forbidden: [...STILL, 'RequestsPage', 'RequestFilters', 'RequestsPanel', 'SortHeader', 'ListPager'],
@@ -180,7 +183,7 @@ const BUDGETS: Record<string, Budget> = {
     'sort the clients by requests': { renders: 64, forbidden: SHELL },
     'show the favorites only': { renders: 23, forbidden: SHELL, max: { ClientFilters: 1, ClientsTableRow: 1 } },
     'show every client': { renders: 42, forbidden: SHELL, max: { ClientFilters: 1 } },
-    'open a client': { renders: 187, forbidden: SHELL, max: { WhoisPanel: 2 } },
+    'open a client': { renders: 189, forbidden: SHELL, max: { WhoisPanel: 2 } },
     'mark the client as a favorite': {
         renders: 104,
         forbidden: [...STILL, 'ClientPage', 'ClientMeta', 'AbuseReport'],
@@ -292,6 +295,21 @@ test('render audit', async ({ browser }, testInfo) => {
         await step(testInfo, page, 'reset the filter', async () => {
             await page.locator('form.filters a', { hasText: 'Reset' }).click();
             await app.waitForQuery('Host', null);
+        });
+
+        const applyStates = await app.holdTimer(FILTER_DELAY);
+        await step(testInfo, page, 'choose two states', async () => {
+            await page.getByRole('button', { name: 'State any' }).click();
+            await page.getByRole('checkbox', { name: 'ready' }).check();
+            await page.getByRole('checkbox', { name: 'queued' }).check();
+        });
+        await step(testInfo, page, 'apply the states', async () => {
+            await applyStates();
+            await app.waitForQuery('State', 'Queued,Ready');
+        });
+        await step(testInfo, page, 'reset the states', async () => {
+            await page.locator('form.filters a', { hasText: 'Reset' }).click();
+            await app.waitForQuery('State', null);
         });
 
         await step(testInfo, page, 'select an entry', () => page.locator('tbody .check input').first().check());
