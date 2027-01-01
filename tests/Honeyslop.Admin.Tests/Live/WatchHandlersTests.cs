@@ -1,12 +1,15 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Honeyslop.Admin.Core.Contracts;
 using Honeyslop.Admin.Core.Enums;
 using Honeyslop.Admin.Live;
 using Honeyslop.Admin.Live.Contracts.Watches;
 using Honeyslop.Admin.Live.Enums;
 using Honeyslop.Admin.Views;
 using Honeyslop.Admin.Views.Contracts;
+using Honeyslop.Common;
+using Honeyslop.Data.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 
@@ -56,6 +59,23 @@ public sealed class WatchHandlersTests
         Assert.AreEqual("cam", request.Query.Filter.Host);
         Assert.AreEqual(EntryColumn.Hits, request.Query.Sort?.Column);
         Assert.AreEqual(2, request.Query.Page);
+    }
+
+    [TestMethod]
+    [DataRow("Hit", RequestOutcome.Hit)]
+    [DataRow("Hit,Noise", RequestOutcome.Hit, RequestOutcome.Noise)]
+    public void Query_ArrivesWithOneValueOrSeveral(string outcome, params RequestOutcome[] outcomes)
+    {
+        var json = $"{{\"view\":\"requests\",\"query\":{{\"filter\":{{\"outcome\":\"{outcome}\"}}}}}}";
+
+        var request = JsonSerializer.Deserialize<WatchRequest>(json, HubOptions);
+
+        Assert.AreEqual(
+            new RequestsWatch(new RequestsQuery(new RequestFilter(Outcome: new AnyOf<RequestOutcome>(outcomes)))),
+            request
+        );
+        // The watches of the same list are told apart by this text.
+        Assert.Contains($"\"{outcome}\"", JsonSerializer.Serialize(request));
     }
 
     [TestMethod]

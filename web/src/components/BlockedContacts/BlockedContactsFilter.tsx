@@ -14,7 +14,6 @@ const BlockedContactsFilter: React.FC<BlockedContactsFilterProps> = ({ search })
             className='filters'
             method='get'
             onInput={filter.onInput}
-            onChange={filter.onChange}
             onSubmit={filter.onSubmit}
         >
             <label>

@@ -60,7 +60,7 @@ public sealed class RequestRepositoryTests : DatabaseTests
             clientIp,
             null,
             null,
-            RequestOutcome.Hit,
+            [RequestOutcome.Hit],
             null,
             null,
             null,
@@ -573,6 +573,84 @@ public sealed class RequestRepositoryTests : DatabaseTests
         );
 
         CollectionAssert.AreEqual(new[] { "/post", "/upper", "/lower" }, page.Select(x => x.Target).ToArray());
+    }
+
+    [TestMethod]
+    public async Task FilterByOutcomes_TakesAnyOfThemAndNarrowsByTheRest()
+    {
+        var clientIp = $"198.51.100.{Random.Shared.Next(1, 254)}-{Unique.String(6)}";
+        var now = DateTimeOffset.UtcNow;
+        await using (var scope = Database.CreateScope())
+        {
+            await scope
+                .ServiceProvider.GetRequiredService<IRequestRepository>()
+                .AddRangeAsync(
+                    [
+                        Record(clientIp, "a.example.test", "/hit", now.AddMinutes(-4), RequestOutcome.Hit),
+                        Record(clientIp, "b.example.test", "/hit", now.AddMinutes(-3), RequestOutcome.Hit),
+                        Record(clientIp, "a.example.test", "/noise", now.AddMinutes(-2), RequestOutcome.Noise),
+                        Record(clientIp, "a.example.test", "/static", now.AddMinutes(-1), RequestOutcome.Static),
+                    ],
+                    CancellationToken.None
+                );
+        }
+
+        await using var readScope = Database.CreateScope();
+        var repository = readScope.ServiceProvider.GetRequiredService<IRequestRepository>();
+        RequestOutcome[] outcomes = [RequestOutcome.Noise, RequestOutcome.Hit];
+        var page = await repository.GetPageAsync(
+            clientIp,
+            "a.example",
+            null,
+            outcomes,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            RequestOrder.ReceivedAt,
+            SortDirection.Desc,
+            0,
+            10,
+            CancellationToken.None
+        );
+        var counted = await repository.CountAsync(
+            clientIp,
+            null,
+            null,
+            outcomes,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            CancellationToken.None
+        );
+        var groups = await repository.GetBreakdownAsync(
+            clientIp,
+            null,
+            null,
+            outcomes,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            RequestDimension.Outcome,
+            10,
+            CancellationToken.None
+        );
+
+        CollectionAssert.AreEqual(new[] { "/noise", "/hit" }, page.Select(x => x.Target).ToArray());
+        Assert.AreEqual(3, counted);
+        CollectionAssert.AreEqual(
+            new[] { ("hit", 2), ("noise", 1) },
+            groups.Select(x => (x.Key, x.Requests)).ToArray()
+        );
     }
 
     private static RequestRecord Record(

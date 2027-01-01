@@ -1,7 +1,7 @@
 import { FILTER_DELAY } from '../lib/constants';
 import { currentQuery, currentSorting, href, listPath } from '../lib/listQuery';
 import { navigate } from '../lib/navigation';
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 export type FilterValues = Record<string, string>;
 
@@ -9,7 +9,6 @@ export type AutoFilter = {
     formKey: number;
     schedule: (form: HTMLFormElement) => void;
     onInput: (event: FormEvent<HTMLFormElement>) => void;
-    onChange: (event: ChangeEvent<HTMLFormElement>) => void;
     onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
 
@@ -59,9 +58,6 @@ export function useAutoFilter(path: string, applied: FilterValues, prefix = ''):
         onInput: (event) => {
             if (!(event.target instanceof HTMLInputElement)) return;
             schedule(event.currentTarget);
-        },
-        onChange: (event) => {
-            if (event.target instanceof HTMLSelectElement) apply(event.currentTarget);
         },
         onSubmit: (event) => {
             event.preventDefault();

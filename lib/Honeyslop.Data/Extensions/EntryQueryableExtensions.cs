@@ -9,7 +9,12 @@ internal static class EntryQueryableExtensions
 {
     extension(IQueryable<Entry> query)
     {
-        public IQueryable<Entry> FilterBy(string? host, string? target, EntryState? state, EntryOrigin? origin)
+        public IQueryable<Entry> FilterBy(
+            string? host,
+            string? target,
+            IReadOnlyCollection<EntryState>? states,
+            IReadOnlyCollection<EntryOrigin>? origins
+        )
         {
             if (!string.IsNullOrWhiteSpace(host))
             {
@@ -23,17 +28,29 @@ internal static class EntryQueryableExtensions
                 query = query.Where(x => EF.Functions.ILike(x.Target!, pattern, LikePatterns.Escape));
             }
 
-            query = state switch
+            if (states is { Count: > 0 })
             {
-                EntryState.Queued => query.Where(x => x.Status == EntryStatus.Pending && x.ClaimedBy == null),
-                EntryState.Generating => query.Where(x => x.Status == EntryStatus.Pending && x.ClaimedBy != null),
-                EntryState.Ready => query.Where(x => x.Status == EntryStatus.Ready),
-                EntryState.Failed => query.Where(x => x.Status == EntryStatus.Failed),
-                EntryState.Expired => query.Where(x => x.Status == EntryStatus.Expired),
-                _ => query.Where(x => x.Status != EntryStatus.Expired),
-            };
+                var statuses = states.Select(x => x.Status).Distinct().ToArray();
+                query = query.Where(x => statuses.Contains(x.Status));
+                // Both are pending, and only the claim tells them apart.
+                var (queued, generating) = (states.Contains(EntryState.Queued), states.Contains(EntryState.Generating));
+                if (queued && !generating)
+                    query = query.Where(x => x.Status != EntryStatus.Pending || x.ClaimedBy == null);
+                if (generating && !queued)
+                    query = query.Where(x => x.Status != EntryStatus.Pending || x.ClaimedBy != null);
+            }
+            else
+            {
+                query = query.Where(x => x.Status != EntryStatus.Expired);
+            }
 
-            return origin is null ? query : query.Where(x => x.Origin == origin);
+            if (origins is { Count: > 0 })
+            {
+                var wanted = origins.ToArray();
+                query = query.Where(x => wanted.Contains(x.Origin));
+            }
+
+            return query;
         }
 
         public Task<int> ExpireAsync(DateTimeOffset now, CancellationToken cancellationToken)
@@ -48,13 +65,25 @@ internal static class EntryQueryableExtensions
         }
     }
 
+    extension(EntryState state)
+    {
+        private EntryStatus Status =>
+            state switch
+            {
+                EntryState.Queued or EntryState.Generating => EntryStatus.Pending,
+                EntryState.Ready => EntryStatus.Ready,
+                EntryState.Expired => EntryStatus.Expired,
+                _ => EntryStatus.Failed,
+            };
+    }
+
     extension(IQueryable<RequestRecord> query)
     {
         public IQueryable<RequestRecord> FilterBy(
             string? clientIp,
             string? host,
             string? target,
-            RequestOutcome? outcome,
+            IReadOnlyCollection<RequestOutcome>? outcomes,
             long? entryId,
             long? afterId,
             string? method,
@@ -81,8 +110,11 @@ internal static class EntryQueryableExtensions
                 query = query.Where(x => EF.Functions.ILike(x.Target!, pattern, LikePatterns.Escape));
             }
 
-            if (outcome is not null)
-                query = query.Where(x => x.Outcome == outcome);
+            if (outcomes is { Count: > 0 })
+            {
+                var wanted = outcomes.ToArray();
+                query = query.Where(x => wanted.Contains(x.Outcome));
+            }
 
             if (entryId is not null)
                 query = query.Where(x => x.EntryId == entryId);

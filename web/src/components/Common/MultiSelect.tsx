@@ -1,24 +1,26 @@
 import React, { useId } from 'react';
 
-type MultiSelectProps = {
-    options: readonly string[];
-    chosen: readonly string[];
+type MultiSelectProps<T extends string> = {
+    options: readonly T[];
+    chosen: readonly T[];
+    labelOf?: (option: T) => string;
     label: string;
     labelledBy?: string;
     disabled?: boolean;
-    onChange: (chosen: string[]) => void;
+    onChange: (chosen: T[]) => void;
 };
 
-const MultiSelect: React.FC<MultiSelectProps> = ({
+function MultiSelect<T extends string>({
     options,
     chosen,
+    labelOf = (option) => option,
     label,
     labelledBy,
     disabled = false,
     onChange,
-}) => {
+}: MultiSelectProps<T>) {
     const id = useId();
-    const toggle = (option: string, checked: boolean) =>
+    const toggle = (option: T, checked: boolean) =>
         onChange(options.filter((x) => (x === option ? checked : chosen.includes(x))));
     return (
         <>
@@ -47,7 +49,7 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
                             checked={chosen.includes(option)}
                             onChange={(event) => toggle(option, event.currentTarget.checked)}
                         />
-                        {option}
+                        {labelOf(option)}
                     </label>
                 ))}
                 <div className='select-actions'>
@@ -69,6 +71,6 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
             </div>
         </>
     );
-};
+}
 
-export default React.memo(MultiSelect);
+export default React.memo(MultiSelect) as typeof MultiSelect;

@@ -1,8 +1,7 @@
 import { FilterValues, useAutoFilter } from '../../hooks/useAutoFilter';
-import { REQUEST_OUTCOMES } from '../../lib/constants';
-import { RequestOutcomeType } from '../../types/requestOutcomeType';
+import { METHOD_CHOICE, OUTCOME_CHOICE } from '../../lib/filterChoices';
 import Link from '../Common/Link';
-import MethodFilter from './MethodFilter';
+import ChoiceFilter from './ChoiceFilter';
 import React from 'react';
 
 type RequestFiltersProps = {
@@ -12,7 +11,7 @@ type RequestFiltersProps = {
     method: string;
     host: string;
     target: string;
-    outcome: RequestOutcomeType | null;
+    outcome: string;
     entryId: number | null;
 };
 
@@ -26,7 +25,7 @@ const RequestFilters: React.FC<RequestFiltersProps> = ({
     outcome,
     entryId,
 }) => {
-    const applied: FilterValues = { Method: method, Host: host, Target: target, Outcome: outcome ?? '' };
+    const applied: FilterValues = { Method: method, Host: host, Target: target, Outcome: outcome };
     if (!clientIpLocked) applied.ClientIp = clientIp;
     if (entryId !== null) applied.EntryId = String(entryId);
     const filter = useAutoFilter(path, applied);
@@ -36,7 +35,6 @@ const RequestFilters: React.FC<RequestFiltersProps> = ({
             className='filters'
             method='get'
             onInput={filter.onInput}
-            onChange={filter.onChange}
             onSubmit={filter.onSubmit}
         >
             <label>
@@ -49,8 +47,9 @@ const RequestFilters: React.FC<RequestFiltersProps> = ({
                     disabled={clientIpLocked}
                 />
             </label>
-            <MethodFilter
-                method={method}
+            <ChoiceFilter
+                choice={METHOD_CHOICE}
+                value={method}
                 onPick={filter.schedule}
             />
             <label>
@@ -71,23 +70,11 @@ const RequestFilters: React.FC<RequestFiltersProps> = ({
                     placeholder='contains'
                 />
             </label>
-            <label>
-                Outcome
-                <select
-                    name='Outcome'
-                    defaultValue={outcome ?? ''}
-                >
-                    <option value=''>any</option>
-                    {REQUEST_OUTCOMES.map((value) => (
-                        <option
-                            key={value}
-                            value={value}
-                        >
-                            {value.toLowerCase()}
-                        </option>
-                    ))}
-                </select>
-            </label>
+            <ChoiceFilter
+                choice={OUTCOME_CHOICE}
+                value={outcome}
+                onPick={filter.schedule}
+            />
             {entryId !== null && (
                 <input
                     type='hidden'
