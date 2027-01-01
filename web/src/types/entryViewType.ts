@@ -15,6 +15,7 @@ export interface EntryViewType {
     output: GenerationOutputType | null;
     defaultResponseDelayMilliseconds: number;
     noiseEnabled: boolean;
+    canAddHoneytoken: boolean;
     notes: {
         host: TextNotesType;
         target: TextNotesType;

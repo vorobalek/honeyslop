@@ -10,6 +10,7 @@ import { SettingsViewType } from '../../types/settingsViewType';
 import ResponseChangeDialog from '../ResponseChange/ResponseChangeDialog';
 import AutoDelayRange from './AutoDelayRange';
 import AutoDelayResets from './AutoDelayResets';
+import AutoHoneytokensSetting from './AutoHoneytokensSetting';
 import CheckboxSetting from './CheckboxSetting';
 import DurationSetting from './DurationSetting';
 import ResponseDelaySetting from './ResponseDelaySetting';
@@ -225,6 +226,13 @@ const SettingsForm: React.FC<SettingsFormProps> = ({ view, onSaved }) => {
                         response, with nothing generated, held and trickled by the same delay as any response. The tier
                         of an address wins over the tier of an entry. Off: tiers are kept but not used.
                     </CheckboxSetting>
+                    <AutoHoneytokensSetting
+                        enabled={settings.autoHoneytokensEnabled}
+                        min={settings.autoHoneytokenMinLength}
+                        max={settings.autoHoneytokenMaxLength}
+                        minError={errors.AutoHoneytokenMin}
+                        maxError={errors.AutoHoneytokenMax}
+                    />
 
                     <button
                         type='submit'

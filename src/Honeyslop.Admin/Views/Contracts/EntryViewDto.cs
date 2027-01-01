@@ -15,6 +15,7 @@ public sealed record EntryViewDto(
     GenerationOutputDto? Output,
     int DefaultResponseDelayMilliseconds,
     bool NoiseEnabled,
+    bool CanAddHoneytoken,
     EntryNotesDto Notes,
     HoneytokenDto[] Honeytokens,
     DateTimeOffset AsOf

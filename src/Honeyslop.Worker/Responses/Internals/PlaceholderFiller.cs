@@ -3,14 +3,17 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Honeyslop.Data.Entities;
 using Honeyslop.Llm.Exceptions;
+using Honeyslop.Worker.Honeytokens;
 using Honeyslop.Worker.Llm;
 
 namespace Honeyslop.Worker.Responses.Internals;
 
 // Small models write values they know by heart whatever the prompt says, so code puts random ones of the same form in their place.
 // One filler serves one response: a value repeated there stays the same everywhere, and one the client sent or the owner asked for is kept.
-internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent)
+// So is one with the honeytoken in it.
+internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent, string? honeytoken)
 {
     private const string Blank =
         @"\byour[_-](?:[a-z]+[_-])*here\b|<\s*(?:placeholder|insert[^>]{0,40})\s*>|\[(?:insert|your) [^\]]{1,40}\]";
@@ -22,7 +25,7 @@ internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent)
     private const string Base32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     private const string Hex = "0123456789abcdef";
     private const string Letters = "abcdefghijklmnopqrstuvwxyz";
-    private const string Alphanumeric = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+    private const string Alphanumeric = HoneytokenValue.Alphabet;
 
     // A secret rather than a number or a name with one in it.
     private const int LongRun = 16;
@@ -34,13 +37,16 @@ internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent)
 
     private readonly Dictionary<string, string> _filled = new(StringComparer.Ordinal);
 
+    // Those of the filled values that may be any letters and digits.
+    private readonly List<string> _secrets = [];
+
     public string Fill(string text)
     {
-        text = PrivateKeyRegex().Replace(text, x => Once(x.Value, PrivateKey));
+        text = PrivateKeyRegex().Replace(text, x => IsSent(x.Value) ? x.Value : Filled(x.Value, PrivateKey));
         text = TokenRegex().Replace(text, x => IsGood(x.Value) ? x.Value : Once(x.Value, Token));
         text = AwsKeyIdRegex().Replace(text, x => Once(x.Value, _ => x.Value[..4] + Pick(Base32, 16)));
         text = AwsSecretRegex()
-            .Replace(text, x => Once(x.Value, _ => Convert.ToBase64String(RandomNumberGenerator.GetBytes(30))));
+            .Replace(text, x => Once(x.Value, _ => Secret(Convert.ToBase64String(RandomNumberGenerator.GetBytes(30)))));
         text = UuidRegex()
             .Replace(text, x =>
                 IsCounted(x.Value.Replace("-", string.Empty, StringComparison.Ordinal)) ? Once(x.Value, Uuid) : x.Value
@@ -52,15 +58,57 @@ internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent)
                     : x.Value
             );
         text = NumberRegex().Replace(text, x => Once(x.Value, SameForm));
-        text = ConnectionPasswordRegex().Replace(text, x => Once(x.Value, _ => Pick(Alphanumeric, 16)));
+        text = ConnectionPasswordRegex().Replace(text, x => Once(x.Value, _ => Secret(Pick(Alphanumeric, 16))));
         text = KnownMacRegex().Replace(text, x => Once(x.Value, Mac));
         return NamedSecretRegex()
             .Replace(text, x =>
                 x.Groups["before"].Value
                 + Once(x.Groups["name"].Value + "=" + x.Groups["value"].Value, _ =>
-                    Pick(Alphanumeric, PasswordRegex().IsMatch(x.Groups["name"].Value) ? 16 : 32)
+                    Secret(Pick(Alphanumeric, PasswordRegex().IsMatch(x.Groups["name"].Value) ? 16 : 32))
                 )
             );
+    }
+
+    // Puts the honeytoken into a secret, one filled here if there is any, wherever that secret is.
+    // Without one it goes where a page has a token nobody sees, and into anything but a page not at all.
+    public string Plant(List<ResponseHeader> headers, string body, bool html)
+    {
+        if (honeytoken is null)
+            return body;
+        var secret = _secrets.Find(x =>
+            body.Contains(x, StringComparison.Ordinal)
+            || headers.Any(y => y.Value.Contains(x, StringComparison.Ordinal))
+        ) ?? SecretRegex().Matches(body).Select(x => x.Value).FirstOrDefault(x => !IsSent(x));
+        if (secret is null)
+            return html ? Hide(honeytoken, body) : body;
+
+        var planted = honeytoken + Pick(Alphanumeric, Math.Max(0, secret.Length - honeytoken.Length));
+        foreach (var header in headers)
+            header.Value = header.Value.Replace(secret, planted, StringComparison.Ordinal);
+        return body.Replace(secret, planted, StringComparison.Ordinal);
+    }
+
+    private static string Hide(string value, string page)
+    {
+        var field = HiddenTokenRegex().Match(page);
+        if (field.Success)
+            return Put(page, field.Groups["value"].Index, field.Groups["value"].Length, value);
+        // A search form, sent with GET, has no such field.
+        var forms = FormRegex().Matches(page);
+        if ((forms.FirstOrDefault(x => PostRegex().IsMatch(x.Value)) ?? forms.FirstOrDefault()) is { } form)
+            return Put(
+                page,
+                form.Index + form.Length,
+                0,
+                $"\n<input type=\"hidden\" name=\"csrf_token\" value=\"{value}\">"
+            );
+        var head = HeadEndRegex().Match(page);
+        return head.Success ? Put(page, head.Index, 0, $"<meta name=\"csrf-token\" content=\"{value}\">\n") : page;
+    }
+
+    private static string Put(string text, int index, int length, string value)
+    {
+        return string.Concat(text.AsSpan(0, index), value, text.AsSpan(index + length));
     }
 
     // What is left only the model can write.
@@ -77,11 +125,22 @@ internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent)
 
     private string Once(string value, Func<string, string> fill)
     {
-        if (IsSent(value))
-            return value;
+        return IsSent(value) || honeytoken is not null && value.Contains(honeytoken, StringComparison.Ordinal)
+            ? value
+            : Filled(value, fill);
+    }
+
+    private string Filled(string value, Func<string, string> fill)
+    {
         if (!_filled.TryGetValue(value, out var filled))
             _filled[value] = filled = fill(value);
         return filled;
+    }
+
+    private string Secret(string value)
+    {
+        _secrets.Add(value);
+        return value;
     }
 
     private static bool IsGood(string token)
@@ -144,7 +203,7 @@ internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent)
     }
 
     // Where the letters and the digits stand would give a long value away.
-    private static string SameLength(string value)
+    private string SameLength(string value)
     {
         if (value.All(char.IsAsciiDigit))
             return SameForm(value);
@@ -155,7 +214,8 @@ internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent)
             !value.Any(char.IsAsciiLetterUpper) ? lower
             : value.Any(char.IsAsciiLetterLower) ? Alphanumeric
             : upper;
-        return Pick(alphabet, value.Length);
+        var filled = Pick(alphabet, value.Length);
+        return alphabet == Alphanumeric ? Secret(filled) : filled;
     }
 
     // A number does not start with a zero it did not have.
@@ -253,6 +313,32 @@ internal sealed partial class PlaceholderFiller(DateTimeOffset now, string sent)
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     )]
     private static partial Regex NamedSecretRegex();
+
+    [GeneratedRegex(
+        @"<input\b(?=[^>]*\btype\s*=\s*[""']?hidden\b)(?=[^>]*\bname\s*=\s*[""']?[^""'\s>]*(?:csrf|token|nonce))[^>]*?\bvalue\s*=\s*(?<quote>[""'])(?<value>[^""'<>]*)\k<quote>",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex HiddenTokenRegex();
+
+    [GeneratedRegex(
+        @"<form\b(?:[^>""']|""[^""]*""|'[^']*')*>",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex FormRegex();
+
+    [GeneratedRegex(@"\bmethod\s*=\s*[""']?post\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PostRegex();
+
+    [GeneratedRegex("</head>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HeadEndRegex();
+
+    // The value of a password, a key or a token with both letters and digits: in an assignment, define('...', '...'), XML, a hidden field or a connection string.
+    // Keys of Google and AWS start in a way of their own.
+    [GeneratedRegex(
+        @"(?<=(?:password|passwd|pass|pwd|key|token|secret|salt)[""']?\s*(?:=>|[=:,>]|value\s*=)\s*[""']?|://[^\s:/@""']+:)(?!AIza|A[KS]IA)(?=[a-z]*[0-9])(?=[0-9]*[a-z])[a-z0-9]{8,64}(?![a-z0-9_./+=%$-])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex SecretRegex();
 
     [GeneratedRegex(
         Blank

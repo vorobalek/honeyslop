@@ -36,6 +36,14 @@ internal sealed class PromptBuilder : IPromptBuilder
 
     private const string RetryPrefix = "\n- The last reply to this request was turned down. ";
 
+    // The word honeytoken would end up in the response.
+    private const string BaitRule =
+        $"\n- The body must contain the string {Rejections.HoneytokenMark}, exactly as written. Work it in where it looks natural, such as a password, key, token, id or user name, and never explain it.";
+
+    // In sight, a small model writes "Remember: your session ID is ...".
+    private const string PageBaitRule =
+        $"\n- The HTML must contain the string {Rejections.HoneytokenMark}, exactly as written. Keep it out of sight: make it the value of a hidden form field such as csrf_token or, on a page without a form, of a csrf-token meta tag. Never show or explain it.";
+
     private const string ServedFile = "The server serves this file: reply with its full content in its real format.";
 
     private const string Secrets =
@@ -54,10 +62,9 @@ internal sealed class PromptBuilder : IPromptBuilder
         [ResponseKind.Exploit] = "Reply with the response described in \"Answer as\".",
     };
 
-    public LlmPrompt Build(Entry entry, AnswerPolicy policy)
+    public LlmPrompt Build(Entry entry, AnswerPolicy policy, string? honeytoken = null)
     {
-        var retry =
-            entry.Attempts > 0 && Rejections.HintFor(entry.Error) is { } hint ? RetryPrefix + hint : string.Empty;
+        var retry = Bait(entry, policy, honeytoken) + Retry(entry, honeytoken);
         if (entry.ForStatic)
             return new LlmPrompt(
                 Fill(StaticTemplate, policy).Replace("{retry}", retry, StringComparison.Ordinal),
@@ -114,6 +121,30 @@ internal sealed class PromptBuilder : IPromptBuilder
             )
             .Replace("{guidance}", guidance + retry, StringComparison.Ordinal);
         return new LlmPrompt(system, builder.ToString(), policy.Statuses);
+    }
+
+    private static string Bait(Entry entry, AnswerPolicy policy, string? honeytoken)
+    {
+        if (honeytoken is null)
+            return string.Empty;
+        var page = !entry.ForStatic && policy.Profile.Kind is (ResponseKind.Site or ResponseKind.App);
+        return (page ? PageBaitRule : BaitRule).Replace(
+            Rejections.HoneytokenMark,
+            honeytoken,
+            StringComparison.Ordinal
+        );
+    }
+
+    private static string Retry(Entry entry, string? honeytoken)
+    {
+        if (entry.Attempts == 0 || Rejections.HintFor(entry.Error) is not { } hint)
+            return string.Empty;
+        if (!hint.Contains(Rejections.HoneytokenMark, StringComparison.Ordinal))
+            return RetryPrefix + hint;
+        // Turned off since.
+        return honeytoken is null
+            ? string.Empty
+            : RetryPrefix + hint.Replace(Rejections.HoneytokenMark, honeytoken, StringComparison.Ordinal);
     }
 
     private static string Fill(string template, AnswerPolicy policy)

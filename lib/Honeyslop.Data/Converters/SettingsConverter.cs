@@ -22,6 +22,9 @@ internal static class SettingsConverter
     private const string AutoDelayMinMilliseconds = "auto_delay_min_milliseconds";
     private const string AutoDelayMaxMilliseconds = "auto_delay_max_milliseconds";
     private const string NoiseEnabled = "noise_enabled";
+    private const string AutoHoneytokensEnabled = "auto_honeytokens_enabled";
+    private const string AutoHoneytokenMinLength = "auto_honeytoken_min_length";
+    private const string AutoHoneytokenMaxLength = "auto_honeytoken_max_length";
     private const string StaticExtensions = "static_extensions";
     private const string StaticPattern = "static_pattern";
     private const string StaticAnswerKind = "static_answer";
@@ -53,6 +56,11 @@ internal static class SettingsConverter
             AutoDelayMaxMilliseconds = ReadOptionalInteger(values, AutoDelayMaxMilliseconds)
                 ?? defaults.AutoDelayMaxMilliseconds,
             NoiseEnabled = ReadFlag(values, NoiseEnabled, defaults.NoiseEnabled),
+            AutoHoneytokensEnabled = ReadFlag(values, AutoHoneytokensEnabled, defaults.AutoHoneytokensEnabled),
+            AutoHoneytokenMinLength = ReadOptionalInteger(values, AutoHoneytokenMinLength)
+                ?? defaults.AutoHoneytokenMinLength,
+            AutoHoneytokenMaxLength = ReadOptionalInteger(values, AutoHoneytokenMaxLength)
+                ?? defaults.AutoHoneytokenMaxLength,
             StaticExtensions = values.GetValueOrDefault(StaticExtensions),
             StaticPattern = values.GetValueOrDefault(StaticPattern),
             StaticAnswer = ReadEnum(values, StaticAnswerKind, defaults.StaticAnswer),
@@ -82,6 +90,9 @@ internal static class SettingsConverter
             [AutoDelayMinMilliseconds] = settings.AutoDelayMinMilliseconds.ToString(CultureInfo.InvariantCulture),
             [AutoDelayMaxMilliseconds] = settings.AutoDelayMaxMilliseconds.ToString(CultureInfo.InvariantCulture),
             [NoiseEnabled] = settings.NoiseEnabled.ToString(CultureInfo.InvariantCulture),
+            [AutoHoneytokensEnabled] = settings.AutoHoneytokensEnabled.ToString(CultureInfo.InvariantCulture),
+            [AutoHoneytokenMinLength] = settings.AutoHoneytokenMinLength.ToString(CultureInfo.InvariantCulture),
+            [AutoHoneytokenMaxLength] = settings.AutoHoneytokenMaxLength.ToString(CultureInfo.InvariantCulture),
             [StaticExtensions] = settings.StaticExtensions,
             [StaticPattern] = settings.StaticPattern,
             [StaticAnswerKind] = settings.StaticAnswer.ToString(),

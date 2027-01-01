@@ -9,7 +9,11 @@ public static class Rejections
     public const string NotObject = "Model output is not a JSON object.";
     public const string NoStatus = "Model output has no integer 'status'.";
     public const string NoBody = "Model output has no string 'body'.";
+    public const string NoHoneytoken = "Model output leaves out the honeytoken: ";
     public const string CutOff = "Model output was cut at the token limit.";
+
+    // Stands for the honeytoken of this attempt, each has its own.
+    public const string HoneytokenMark = "{honeytoken}";
 
     private static readonly (string Reason, string Hint)[] Hints =
     [
@@ -20,6 +24,10 @@ public static class Rejections
         (NotObject, "Reply with JSON in exactly the required shape."),
         (NoStatus, "Reply with JSON in exactly the required shape."),
         (NoBody, "Reply with JSON in exactly the required shape."),
+        (
+            NoHoneytoken,
+            $"It left out the string it had to contain. This is the most important rule now: the body must contain {HoneytokenMark}, character for character."
+        ),
         (CutOff, $"Keep the body well under {AnswerPolicy.BodyCharacters} characters."),
     ];
 

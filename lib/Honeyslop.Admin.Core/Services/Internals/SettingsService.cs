@@ -129,6 +129,15 @@ internal sealed partial class SettingsService(
         if (settings.AutoDelayMaxMilliseconds > Entry.ResponseDelayMaxMilliseconds)
             errors[nameof(settings.AutoDelayMaxMilliseconds)] =
                 $"Must be at most {Entry.ResponseDelayMaxMilliseconds} milliseconds.";
+        if (
+            settings.AutoHoneytokenMinLength < Honeytoken.ValueMinLength
+            || settings.AutoHoneytokenMinLength > settings.AutoHoneytokenMaxLength
+        )
+            errors[nameof(settings.AutoHoneytokenMinLength)] =
+                $"Must be at least {Honeytoken.ValueMinLength} and at most the longest length.";
+        if (settings.AutoHoneytokenMaxLength > Honeytoken.AutoValueMaxLength)
+            errors[nameof(settings.AutoHoneytokenMaxLength)] =
+                $"Must be at most {Honeytoken.AutoValueMaxLength} characters.";
         if (settings.UserAgent is not null && !UserAgentHeader.IsValid(settings.UserAgent))
             errors[nameof(settings.UserAgent)] = "Must be a valid User-Agent header of at most 512 characters.";
         if (settings.StaticExtensions?.Length > StaticFileExtensions.MaxLength)

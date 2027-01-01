@@ -82,6 +82,7 @@ internal sealed partial class EntriesService(
             entry.State == EntryState.Generating ? outputStore.GetOrDefault(entry.Id) : null,
             settings.ResponseDelayMilliseconds ?? responseDelayOptions.Value.DefaultMilliseconds,
             settings.NoiseEnabled,
+            settings.AutoHoneytokensEnabled && IsByModel(entry),
             await serverTime.GetNowAsync(cancellationToken)
         );
     }
@@ -138,6 +139,21 @@ internal sealed partial class EntriesService(
                 (current, now) => Queued(current, note, serving, now),
                 cancellationToken
             );
+    }
+
+    public async Task<EntryChangeDto> RegenerateWithHoneytokenAsync(long id, CancellationToken cancellationToken)
+    {
+        access.EnsureCanOperate();
+        if (!(await settingsRepository.GetAsync(null, cancellationToken)).Honeyslop.AutoHoneytokensEnabled)
+            return Refused("Entries", "Auto-Honeytokens are off, turn them on in the settings first.");
+        if (await entryRepository.GetByIdOrDefaultAsync(id, cancellationToken) is not { } entry || !IsByModel(entry))
+            return Refused("Entries", "Only a response the model wrote, still served, can be generated again.");
+        return await ReplaceWithAsync(
+            [id],
+            true,
+            (current, now) => Queued(current, current.Guidance, default, now),
+            cancellationToken
+        );
     }
 
     public async Task<EntryChangeDto> ReplaceAsync(
@@ -264,6 +280,12 @@ internal sealed partial class EntriesService(
         return changed.Length > 0
             ? new EntryChangeDto(errors, changed)
             : Refused("Entries", "None of these entries is served any more.");
+    }
+
+    // Older entries do not say who wrote them, only which model if one did.
+    private static bool IsByModel(Entry entry)
+    {
+        return entry.Status == EntryStatus.Ready && entry.Model is not null;
     }
 
     private static string? ReadGuidance(string? guidance, Dictionary<string, string> errors)

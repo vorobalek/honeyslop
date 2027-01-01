@@ -186,7 +186,7 @@ const BUDGETS: Record<string, Budget> = {
         forbidden: [...STILL_BUT_DIALOG, 'ClientPage', 'AbuseReport', 'SendReportForm', 'RequestsTableRow'],
         max: { ConfirmDialog: 1 },
     },
-    'go to the settings': { renders: 27, forbidden: SHELL, max: { SettingsPage: 1, SettingsForm: 1 } },
+    'go to the settings': { renders: 29, forbidden: SHELL, max: { SettingsPage: 1, SettingsForm: 1 } },
     'type into a setting': { idle: true },
     'ask to save the settings': {
         renders: 1,

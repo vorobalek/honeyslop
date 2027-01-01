@@ -49,6 +49,7 @@ internal sealed class ViewBuilder(
             details.Output,
             details.DefaultResponseDelayMilliseconds,
             details.NoiseEnabled,
+            details.CanAddHoneytoken && !notes.Response.HasHoneytoken,
             notes,
             await texts.GetHoneytokensAsync(cancellationToken),
             details.AsOf

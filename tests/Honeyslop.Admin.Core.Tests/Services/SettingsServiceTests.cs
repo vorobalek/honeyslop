@@ -112,6 +112,26 @@ public sealed class SettingsServiceTests
     }
 
     [TestMethod]
+    [DataRow(3, 10, "AutoHoneytokenMinLength")]
+    [DataRow(11, 10, "AutoHoneytokenMinLength")]
+    [DataRow(6, 65, "AutoHoneytokenMaxLength")]
+    public async Task SaveAsync_WrongAutoHoneytokenLength_IsRejected(int min, int max, string field)
+    {
+        var result = await Service(Viewers.Operator)
+            .SaveAsync(
+                HoneyslopSettings.Default with
+                {
+                    AutoHoneytokensEnabled = true,
+                    AutoHoneytokenMinLength = min,
+                    AutoHoneytokenMaxLength = max,
+                },
+                CancellationToken.None
+            );
+
+        CollectionAssert.AreEqual(new[] { field }, result.Errors.Keys.ToArray());
+    }
+
+    [TestMethod]
     public async Task SaveAsync_WrongStaticFileSettings_AreRejected()
     {
         var result = await Service(Viewers.Operator)

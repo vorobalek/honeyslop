@@ -5,5 +5,5 @@ namespace Honeyslop.Worker.Llm;
 
 public interface IPromptBuilder
 {
-    LlmPrompt Build(Entry entry, AnswerPolicy policy);
+    LlmPrompt Build(Entry entry, AnswerPolicy policy, string? honeytoken = null);
 }
