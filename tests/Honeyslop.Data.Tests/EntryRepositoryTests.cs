@@ -340,12 +340,13 @@ public sealed class EntryRepositoryTests : DatabaseTests
         {
             counted = await scope
                 .Repository()
-                .CountAsync(host.ToUpperInvariant(), "WP-ADMIN", null, null, CancellationToken.None);
+                .CountAsync(host.ToUpperInvariant(), "WP-ADMIN", null, null, null, CancellationToken.None);
             expired = await scope
                 .Repository()
                 .ExpireMatchingAsync(
                     host.ToUpperInvariant(),
                     "WP-ADMIN",
+                    null,
                     null,
                     null,
                     DateTimeOffset.UtcNow,
@@ -377,12 +378,20 @@ public sealed class EntryRepositoryTests : DatabaseTests
         await using (var scope = Database.CreateScope())
         {
             var repository = scope.Repository();
-            counted = await repository.CountAsync(host, null, null, EntryOrigin.Generated, CancellationToken.None);
+            counted = await repository.CountAsync(
+                host,
+                null,
+                null,
+                EntryOrigin.Generated,
+                null,
+                CancellationToken.None
+            );
             expired = await repository.ExpireMatchingAsync(
                 host,
                 null,
                 null,
                 EntryOrigin.Generated,
+                null,
                 DateTimeOffset.UtcNow,
                 CancellationToken.None
             );
@@ -412,7 +421,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
         {
             await scope
                 .Repository()
-                .ExpireMatchingAsync(host, "100%_", null, null, DateTimeOffset.UtcNow, CancellationToken.None);
+                .ExpireMatchingAsync(host, "100%_", null, null, null, DateTimeOffset.UtcNow, CancellationToken.None);
         }
 
         Assert.AreEqual(EntryStatus.Expired, (await GetAsync(literal.Id)).Status);
@@ -454,6 +463,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
                         null,
                         null,
                         null,
+                        null,
                         EntryOrder.Id,
                         SortDirection.Desc,
                         0,
@@ -473,6 +483,7 @@ public sealed class EntryRepositoryTests : DatabaseTests
                         host,
                         null,
                         EntryState.Expired,
+                        null,
                         null,
                         EntryOrder.Id,
                         SortDirection.Desc,
@@ -661,7 +672,18 @@ public sealed class EntryRepositoryTests : DatabaseTests
 
         var page = await scope
             .Repository()
-            .GetPageAsync(host, null, null, null, EntryOrder.Hits, SortDirection.Desc, 0, 10, CancellationToken.None);
+            .GetPageAsync(
+                host,
+                null,
+                null,
+                null,
+                null,
+                EntryOrder.Hits,
+                SortDirection.Desc,
+                0,
+                10,
+                CancellationToken.None
+            );
         var totals = await scope.Repository().GetTotalsAsync(CancellationToken.None);
 
         Assert.AreEqual(1, page.Length);

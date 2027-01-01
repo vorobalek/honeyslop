@@ -19,7 +19,7 @@ const StaticEntryChoices: React.FC<StaticEntryChoicesProps> = ({ host, target, o
     const watch = useWatch({
         view: 'entries',
         query: {
-            filter: { host: host || null, target: target || null, state: 'Ready', origin: null },
+            filter: { host: host || null, target: target || null, state: 'Ready', origin: null, honeytokenId: null },
             sort: null,
             page,
         },

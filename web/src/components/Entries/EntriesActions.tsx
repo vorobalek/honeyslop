@@ -14,13 +14,20 @@ type EntriesActionsProps = {
     watch: Watch<EntriesViewType>;
     selection: SelectionStore;
     filter: EntryFilterType;
+    prefix: string;
 };
 
-const EntriesActions: React.FC<EntriesActionsProps> = ({ watch, selection, filter }) => {
-    const filtered = filter.host !== null || filter.target !== null || filter.state !== null || filter.origin !== null;
+const EntriesActions: React.FC<EntriesActionsProps> = ({ watch, selection, filter, prefix }) => {
+    const everywhere = filter.honeytokenId === null;
+    const filtered =
+        !everywhere ||
+        filter.host !== null ||
+        filter.target !== null ||
+        filter.state !== null ||
+        filter.origin !== null;
     return (
         <div className='actions'>
-            <NewEntryButton />
+            {everywhere && <NewEntryButton />}
             <ChangeSelectedButton selection={selection} />
             <ExpireSelectedButton
                 watch={watch}
@@ -30,9 +37,10 @@ const EntriesActions: React.FC<EntriesActionsProps> = ({ watch, selection, filte
                 <ExpireMatchingButton
                     watch={watch}
                     filter={filter}
+                    prefix={prefix}
                 />
             )}
-            <ExpireAllButton />
+            {everywhere && <ExpireAllButton />}
             <EntriesCount watch={watch} />
         </div>
     );

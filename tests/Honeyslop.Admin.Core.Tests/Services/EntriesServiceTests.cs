@@ -635,6 +635,39 @@ public sealed class EntriesServiceTests
     }
 
     [TestMethod]
+    public async Task ExpireMatchingAsync_PassesTheWholeFilterOn()
+    {
+        _entries
+            .Setup(x =>
+                x.ExpireMatchingAsync(
+                    "a.example",
+                    "/.env",
+                    EntryState.Ready,
+                    EntryOrigin.Generated,
+                    9,
+                    Now,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(3);
+
+        var expired = await Service(Viewers.Operator)
+            .ExpireMatchingAsync(
+                new EntryFilter("a.example", "/.env", EntryState.Ready, EntryOrigin.Generated, 9),
+                CancellationToken.None
+            );
+
+        Assert.AreEqual(3, expired);
+    }
+
+    [TestMethod]
+    public void EntryFilter_WithAHoneytokenOnly_IsNotEmpty()
+    {
+        Assert.IsTrue(new EntryFilter().IsEmpty);
+        Assert.IsFalse(new EntryFilter(HoneytokenId: 9).IsEmpty);
+    }
+
+    [TestMethod]
     public async Task GetPageAsync_GuestFiltersByOrigin_IsDenied()
     {
         var query = new EntriesQuery(new EntryFilter(Origin: EntryOrigin.Written));

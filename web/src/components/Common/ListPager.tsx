@@ -13,17 +13,26 @@ type ListPagerProps<T> = {
     filter: QueryValues;
     sorting: SortingType<string> | null;
     newer: string;
+    prefix?: string;
 };
 
-function ListPager<T>({ watch, select, path, filter, sorting, newer }: ListPagerProps<T>) {
+function ListPager<T>({ watch, select, path, filter, sorting, newer, prefix }: ListPagerProps<T>) {
     const page = useWatched(watch, (view) => select(view).page);
     const pageCount = useWatched(watch, (view) => select(view).pageCount);
     const { previous, next } = pagerLabels(sorting !== null, newer);
+    const linkTo = (number: number, label: string) => (
+        <Link
+            to={href(path, listValues(filter, sorting, number), prefix)}
+            keepScroll={Boolean(prefix)}
+        >
+            {label}
+        </Link>
+    );
     return (
         <nav className='pager'>
-            {page > 0 && <Link to={href(path, listValues(filter, sorting, page - 1))}>{previous}</Link>}
+            {page > 0 && linkTo(page - 1, previous)}
             <span>{`Page ${page + 1} of ${pageCount}`}</span>
-            {page + 1 < pageCount && <Link to={href(path, listValues(filter, sorting, page + 1))}>{next}</Link>}
+            {page + 1 < pageCount && linkTo(page + 1, next)}
         </nav>
     );
 }

@@ -4,13 +4,39 @@ import { currentLocation } from './navigation';
 
 export type QueryValues = Record<string, string | number | null | undefined>;
 
-export function href(path: string, values: QueryValues): string {
+function withSearch(path: string, query: URLSearchParams): string {
+    const search = query.toString();
+    return search ? `${path}${path.includes('?') ? '&' : '?'}${search}` : path;
+}
+
+export function href(path: string, values: QueryValues, prefix = ''): string {
     const query = new URLSearchParams();
     for (const [key, value] of Object.entries(values)) {
-        if (value !== null && value !== undefined && value !== '') query.set(key, String(value));
+        if (value !== null && value !== undefined && value !== '') query.set(prefix + key, String(value));
     }
-    const search = query.toString();
-    return search ? `${path}?${search}` : path;
+    return withSearch(path, query);
+}
+
+// Two lists on a page share its query: the names of one of them start with a prefix, which ends with a dot.
+function prefixOf(name: string): string {
+    return name.slice(0, name.indexOf('.') + 1);
+}
+
+export function ownQuery(query: URLSearchParams, prefix: string): URLSearchParams {
+    const own = new URLSearchParams();
+    query.forEach((value, name) => {
+        if (prefixOf(name) === prefix) own.append(name.slice(prefix.length), value);
+    });
+    return own;
+}
+
+// The path of a list with what the other list on the page is asked for.
+export function listPath(path: string, query: URLSearchParams, prefix: string): string {
+    const others = new URLSearchParams();
+    query.forEach((value, name) => {
+        if (prefixOf(name) !== prefix) others.append(name, value);
+    });
+    return withSearch(path.split('?')[0], others);
 }
 
 export function textParam(query: URLSearchParams, name: string): string {
@@ -45,17 +71,27 @@ export function listValues(filter: QueryValues, sorting: SortingType<string> | n
     return { ...filter, Sort: sorting?.column, Dir: sorting?.direction, p: page > 0 ? page : null };
 }
 
-export function sortHref(path: string, filter: QueryValues, column: string, current: SortDirectionType | null): string {
-    if (current === 'Desc') return href(path, filter);
-    return href(path, { ...filter, Sort: column, Dir: current === null ? 'Asc' : 'Desc' });
+export function sortHref(
+    path: string,
+    filter: QueryValues,
+    column: string,
+    current: SortDirectionType | null,
+    prefix = '',
+): string {
+    if (current === 'Desc') return href(path, filter, prefix);
+    return href(path, { ...filter, Sort: column, Dir: current === null ? 'Asc' : 'Desc' }, prefix);
 }
 
 export function directionOf(sorting: SortingType<string> | null, column: string): SortDirectionType | null {
     return sorting?.column === column ? sorting.direction : null;
 }
 
-export function currentSorting(): QueryValues {
-    const query = new URLSearchParams(currentLocation().search);
+export function currentQuery(): URLSearchParams {
+    return new URLSearchParams(currentLocation().search);
+}
+
+export function currentSorting(prefix = ''): QueryValues {
+    const query = ownQuery(currentQuery(), prefix);
     return { Sort: query.get('Sort'), Dir: query.get('Dir') };
 }
 
@@ -63,10 +99,8 @@ export function pagerLabels(sorted: boolean, newer: string): { previous: string;
     return sorted ? { previous: '← Previous', next: 'Next →' } : { previous: newer, next: 'Older →' };
 }
 
-export function firstPageHref(): string {
-    const { path, search } = currentLocation();
-    const query = new URLSearchParams(search);
-    query.delete('p');
-    const rest = query.toString();
-    return rest ? `${path}?${rest}` : path;
+export function firstPageHref(prefix = ''): string {
+    const query = currentQuery();
+    query.delete(`${prefix}p`);
+    return withSearch(currentLocation().path, query);
 }

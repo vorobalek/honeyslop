@@ -192,6 +192,79 @@ public sealed class HoneytokenRepositoryTests : DatabaseTests
     }
 
     [TestMethod]
+    public async Task ExpireMatchingAsync_ByHoneytoken_LeavesTheOthers()
+    {
+        await using var scope = Database.CreateScope();
+        var (token, other) = (Token(), Token("other-value"));
+        foreach (var honeytoken in new[] { token, other })
+            await Honeytokens(scope).TryAddAsync(honeytoken, CancellationToken.None);
+        Entry[] entries =
+        [
+            Entry("/a?key=" + Value),
+            Entry("/b?key=" + Value),
+            Entry("/a?key=other-value"),
+            Entry("/a"),
+            Entry("/a?keys=other-value," + Value),
+        ];
+        foreach (var entry in entries)
+            await scope.Repository().TryAddAsync(entry, CancellationToken.None);
+
+        CollectionAssert.AreEqual(Ids(4, 1, 0), await ServedAsync(token.Id));
+        CollectionAssert.AreEqual(Ids(4, 2), await ServedAsync(other.Id));
+
+        Assert.AreEqual(2, await ExpireAsync("/a", token.Id));
+        CollectionAssert.AreEqual(Ids(3, 2, 1), await ServedAsync(null));
+        Assert.AreEqual(1, await ExpireAsync(null, token.Id));
+        CollectionAssert.AreEqual(Ids(3, 2), await ServedAsync(null));
+        Assert.AreEqual(0, await ExpireAsync(null, token.Id));
+        Assert.AreEqual(0, await ExpireAsync(null, long.MaxValue));
+        CollectionAssert.AreEqual(Ids(3, 2), await ServedAsync(null));
+
+        long[] Ids(params int[] indexes)
+        {
+            return [.. indexes.Select(x => entries[x].Id)];
+        }
+
+        Task<int> ExpireAsync(string? target, long honeytokenId)
+        {
+            return scope
+                .Repository()
+                .ExpireMatchingAsync(
+                    null,
+                    target,
+                    null,
+                    null,
+                    honeytokenId,
+                    DateTimeOffset.UtcNow,
+                    CancellationToken.None
+                );
+        }
+
+        async Task<long[]> ServedAsync(long? honeytokenId)
+        {
+            var page = await scope
+                .Repository()
+                .GetPageAsync(
+                    null,
+                    null,
+                    null,
+                    null,
+                    honeytokenId,
+                    EntryOrder.Id,
+                    SortDirection.Desc,
+                    0,
+                    10,
+                    CancellationToken.None
+                );
+            Assert.AreEqual(
+                page.Length,
+                await scope.Repository().CountAsync(null, null, null, null, honeytokenId, CancellationToken.None)
+            );
+            return [.. page.Select(x => x.Id)];
+        }
+    }
+
+    [TestMethod]
     public async Task AddFoundAsync_FoundAlreadyOrDeletedMeanwhile_IsPassedOver()
     {
         await using var scope = Database.CreateScope();

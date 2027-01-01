@@ -336,6 +336,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
         string? target,
         EntryState? state,
         EntryOrigin? origin,
+        long? honeytokenId,
         EntryOrder order,
         SortDirection direction,
         int pageNumber,
@@ -343,7 +344,7 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
         CancellationToken cancellationToken
     )
     {
-        var query = dbContext.Entries.AsNoTracking().FilterBy(host, target, state, origin);
+        var query = Having(honeytokenId).AsNoTracking().FilterBy(host, target, state, origin);
         query = order switch
         {
             EntryOrder.Status => query.SortBy(x => x.Status, direction).ThenByDescending(x => x.Id),
@@ -370,10 +371,11 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
         string? target,
         EntryState? state,
         EntryOrigin? origin,
+        long? honeytokenId,
         CancellationToken cancellationToken
     )
     {
-        return dbContext.Entries.FilterBy(host, target, state, origin).CountAsync(cancellationToken);
+        return Having(honeytokenId).FilterBy(host, target, state, origin).CountAsync(cancellationToken);
     }
 
     public async Task<EntryTotals> GetTotalsAsync(CancellationToken cancellationToken)
@@ -442,11 +444,12 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
         string? target,
         EntryState? state,
         EntryOrigin? origin,
+        long? honeytokenId,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
     {
-        return dbContext.Entries.FilterBy(host, target, state, origin).ExpireAsync(now, cancellationToken);
+        return Having(honeytokenId).FilterBy(host, target, state, origin).ExpireAsync(now, cancellationToken);
     }
 
     public Task<int> ExpireUnusedSinceAsync(
@@ -486,6 +489,15 @@ internal sealed class EntryRepository(ApplicationDbContext dbContext, IHoneytoke
                 && !dbContext.Requests.Any(y => y.EntryId == x.Id)
             )
             .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private IQueryable<Entry> Having(long? honeytokenId)
+    {
+        return honeytokenId is null
+            ? dbContext.Entries
+            : dbContext.Entries.Where(x =>
+                dbContext.EntryHoneytokens.Any(y => y.EntryId == x.Id && y.HoneytokenId == honeytokenId)
+            );
     }
 
     private static void Fit(Entry entry)

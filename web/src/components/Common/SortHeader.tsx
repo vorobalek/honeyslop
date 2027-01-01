@@ -10,9 +10,10 @@ type SortHeaderProps = {
     label: string;
     current: SortDirectionType | null;
     className?: string;
+    prefix?: string;
 };
 
-const SortHeader: React.FC<SortHeaderProps> = ({ path, filter, column, label, current, className }) => {
+const SortHeader: React.FC<SortHeaderProps> = ({ path, filter, column, label, current, className, prefix }) => {
     const state = current === 'Asc' ? 'sorted-asc' : current === 'Desc' ? 'sorted-desc' : '';
     const aria = current === 'Asc' ? 'ascending' : current === 'Desc' ? 'descending' : 'none';
     return (
@@ -20,7 +21,12 @@ const SortHeader: React.FC<SortHeaderProps> = ({ path, filter, column, label, cu
             className={`sortable ${className ?? ''} ${state}`}
             aria-sort={aria}
         >
-            <Link to={sortHref(path, filter, column, current)}>{label}</Link>
+            <Link
+                to={sortHref(path, filter, column, current, prefix)}
+                keepScroll={Boolean(prefix)}
+            >
+                {label}
+            </Link>
         </th>
     );
 };

@@ -2,11 +2,12 @@ import { useQuery } from '../../hooks/useLocation';
 import { useWatch } from '../../hooks/useWatch';
 import { useWatchPresence } from '../../hooks/useWatched';
 import { REQUEST_COLUMNS, REQUEST_OUTCOMES } from '../../lib/constants';
-import { oneOf, pageParam, sortingParam, textParam } from '../../lib/listQuery';
+import { listPath, oneOf, pageParam, sortingParam, textParam } from '../../lib/listQuery';
 import { methodsOf, methodsValue } from '../../lib/requests';
 import Link from '../Common/Link';
 import PageNotice from '../Common/PageNotice';
 import Presence from '../Common/Presence';
+import EntriesPanel from '../Entries/EntriesPanel';
 import RequestFilters from '../Filters/RequestFilters';
 import RequestsPanel from '../Requests/RequestsPanel';
 import HoneytokenDetails from './HoneytokenDetails';
@@ -30,7 +31,8 @@ const HoneytokenPage: React.FC<HoneytokenPageProps> = ({ id }) => {
         }),
         [query],
     );
-    const path = `/tokens/${id}`;
+    const pagePath = `/tokens/${id}`;
+    const path = listPath(pagePath, query, '');
     const filter = useMemo(
         () => ({
             clientIp: clientIp || null,
@@ -75,6 +77,12 @@ const HoneytokenPage: React.FC<HoneytokenPageProps> = ({ id }) => {
                 links={links}
                 sorting={sorting}
                 page={page}
+            />
+            <h2>Entries with it</h2>
+            <EntriesPanel
+                path={pagePath}
+                prefix='Entries.'
+                honeytokenId={id}
             />
         </>
     );
