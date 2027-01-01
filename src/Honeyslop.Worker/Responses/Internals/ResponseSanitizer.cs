@@ -41,7 +41,7 @@ internal sealed partial class ResponseSanitizer(TimeProvider timeProvider) : IRe
         "X-Real-IP",
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-    public GeneratedResponse Sanitize(GeneratedResponse response, Entry entry, AnswerPolicy policy)
+    public GeneratedResponse Sanitize(GeneratedResponse response, Entry entry, AnswerPolicy policy, Bait? bait = null)
     {
         var host = entry.Host ?? string.Empty;
         var status = response.Status is >= 200 and <= 599 ? response.Status : StatusCodes.Status200OK;
@@ -50,7 +50,8 @@ internal sealed partial class ResponseSanitizer(TimeProvider timeProvider) : IRe
 
         var placeholders = new PlaceholderFiller(
             timeProvider.GetUtcNow(),
-            $"{entry.Target}\n{entry.RequestHeaders}\n{entry.RequestBody}\n{entry.Guidance}"
+            $"{entry.Target}\n{entry.RequestHeaders}\n{entry.RequestBody}\n{entry.Guidance}",
+            bait?.Value
         );
         var headers = new List<ResponseHeader>();
         foreach (var header in response.Headers)
@@ -103,24 +104,37 @@ internal sealed partial class ResponseSanitizer(TimeProvider timeProvider) : IRe
             contentType.Value += "; charset=utf-8";
         }
 
-        var body = status is StatusCodes.Status204NoContent or StatusCodes.Status304NotModified
+        var body = IsBodiless(status)
             ? string.Empty
             : placeholders.Fill(UnescapeOverEscaped(response.Body.Replace("\0", string.Empty)));
         placeholders.EnsureFilled(body);
         Refuse(body);
-        body = OnOwnHost(
-            body,
-            host,
-            IsHtml(
-                headers
-                    .First(x => x.Name.Equals(ResponseHeaderRules.ContentType, StringComparison.OrdinalIgnoreCase))
-                    .Value
-            )
+        var html = IsHtml(
+            headers.First(x => x.Name.Equals(ResponseHeaderRules.ContentType, StringComparison.OrdinalIgnoreCase)).Value
         );
+        body = OnOwnHost(body, host, html);
+        if (bait is not null && !Has(headers, body, bait.Value))
+            body = placeholders.Plant(headers, body, html);
         if (body.Length > Entry.ResponseBodyMaxLength)
             body = body[..Entry.ResponseBodyMaxLength];
 
-        return new GeneratedResponse(status, headers, body);
+        var baited = bait is not null && Has(headers, body, bait.Value);
+        // Where the status allows no body, there may be nowhere to put it.
+        if (bait is { Required: true } && !baited && !IsBodiless(status))
+            throw new LlmException(Rejections.NoHoneytoken + bait.Value);
+
+        return new GeneratedResponse(status, headers, body, baited ? bait!.Value : null);
+    }
+
+    private static bool Has(List<ResponseHeader> headers, string body, string value)
+    {
+        return body.Contains(value, StringComparison.Ordinal)
+            || headers.Any(x => x.Value.Contains(value, StringComparison.Ordinal));
+    }
+
+    private static bool IsBodiless(int status)
+    {
+        return status is StatusCodes.Status204NoContent or StatusCodes.Status304NotModified;
     }
 
     private static void Refuse(string body)

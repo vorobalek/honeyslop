@@ -72,6 +72,7 @@ public sealed class WatchHandlersTests
             null,
             0,
             false,
+            false,
             null!,
             [],
             DateTimeOffset.UnixEpoch

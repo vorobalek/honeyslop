@@ -19,6 +19,9 @@ public interface IEntriesService
         ServingChange serving,
         CancellationToken cancellationToken
     );
+
+    // Generates the response again as it was asked for, with a honeytoken this time.
+    Task<EntryChangeDto> RegenerateWithHoneytokenAsync(long id, CancellationToken cancellationToken);
     Task<EntryChangeDto> ReplaceAsync(
         IReadOnlyCollection<long> ids,
         EntryResponseDto response,

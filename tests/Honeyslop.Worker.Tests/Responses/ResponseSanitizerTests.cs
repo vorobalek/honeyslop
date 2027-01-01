@@ -533,6 +533,112 @@ public sealed class ResponseSanitizerTests
         Assert.AreEqual(value, response.Body);
     }
 
+    [TestMethod]
+    [DataRow("DB_PASSWORD=k7Rw2mXq")]
+    [DataRow("token: 1a2b3c4d5e6fk7Rw2mXq")]
+    public void Sanitize_HoneytokenWritten_KeepsTheResponse(string body)
+    {
+        var response = Bait(body);
+
+        Assert.AreEqual(body, response.Body);
+        Assert.AreEqual("k7Rw2mXq", response.Honeytoken);
+    }
+
+    [TestMethod]
+    [DataRow("DB_PASSWORD=secret123\nAGAIN_PASSWORD=x", "^DB_PASSWORD=k7Rw2mXq[A-Za-z0-9]{8}\nAGAIN_PASSWORD=x$")]
+    [DataRow("API_KEY=your_api_key_here", "^API_KEY=k7Rw2mXq[A-Za-z0-9]{24}$")]
+    [DataRow("mysql://app:password@db/app", "^mysql://app:k7Rw2mXq[A-Za-z0-9]{8}@db/app$")]
+    [DataRow("DB_PASSWORD=Vb82kQpz41", "^DB_PASSWORD=k7Rw2mXq[A-Za-z0-9]{2}$")]
+    [DataRow("define('DB_PASSWORD', 'Vb82kQpz41');", @"^define\('DB_PASSWORD', 'k7Rw2mXq[A-Za-z0-9]{2}'\);$")]
+    [DataRow("<password>Vb82kQpz41</password>", "^<password>k7Rw2mXq[A-Za-z0-9]{2}</password>$")]
+    [DataRow(
+        "<input name=\"csrf_token\" value=\"9f3c1be07d2a\">",
+        "^<input name=\"csrf_token\" value=\"k7Rw2mXq[A-Za-z0-9]{4}\">$"
+    )]
+    [DataRow("postgres://app:Vb82kQpz41@db/app", "^postgres://app:k7Rw2mXq[A-Za-z0-9]{2}@db/app$")]
+    public void Sanitize_HoneytokenLeftOut_GoesIntoASecret(string body, string expected)
+    {
+        var response = Bait(body);
+
+        StringAssert.Matches(response.Body, new Regex(expected));
+        Assert.AreEqual("k7Rw2mXq", response.Honeytoken);
+    }
+
+    [TestMethod]
+    public void Sanitize_HoneytokenLeftOut_ReplacesTheSecretEverywhere()
+    {
+        var response = Bait("A_PASSWORD=Vb82kQpz41\nB_PASSWORD=Vb82kQpz41");
+
+        var values = response.Body.Split('\n').Select(x => x.Split('=')[1]).ToArray();
+        Assert.AreEqual(values[0], values[1]);
+        StringAssert.StartsWith(values[0], "k7Rw2mXq");
+    }
+
+    [TestMethod]
+    [DataRow("<h1>Welcome</h1><label>Password: required</label>")]
+    [DataRow("key: sent1234value")]
+    public void Sanitize_NoPlaceForTheHoneytoken_IsTurnedDownUnlessItIsTheLastAttempt(string body)
+    {
+        var exception = Assert.ThrowsExactly<LlmException>(() => Bait(body));
+        var last = Bait(body, false);
+
+        StringAssert.StartsWith(exception.Message, Rejections.NoHoneytoken);
+        Assert.AreEqual(body, last.Body);
+        Assert.IsNull(last.Honeytoken);
+    }
+
+    [TestMethod]
+    [DataRow(
+        "<form action=\"/find\"></form><form method='post' action=\"/a>b\"><input></form>",
+        "<form action=\"/find\"></form><form method='post' action=\"/a>b\">\n<input type=\"hidden\" name=\"csrf_token\" value=\"k7Rw2mXq\"><input></form>"
+    )]
+    [DataRow(
+        "<form action=\"/find\"></form>",
+        "<form action=\"/find\">\n<input type=\"hidden\" name=\"csrf_token\" value=\"k7Rw2mXq\"></form>"
+    )]
+    [DataRow(
+        "<form method=\"post\"><input type=\"hidden\" name=\"_wpnonce\" value=\"\"></form>",
+        "<form method=\"post\"><input type=\"hidden\" name=\"_wpnonce\" value=\"k7Rw2mXq\"></form>"
+    )]
+    [DataRow(
+        "<head><title>Shop</title></head><p>Hi</p>",
+        "<head><title>Shop</title><meta name=\"csrf-token\" content=\"k7Rw2mXq\">\n</head><p>Hi</p>"
+    )]
+    public void Sanitize_HoneytokenLeftOutOfAPage_IsHiddenThere(string body, string expected)
+    {
+        var response = Bait(body, contentType: "text/html");
+
+        Assert.AreEqual(expected, response.Body);
+        Assert.AreEqual("k7Rw2mXq", response.Honeytoken);
+    }
+
+    [TestMethod]
+    public void Sanitize_HoneytokenLeftOutOfAFileWithMarkup_IsNotHiddenThere()
+    {
+        Assert.ThrowsExactly<LlmException>(() => Bait("<form method=\"post\"></form>"));
+    }
+
+    [TestMethod]
+    public void Sanitize_NoBodyAllowed_DoesNotAskForTheHoneytoken()
+    {
+        Assert.IsNull(Bait("ignored", status: 204).Honeytoken);
+    }
+
+    private GeneratedResponse Bait(
+        string body,
+        bool required = true,
+        int status = 200,
+        string contentType = "text/plain"
+    )
+    {
+        return _sanitizer.Sanitize(
+            new GeneratedResponse(status, [new ResponseHeader { Name = "Content-Type", Value = contentType }], body),
+            new Entry { Host = Asked.Host, RequestBody = "q=sent1234value" },
+            AnswerPolicy.For(SitePage with { Refusable = true }, false, true),
+            new Bait("k7Rw2mXq", required)
+        );
+    }
+
     private GeneratedResponse Sanitize(int status, string body, params (string Name, string Value)[] headers)
     {
         return _sanitizer.Sanitize(

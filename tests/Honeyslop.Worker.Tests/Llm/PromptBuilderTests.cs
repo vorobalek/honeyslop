@@ -427,8 +427,59 @@ public sealed class PromptBuilderTests
         Assert.DoesNotContain("owner of this server", prompt.System);
     }
 
-    private static LlmPrompt Build(Entry entry, bool allowRefusals)
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Build_WithHoneytoken_AsksForItAndInsistsOnceItWasLeftOut(bool forStatic)
     {
-        return new PromptBuilder().Build(entry, AnswerPolicy.For(entry, allowRefusals));
+        var entry = new Entry
+        {
+            Method = "GET",
+            Host = "a.test",
+            Target = "/.env",
+            ForStatic = forStatic,
+            Guidance = forStatic ? "a blank page" : null,
+        };
+
+        var first = Build(entry, true, "k7Rw2mXq");
+        (entry.Attempts, entry.Error) = (1, Rejections.NoHoneytoken + "Zt4bN8cd");
+        var second = Build(entry, true, "Hp3vT9sa");
+        var off = Build(entry, true);
+
+        StringAssert.Contains(first.System, "must contain the string k7Rw2mXq, exactly as written");
+        Assert.DoesNotContain("turned down", first.System);
+        StringAssert.Contains(second.System, "must contain the string Hp3vT9sa, exactly as written");
+        StringAssert.Contains(second.System, "the body must contain Hp3vT9sa, character for character");
+        Assert.DoesNotContain("Zt4bN8cd", second.System);
+        Assert.DoesNotContain("turned down", off.System);
+        foreach (var prompt in new[] { first, second, off })
+            Assert.DoesNotContain("honeytoken", prompt.System);
+    }
+
+    [TestMethod]
+    [DataRow("/", true)]
+    [DataRow("/wp-login.php", true)]
+    [DataRow("/.env", false)]
+    [DataRow("/HNAP1/", false)]
+    public void Build_WithHoneytoken_HidesItOnPagesOnly(string target, bool hidden)
+    {
+        var prompt = Build(
+            new Entry
+            {
+                Method = "GET",
+                Host = "a.test",
+                Target = target,
+            },
+            true,
+            "k7Rw2mXq"
+        );
+
+        StringAssert.Contains(prompt.System, "must contain the string k7Rw2mXq, exactly as written");
+        Assert.AreEqual(hidden, prompt.System.Contains("hidden form field"));
+    }
+
+    private static LlmPrompt Build(Entry entry, bool allowRefusals, string? honeytoken = null)
+    {
+        return new PromptBuilder().Build(entry, AnswerPolicy.For(entry, allowRefusals), honeytoken);
     }
 }

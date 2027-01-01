@@ -22,6 +22,9 @@ public sealed record HoneyslopSettings
     public int AutoDelayMinMilliseconds { get; init; }
     public int AutoDelayMaxMilliseconds { get; init; } = 30_000;
     public bool NoiseEnabled { get; init; }
+    public bool AutoHoneytokensEnabled { get; init; }
+    public int AutoHoneytokenMinLength { get; init; } = 6;
+    public int AutoHoneytokenMaxLength { get; init; } = 10;
     public string? StaticExtensions { get; init; }
     public string? StaticPattern { get; init; }
     public StaticAnswer StaticAnswer { get; init; } = StaticAnswer.Status;

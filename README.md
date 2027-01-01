@@ -7,9 +7,9 @@ comment for the model or writes it by hand. Entries can also be made by hand bef
 held back by a delay set on a client, on an entry or as the default, to keep scanners waiting. With Auto-Delay on, each
 client without a delay of its own is held, within a set range, just short of when it has been seen to give up, and its
 answer is sent a little at a time until then. Every request is recorded, and any text can be made a honeytoken, such as
-a password out of a generated `.env`: the requests that bring it back are linked to it. The networks that scan can be
-sent an abuse report with their request log attached; the reports that bounce show up next to the addresses that bounced
-them.
+a password out of a generated `.env`: the requests that bring it back are linked to it. With Auto-Honeytokens on, every
+new generation gets a random one of its own. The networks that scan can be sent an abuse report with their request log
+attached; the reports that bounce show up next to the addresses that bounced them.
 
 ### Services
 
@@ -66,8 +66,8 @@ them.
 | `MANAGEMENT_PORT`                             | `8081`           | Health and metrics                                          |
 
 Cache lifetimes, generation limits, request retention, the public view, the default response delay, what counts as a
-static file and how it is answered, Auto-Delay with its range, noise defence and the abuse addresses that never get
-reports are edited in the admin or over MCP.
+static file and how it is answered, Auto-Delay with its range, noise defence, Auto-Honeytokens with their length and the
+abuse addresses that never get reports are edited in the admin or over MCP.
 
 ### Development
 

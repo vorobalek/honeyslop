@@ -88,6 +88,12 @@ public sealed class AdminHub(
         return entriesService.RegenerateAsync(ids, guidance, default, Context.ConnectionAborted);
     }
 
+    [HubMethodName("regenerateWithHoneytoken")]
+    public Task<EntryChangeDto> RegenerateWithHoneytokenAsync(long id)
+    {
+        return entriesService.RegenerateWithHoneytokenAsync(id, Context.ConnectionAborted);
+    }
+
     [HubMethodName("replaceEntries")]
     public Task<EntryChangeDto> ReplaceEntriesAsync(long[] ids, EntryResponseDto response)
     {
@@ -225,6 +231,9 @@ public sealed class AdminHub(
                 AutoDelayMinMilliseconds = form.AutoDelayMinMilliseconds,
                 AutoDelayMaxMilliseconds = form.AutoDelayMaxMilliseconds,
                 NoiseEnabled = form.NoiseEnabled,
+                AutoHoneytokensEnabled = form.AutoHoneytokensEnabled,
+                AutoHoneytokenMinLength = form.AutoHoneytokenMinLength,
+                AutoHoneytokenMaxLength = form.AutoHoneytokenMaxLength,
                 StaticExtensions = form.StaticExtensions,
                 StaticPattern = form.StaticPattern,
                 StaticAnswer = form.StaticAnswer,

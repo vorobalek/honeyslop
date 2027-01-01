@@ -644,6 +644,49 @@ public sealed class EntriesServiceTests
         );
     }
 
+    [TestMethod]
+    [DataRow(true, "honeyslop", EntryStatus.Ready, true)]
+    [DataRow(false, "honeyslop", EntryStatus.Ready, false)]
+    [DataRow(true, null, EntryStatus.Ready, false)]
+    [DataRow(true, "honeyslop", EntryStatus.Expired, false)]
+    public async Task RegenerateWithHoneytokenAsync_OnlyWhatTheModelWroteWhileTurnedOn(
+        bool enabled,
+        string? model,
+        EntryStatus status,
+        bool expected
+    )
+    {
+        var entry = Ready(5, "/.env");
+        (entry.Model, entry.Status, entry.Guidance) = (model, status, "a Laravel shop");
+        _entries.Setup(x => x.GetByIdOrDefaultAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(entry);
+        _settings
+            .Setup(x => x.GetAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                new Settings { Honeyslop = HoneyslopSettings.Default with { AutoHoneytokensEnabled = enabled } }
+            );
+        Active(entry);
+        var service = Service(Viewers.Operator);
+
+        var details = await service.GetAsync(5, CancellationToken.None);
+        var change = await service.RegenerateWithHoneytokenAsync(5, CancellationToken.None);
+
+        Assert.AreEqual((expected, expected), (details!.CanAddHoneytoken, change.Changed));
+        Assert.HasCount(expected ? 1 : 0, _replacements);
+        foreach (var replacement in _replacements)
+            Assert.AreEqual(
+                (EntryStatus.Pending, "a Laravel shop", (string?)null),
+                (replacement.Status, replacement.Guidance, replacement.Model)
+            );
+    }
+
+    [TestMethod]
+    public async Task RegenerateWithHoneytokenAsync_Guest_IsDenied()
+    {
+        await Assert.ThrowsExactlyAsync<AccessDeniedException>(() =>
+            Service(ViewerDto.Anonymous).RegenerateWithHoneytokenAsync(5, CancellationToken.None)
+        );
+    }
+
     private void Active(params Entry[] entries)
     {
         _entries

@@ -5,5 +5,5 @@ namespace Honeyslop.Worker.Responses;
 
 public interface IResponseSanitizer
 {
-    GeneratedResponse Sanitize(GeneratedResponse response, Entry entry, AnswerPolicy policy);
+    GeneratedResponse Sanitize(GeneratedResponse response, Entry entry, AnswerPolicy policy, Bait? bait = null);
 }

@@ -14,6 +14,7 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
         settings: names as get shows them. Seconds, 0 is never
          staticAnswer Status|Entry|Noise answers static files with staticStatus, staticEntryId or staticNoise; staticPattern, a regex, overrides staticExtensions
          autoDelayEnabled learns how long each client waits and answers just before it leaves, within autoDelayMinMs-autoDelayMaxMs; delayMs is for the rest. senderName signs your reports
+         autoHoneytokensEnabled puts a new honeytoken of autoHoneytokenMinLength-autoHoneytokenMaxLength characters into every new generation
         """;
 
     public RecordKind Kind => RecordKind.Settings;
@@ -99,6 +100,9 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
             ["autoDelayMinMs"] = settings.AutoDelayMinMilliseconds,
             ["autoDelayMaxMs"] = settings.AutoDelayMaxMilliseconds,
             ["noiseEnabled"] = settings.NoiseEnabled,
+            ["autoHoneytokensEnabled"] = settings.AutoHoneytokensEnabled,
+            ["autoHoneytokenMinLength"] = settings.AutoHoneytokenMinLength,
+            ["autoHoneytokenMaxLength"] = settings.AutoHoneytokenMaxLength,
             ["staticExtensions"] = settings.StaticExtensions,
             ["staticPattern"] = settings.StaticPattern,
             ["staticAnswer"] = settings.StaticAnswer,
@@ -134,6 +138,9 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
         public Optional<int?> AutoDelayMinMs { get; init; }
         public Optional<int?> AutoDelayMaxMs { get; init; }
         public Optional<bool?> NoiseEnabled { get; init; }
+        public Optional<bool?> AutoHoneytokensEnabled { get; init; }
+        public Optional<int?> AutoHoneytokenMinLength { get; init; }
+        public Optional<int?> AutoHoneytokenMaxLength { get; init; }
         public Optional<string> StaticExtensions { get; init; }
         public Optional<string> StaticPattern { get; init; }
         public Optional<StaticAnswer?> StaticAnswer { get; init; }
@@ -168,6 +175,12 @@ public sealed class SettingRecords(ISettingsService settingsService) : IRecords
                 AutoDelayMaxMilliseconds = AutoDelayMaxMs.Or(current.AutoDelayMaxMilliseconds)
                     ?? Default.AutoDelayMaxMilliseconds,
                 NoiseEnabled = NoiseEnabled.Or(current.NoiseEnabled) ?? Default.NoiseEnabled,
+                AutoHoneytokensEnabled = AutoHoneytokensEnabled.Or(current.AutoHoneytokensEnabled)
+                    ?? Default.AutoHoneytokensEnabled,
+                AutoHoneytokenMinLength = AutoHoneytokenMinLength.Or(current.AutoHoneytokenMinLength)
+                    ?? Default.AutoHoneytokenMinLength,
+                AutoHoneytokenMaxLength = AutoHoneytokenMaxLength.Or(current.AutoHoneytokenMaxLength)
+                    ?? Default.AutoHoneytokenMaxLength,
                 StaticExtensions = StaticExtensions.Or(current.StaticExtensions),
                 StaticPattern = StaticPattern.Or(current.StaticPattern),
                 StaticAnswer = StaticAnswer.Or(current.StaticAnswer) ?? Default.StaticAnswer,

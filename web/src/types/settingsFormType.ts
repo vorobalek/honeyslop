@@ -18,6 +18,9 @@ export interface SettingsFormType {
     autoDelayMinMilliseconds: number;
     autoDelayMaxMilliseconds: number;
     noiseEnabled: boolean;
+    autoHoneytokensEnabled: boolean;
+    autoHoneytokenMinLength: number;
+    autoHoneytokenMaxLength: number;
     staticExtensions: string | null;
     staticPattern: string | null;
     staticAnswer: StaticAnswerType;

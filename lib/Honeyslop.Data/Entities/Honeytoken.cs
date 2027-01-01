@@ -13,6 +13,10 @@ public class Honeytoken
     public const int ValueMinLength = 4;
     public const int ValueMaxLength = 4096;
 
+    // Of those made for a generation.
+    public const int AutoValueMaxLength = 64;
+    public const string CreatedAutomatically = "Auto-Honeytokens";
+
     // Everything is still to be searched.
     public const long NothingSearched = long.MaxValue;
 

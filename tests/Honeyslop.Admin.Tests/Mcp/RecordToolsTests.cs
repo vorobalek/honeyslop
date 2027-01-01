@@ -852,7 +852,9 @@ public sealed class RecordToolsTests
     {
         _entries
             .Setup(x => x.GetAsync(entry.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new EntryDetailsDto(entry, null, false, null, null, 0, false, DateTimeOffset.UnixEpoch));
+            .ReturnsAsync(
+                new EntryDetailsDto(entry, null, false, null, null, 0, false, false, DateTimeOffset.UnixEpoch)
+            );
     }
 
     private void Current(HoneyslopSettings settings, string? senderName = null)
@@ -1014,6 +1016,7 @@ public sealed class RecordToolsTests
                     5,
                     null,
                     0,
+                    false,
                     false,
                     DateTimeOffset.UnixEpoch
                 )
