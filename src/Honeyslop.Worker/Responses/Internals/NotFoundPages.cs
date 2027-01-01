@@ -1,13 +1,10 @@
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
-using Honeyslop.Data.Entities;
-using Honeyslop.Worker.Llm;
+using Honeyslop.Worker.Profiling;
 
-namespace Honeyslop.Worker.Responses;
+namespace Honeyslop.Worker.Responses.Internals;
 
-public static partial class FixedResponses
+internal sealed partial class NotFoundPages : INotFoundPages
 {
     private const string LighttpdNotFound = """
         <?xml version="1.0" encoding="iso-8859-1"?>
@@ -57,26 +54,7 @@ public static partial class FixedResponses
 
         """.ReplaceLineEndings("\r\n");
 
-    public static GeneratedResponse? Respond(string host, string target, AnswerPolicy policy)
-    {
-        var profile = policy.Profile;
-        if (policy.ByOwner || profile.Kind != ResponseKind.File)
-            return null;
-
-        var path = RequestProfiler.LocalPath(target);
-        if (GitRefRegex().Match(path) is { Success: true } git)
-            return new GeneratedResponse(
-                StatusCodes.Status200OK,
-                Headers(profile.Server, ("Content-Type", "application/octet-stream"), ("Accept-Ranges", "bytes")),
-                git.Groups["file"].Value == "HEAD"
-                    ? $"ref: refs/heads/{(Hash(host.ToLowerInvariant())[0] < 0x80 ? "master" : "main")}\n"
-                    : Convert.ToHexStringLower(Hash(host.ToLowerInvariant() + path)) + "\n"
-            );
-
-        return policy.MayRefuse && RequestProfiler.IsBinaryFile(target) ? NotFound(profile.Server, host, target) : null;
-    }
-
-    public static GeneratedResponse? NotFound(string server, string host, string target)
+    public GeneratedResponse? For(string server, string host, string target)
     {
         if (
             server.StartsWith("nginx/", StringComparison.Ordinal)
@@ -94,7 +72,7 @@ public static partial class FixedResponses
             var patch = int.Parse(apache.Groups["patch"].Value);
             var url =
                 minor < 4 || minor == 4 && patch < 38
-                    ? " " + WebUtility.HtmlEncode(RequestProfiler.LocalPath(target))
+                    ? " " + WebUtility.HtmlEncode(RequestFacts.LocalPath(target))
                     : string.Empty;
             var (name, port) = NameAndPort(host);
             return Page(
@@ -107,7 +85,7 @@ public static partial class FixedResponses
         if (server.StartsWith("Microsoft-IIS/", StringComparison.Ordinal))
             return new GeneratedResponse(
                 StatusCodes.Status404NotFound,
-                Headers(server, ("Content-Type", "text/html"), ("X-Powered-By", "ASP.NET")),
+                ServerHeaders.Of(server, ("Content-Type", "text/html"), ("X-Powered-By", "ASP.NET")),
                 IisNotFound
             );
 
@@ -120,17 +98,9 @@ public static partial class FixedResponses
     {
         return new GeneratedResponse(
             StatusCodes.Status404NotFound,
-            Headers(server, ("Content-Type", contentType)),
+            ServerHeaders.Of(server, ("Content-Type", contentType)),
             body
         );
-    }
-
-    private static List<ResponseHeader> Headers(string server, params (string Name, string Value)[] headers)
-    {
-        List<ResponseHeader> result = [.. headers.Select(x => new ResponseHeader { Name = x.Name, Value = x.Value })];
-        if (server.Length > 0)
-            result.Add(new ResponseHeader { Name = "Server", Value = server });
-        return result;
     }
 
     private static (string Name, int Port) NameAndPort(string host)
@@ -141,17 +111,6 @@ public static partial class FixedResponses
             ? (value[..colon], port)
             : (value, 80);
     }
-
-    private static byte[] Hash(string value)
-    {
-        return SHA1.HashData(Encoding.UTF8.GetBytes(value));
-    }
-
-    [GeneratedRegex(
-        @"/\.git/(?<file>HEAD|ORIG_HEAD|refs/(?:heads|remotes|tags)/[^/]+(?:/[^/]+)*)$",
-        RegexOptions.CultureInvariant
-    )]
-    private static partial Regex GitRefRegex();
 
     [GeneratedRegex(@"^Apache/2\.(?<minor>\d+)\.(?<patch>\d+)", RegexOptions.CultureInvariant)]
     private static partial Regex ApacheRegex();

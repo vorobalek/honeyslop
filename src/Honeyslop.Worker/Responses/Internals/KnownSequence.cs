@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
+
 namespace Honeyslop.Worker.Responses.Internals;
 
 // Asked for something random, a small model counts: 1a2b3c4d5e6f, abc123def456, 9876543210.
-internal static class KnownSequence
+internal static partial class KnownSequence
 {
     private const int Interleaved = 6;
     private const int Triple = 3;
@@ -28,6 +30,11 @@ internal static class KnownSequence
     {
         return run.StartsWith("0123456789", StringComparison.Ordinal)
             || run.Contains("abcdefgh", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsCounted(string run)
+    {
+        return Has(run) || !IsAlphabet(run) && NumberRegex().IsMatch(run);
     }
 
     private static bool IsAlternating(string run)
@@ -74,4 +81,11 @@ internal static class KnownSequence
         (from, to) = (char.ToLowerInvariant(from), char.ToLowerInvariant(to));
         return to == from + 1 || (to == 'a' && from is 'f' or 'z');
     }
+
+    // Not 0123456789, a table of digits. Five to seven in order may be chance within a longer number: only on their own.
+    [GeneratedRegex(
+        "[0-9]*(?:(?<!0)12345678|98765432|87654321)[0-9]*|(?<![0-9])(?:12345(?:67?)?|98765(?:43?)?|(?:7?6)?54321)(?![0-9])",
+        RegexOptions.CultureInvariant
+    )]
+    public static partial Regex NumberRegex();
 }

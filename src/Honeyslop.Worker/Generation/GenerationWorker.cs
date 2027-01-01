@@ -18,10 +18,7 @@ internal sealed partial class GenerationWorker(
     IGenerationSignal generationSignal,
     ISettingsProvider settingsProvider,
     IServiceScopeFactory serviceScopeFactory,
-    ILlmDispatcher llmDispatcher,
     IJsonSerializer<GenerationOutputDto> outputSerializer,
-    IPromptBuilder promptBuilder,
-    IResponseSanitizer responseSanitizer,
     IOptions<WorkerOptions> options,
     TimeProvider timeProvider,
     ILogger<GenerationWorker> logger
@@ -85,7 +82,8 @@ internal sealed partial class GenerationWorker(
     {
         await using var asyncScope = serviceScopeFactory.CreateAsyncScope();
         var entryRepository = asyncScope.ServiceProvider.GetRequiredService<IEntryRepository>();
-        var honeytokenRepository = asyncScope.ServiceProvider.GetRequiredService<IHoneytokenRepository>();
+        var responseGenerator = asyncScope.ServiceProvider.GetRequiredService<IResponseGenerator>();
+        var honeytokenIssuer = asyncScope.ServiceProvider.GetRequiredService<IHoneytokenIssuer>();
         var serverTime = asyncScope.ServiceProvider.GetRequiredService<IServerTimeRepository>();
 
         var entry = await entryRepository.GetByIdOrDefaultAsync(entryId, cancellationToken);
@@ -102,10 +100,9 @@ internal sealed partial class GenerationWorker(
         );
         try
         {
-            var (generated, completion) = await RespondAsync(
+            var (generated, completion) = await responseGenerator.GenerateAsync(
                 entry,
                 settings,
-                honeytokenRepository,
                 progress,
                 (generator, token) => entryRepository.MarkDispatchedAsync(entryId, instance, generator, token),
                 cancellationToken
@@ -127,7 +124,7 @@ internal sealed partial class GenerationWorker(
             var now = await serverTime.GetNowAsync(cancellationToken);
             // Before the response, which a client may bring back at once. Storing the response links the two.
             var honeytoken = generated.Honeytoken is { } value
-                ? await AddHoneytokenAsync(honeytokenRepository, value, now, cancellationToken)
+                ? await honeytokenIssuer.StoreAsync(value, now, cancellationToken)
                 : null;
             var stored = false;
             try
@@ -137,7 +134,7 @@ internal sealed partial class GenerationWorker(
             finally
             {
                 if (!stored && honeytoken is not null)
-                    await DeleteHoneytokenAsync(honeytokenRepository, honeytoken);
+                    await honeytokenIssuer.WithdrawAsync(honeytoken);
             }
 
             if (!stored)
@@ -214,92 +211,6 @@ internal sealed partial class GenerationWorker(
         return entry.Guidance is null ? EntryOrigin.Generated : EntryOrigin.Guided;
     }
 
-    private async Task<(GeneratedResponse Response, LlmCompletion? Completion)> RespondAsync(
-        Entry entry,
-        HoneyslopSettings settings,
-        IHoneytokenRepository honeytokenRepository,
-        IProgress<LlmProgress> progress,
-        Func<string, CancellationToken, Task> dispatched,
-        CancellationToken cancellationToken
-    )
-    {
-        var policy = AnswerPolicy.For(entry, settings.AllowRefusals);
-        if (FixedResponses.Respond(entry.Host!, entry.Target!, policy) is { } fixedResponse)
-            return (fixedResponse, null);
-
-        var bait = settings.AutoHoneytokensEnabled
-            ? await CreateBaitAsync(entry, settings, honeytokenRepository, cancellationToken)
-            : null;
-        var completion = await llmDispatcher.CompleteAsync(
-            promptBuilder.Build(entry, policy, bait?.Value),
-            settings.GenerationTimeLimit,
-            progress,
-            dispatched,
-            cancellationToken
-        );
-        if (completion.FinishReason == "length")
-            throw new LlmException(Rejections.CutOff);
-
-        var parsed = LlmResponseParser.Parse(completion.Content);
-        if (
-            policy is { ByOwner: false, MayRefuse: true }
-            && parsed.Status == StatusCodes.Status404NotFound
-            && FixedResponses.NotFound(policy.Profile.Server, entry.Host!, entry.Target!) is { } notFound
-        )
-            return (notFound, completion);
-
-        var sanitized = responseSanitizer.Sanitize(parsed, entry, policy, bait);
-        if (bait is not null && sanitized.Honeytoken is null)
-            LogNoHoneytoken(logger, entry.Id, entry.Method, entry.Host, entry.Target);
-        return (sanitized, completion);
-    }
-
-    private async Task<Bait> CreateBaitAsync(
-        Entry entry,
-        HoneyslopSettings settings,
-        IHoneytokenRepository honeytokenRepository,
-        CancellationToken cancellationToken
-    )
-    {
-        string value;
-        do value = HoneytokenValue.Create(settings.AutoHoneytokenMinLength, settings.AutoHoneytokenMaxLength);
-        while (await honeytokenRepository.GetByValueOrDefaultAsync(value, cancellationToken) is not null);
-        // A response without a honeytoken is better than the 404 after the last attempt.
-        return new Bait(value, entry.Attempts + 1 < options.Value.MaxAttempts);
-    }
-
-    private static async Task<Honeytoken?> AddHoneytokenAsync(
-        IHoneytokenRepository honeytokenRepository,
-        string value,
-        DateTimeOffset now,
-        CancellationToken cancellationToken
-    )
-    {
-        // Nobody has seen it yet, so there is no past to search.
-        var honeytoken = new Honeytoken
-        {
-            Value = value,
-            Fields = HoneytokenFields.All,
-            CreatedBy = Honeytoken.CreatedAutomatically,
-            CreatedAt = now,
-        };
-        return await honeytokenRepository.TryAddAsync(honeytoken, cancellationToken) ? honeytoken : null;
-    }
-
-    // Even when the worker is stopping.
-    private async Task DeleteHoneytokenAsync(IHoneytokenRepository honeytokenRepository, Honeytoken honeytoken)
-    {
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await honeytokenRepository.DeleteAsync([honeytoken.Id], timeout.Token);
-        }
-        catch (Exception exception)
-        {
-            LogDeleteFailed(logger, exception, honeytoken.Id);
-        }
-    }
-
     private async Task StreamOutputAsync(long entryId, LatestProgress progress, CancellationToken cancellationToken)
     {
         try
@@ -356,21 +267,6 @@ internal sealed partial class GenerationWorker(
 
     [LoggerMessage(LogLevel.Warning, "Entry {entryId} was taken over by another worker; its result is not stored")]
     static partial void LogLostOwnership(ILogger<GenerationWorker> logger, long entryId);
-
-    [LoggerMessage(
-        LogLevel.Warning,
-        "Entry {entryId} {method} {host}{target} is served without a honeytoken: the model left it out"
-    )]
-    static partial void LogNoHoneytoken(
-        ILogger<GenerationWorker> logger,
-        long entryId,
-        string? method,
-        string? host,
-        string? target
-    );
-
-    [LoggerMessage(LogLevel.Warning, "Deleting honeytoken {honeytokenId}, which no response has, failed")]
-    static partial void LogDeleteFailed(ILogger<GenerationWorker> logger, Exception exception, long honeytokenId);
 
     [LoggerMessage(LogLevel.Warning, "Heartbeat of entry {entryId} failed")]
     static partial void LogHeartbeatFailed(ILogger<GenerationWorker> logger, Exception exception, long entryId);
