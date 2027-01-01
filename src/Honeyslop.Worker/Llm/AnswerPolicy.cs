@@ -1,4 +1,5 @@
 using Honeyslop.Data.Entities;
+using Honeyslop.Worker.Profiling;
 
 namespace Honeyslop.Worker.Llm;
 
@@ -36,13 +37,9 @@ public sealed class AnswerPolicy
     // Null leaves the status to the model.
     public IReadOnlyList<int>? Statuses { get; }
 
-    public static AnswerPolicy For(Entry entry, bool allowRefusals)
+    public static AnswerPolicy For(Entry entry, RequestProfile profile, bool allowRefusals)
     {
-        return For(
-            RequestProfiler.Profile(entry),
-            entry.ForStatic || !string.IsNullOrWhiteSpace(entry.Guidance),
-            allowRefusals
-        );
+        return For(profile, entry.ForStatic || !string.IsNullOrWhiteSpace(entry.Guidance), allowRefusals);
     }
 
     public static AnswerPolicy For(RequestProfile profile, bool byOwner, bool allowRefusals)

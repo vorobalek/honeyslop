@@ -1,4 +1,4 @@
-namespace Honeyslop.Worker.Llm;
+namespace Honeyslop.Worker.Profiling;
 
 public enum ResponseKind
 {

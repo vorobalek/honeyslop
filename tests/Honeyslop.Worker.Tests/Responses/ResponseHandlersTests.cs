@@ -5,14 +5,15 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Honeyslop.Data.Entities;
 using Honeyslop.Llm.Exceptions;
+using Honeyslop.Worker.Honeytokens;
 using Honeyslop.Worker.Llm;
+using Honeyslop.Worker.Profiling;
 using Honeyslop.Worker.Responses;
-using Honeyslop.Worker.Responses.Internals;
 
 namespace Honeyslop.Worker.Tests.Responses;
 
 [TestClass]
-public sealed class ResponseSanitizerTests
+public sealed class ResponseHandlersTests
 {
     private static readonly Entry Asked = new() { Host = "kms.example.test" };
     private static readonly RequestProfile SitePage = new(
@@ -20,12 +21,11 @@ public sealed class ResponseSanitizerTests
         "the page /x of the website kms.example.test, served by nginx/1.18.0",
         "nginx/1.18.0"
     );
-    private readonly ResponseSanitizer _sanitizer = new(TimeProvider.System);
 
     [TestMethod]
-    public void Sanitize_DropsTransportAndSecurityHeaders()
+    public void Process_DropsTransportAndSecurityHeaders()
     {
-        var response = Sanitize(
+        var response = Process(
             200,
             "body",
             ("Content-Length", "10"),
@@ -46,9 +46,9 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_DropsHeadersThatOnlyRequestsCarry()
+    public void Process_DropsHeadersThatOnlyRequestsCarry()
     {
-        var response = Sanitize(
+        var response = Process(
             200,
             "body",
             ("Host", Asked.Host!),
@@ -69,23 +69,23 @@ public sealed class ResponseSanitizerTests
     [DataRow("commit a5d4744cc3469ae3ed9d23e55c7f5d0eb6d24a94")]
     [DataRow("Call 1-800-123-4567 or +1 (234) 567-8901")]
     [DataRow("<p>For example, users can sign in with their e-mail.</p>")]
-    public void Sanitize_RealisticValues_AreKept(string body)
+    public void Process_RealisticValues_AreKept(string body)
     {
-        Assert.AreEqual(body, Sanitize(200, body, ("Content-Type", "text/html")).Body);
+        Assert.AreEqual(body, Process(200, body, ("Content-Type", "text/html")).Body);
     }
 
     [TestMethod]
-    public void Sanitize_TextualContentTypeWithoutCharset_AddsUtf8()
+    public void Process_TextualContentTypeWithoutCharset_AddsUtf8()
     {
-        var response = Sanitize(200, "{}", ("Content-Type", "application/json"));
+        var response = Process(200, "{}", ("Content-Type", "application/json"));
 
         Assert.AreEqual("application/json; charset=utf-8", Header(response, "Content-Type"));
     }
 
     [TestMethod]
-    public void Sanitize_MissingContentType_AddsHtml()
+    public void Process_MissingContentType_AddsHtml()
     {
-        var response = Sanitize(200, "<html></html>", ("Server", "Apache"));
+        var response = Process(200, "<html></html>", ("Server", "Apache"));
 
         Assert.AreEqual("text/html; charset=utf-8", Header(response, "Content-Type"));
     }
@@ -97,17 +97,17 @@ public sealed class ResponseSanitizerTests
     [DataRow("//other.test/login", "/")]
     [DataRow("/\\other.test", "/")]
     [DataRow("javascript:alert(1)", "/")]
-    public void Sanitize_Location_StaysOnTheSameHost(string location, string expected)
+    public void Process_Location_StaysOnTheSameHost(string location, string expected)
     {
-        var response = Sanitize(302, string.Empty, ("Location", location), ("Content-Type", "text/html"));
+        var response = Process(302, string.Empty, ("Location", location), ("Content-Type", "text/html"));
 
         Assert.AreEqual(expected, Header(response, "Location"));
     }
 
     [TestMethod]
-    public void Sanitize_SetCookie_DropsDomainAndKeepsEveryCookie()
+    public void Process_SetCookie_DropsDomainAndKeepsEveryCookie()
     {
-        var response = Sanitize(
+        var response = Process(
             200,
             string.Empty,
             ("Set-Cookie", "session=abc; Domain=.example.test; Path=/; HttpOnly"),
@@ -120,9 +120,9 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_HeaderValue_DropsControlAndNonAsciiCharacters()
+    public void Process_HeaderValue_DropsControlAndNonAsciiCharacters()
     {
-        var response = Sanitize(
+        var response = Process(
             200,
             string.Empty,
             ("X-Powered-By", "PHP/8.1\r\nInjected: yes ✓"),
@@ -133,17 +133,17 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_InvalidHeaderName_IsDropped()
+    public void Process_InvalidHeaderName_IsDropped()
     {
-        var response = Sanitize(200, string.Empty, ("Bad Header", "x"), ("Content-Type", "text/html"));
+        var response = Process(200, string.Empty, ("Bad Header", "x"), ("Content-Type", "text/html"));
 
         Assert.IsNull(Header(response, "Bad Header"));
     }
 
     [TestMethod]
-    public void Sanitize_DuplicateHeaders_KeepsTheFirst()
+    public void Process_DuplicateHeaders_KeepsTheFirst()
     {
-        var response = Sanitize(
+        var response = Process(
             200,
             string.Empty,
             ("X-Powered-By", "PHP/7.4.3"),
@@ -163,49 +163,49 @@ public sealed class ResponseSanitizerTests
     [DataRow(99, 200)]
     [DataRow(700, 200)]
     [DataRow(418, 418)]
-    public void Sanitize_Status_IsKeptInRange(int status, int expected)
+    public void Process_Status_IsKeptInRange(int status, int expected)
     {
-        var response = Sanitize(status, "x", ("Content-Type", "text/plain"));
+        var response = Process(status, "x", ("Content-Type", "text/plain"));
 
         Assert.AreEqual(expected, response.Status);
     }
 
     [TestMethod]
-    public void Sanitize_NoContent_DropsBody()
+    public void Process_NoContent_DropsBody()
     {
-        var response = Sanitize(204, "should not be sent");
+        var response = Process(204, "should not be sent");
 
         Assert.AreEqual(string.Empty, response.Body);
     }
 
     [TestMethod]
-    public void Sanitize_BodyWithOnlyEscapedLineBreaks_IsUnescaped()
+    public void Process_BodyWithOnlyEscapedLineBreaks_IsUnescaped()
     {
-        var response = Sanitize(200, "DB_HOST=db\\nDB_PASS=\\$2y$10$abc\\n\\tindented");
+        var response = Process(200, "DB_HOST=db\\nDB_PASS=\\$2y$10$abc\\n\\tindented");
 
         Assert.AreEqual("DB_HOST=db\nDB_PASS=$2y$10$abc\n\tindented", response.Body);
     }
 
     [TestMethod]
-    public void Sanitize_BodyWithRealLineBreaks_KeepsLiteralBackslashN()
+    public void Process_BodyWithRealLineBreaks_KeepsLiteralBackslashN()
     {
-        var response = Sanitize(200, "printf(\"done\\n\");\nreturn 0;");
+        var response = Process(200, "printf(\"done\\n\");\nreturn 0;");
 
         Assert.AreEqual("printf(\"done\\n\");\nreturn 0;", response.Body);
     }
 
     [TestMethod]
-    public void Sanitize_Body_DropsNulCharacters()
+    public void Process_Body_DropsNulCharacters()
     {
-        var response = Sanitize(200, "a\0b");
+        var response = Process(200, "a\0b");
 
         Assert.AreEqual("ab", response.Body);
     }
 
     [TestMethod]
-    public void Sanitize_Html_LoadsEverythingFromTheOwnHost()
+    public void Process_Html_LoadsEverythingFromTheOwnHost()
     {
-        var response = Sanitize(
+        var response = Process(
             200,
             """<link href="https://cdn.jsdelivr.net/css/site.css"><script src="//cdn.jsdelivr.net/js/app.js"></script><a href="https://kms.example.test/login">in</a><img src="https://img.imgur.net"><style>body{background:url('https://img.imgur.net/bg.png')}</style><meta http-equiv="refresh" content="0; url=https://other-site.net/next">""",
             ("Content-Type", "text/html")
@@ -218,9 +218,9 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_NotHtml_KeepsForeignUrls()
+    public void Process_NotHtml_KeepsForeignUrls()
     {
-        var response = Sanitize(
+        var response = Process(
             200,
             "[remote \"origin\"]\n\turl = https://gitlab.other-site.net/web/shop.git",
             ("Content-Type", "text/plain")
@@ -230,9 +230,9 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_ReservedNames_BecomeTheHost()
+    public void Process_ReservedNames_BecomeTheHost()
     {
-        var response = _sanitizer.Sanitize(
+        var response = ResponseServices.Process(
             new GeneratedResponse(
                 200,
                 [],
@@ -249,9 +249,9 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_ReservedNamesOnAnAddress_BecomeLocal()
+    public void Process_ReservedNamesOnAnAddress_BecomeLocal()
     {
-        var response = _sanitizer.Sanitize(
+        var response = ResponseServices.Process(
             new GeneratedResponse(200, [], "admin@northwind.test from 203.0.113.9"),
             new Entry { Host = "85.10.202.87" },
             AnswerPolicy.For(SitePage with { Refusable = true }, false, true)
@@ -274,9 +274,9 @@ public sealed class ResponseSanitizerTests
     [DataRow("eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ")]
     [DataRow("<td>Password Example</td>")]
     [DataRow("<p>Example user: admin</p>")]
-    public void Sanitize_PlaceholderOrGiveaway_IsRefused(string body)
+    public void Process_PlaceholderOrGiveaway_IsRefused(string body)
     {
-        Assert.ThrowsExactly<LlmException>(() => Sanitize(200, body, ("Content-Type", "text/html")));
+        Assert.ThrowsExactly<LlmException>(() => Process(200, body, ("Content-Type", "text/html")));
     }
 
     [TestMethod]
@@ -316,13 +316,13 @@ public sealed class ResponseSanitizerTests
     )]
     [DataRow("DB_PASSWORD=password123", "^DB_PASSWORD=[A-Za-z0-9]{16}$")]
     [DataRow("{\"password\": \"<placeholder>\"}", "^{\"password\": \"[A-Za-z0-9]{16}\"}$")]
-    public void Sanitize_KnownPlaceholder_BecomesARandomValueOfItsForm(string body, string expected)
+    public void Process_KnownPlaceholder_BecomesARandomValueOfItsForm(string body, string expected)
     {
-        var first = Sanitize(200, body).Body;
+        var first = Process(200, body).Body;
 
         StringAssert.Matches(first, new Regex(expected));
         Assert.AreNotEqual(body, first);
-        Assert.AreNotEqual(first, Sanitize(200, body).Body);
+        Assert.AreNotEqual(first, Process(200, body).Body);
     }
 
     [TestMethod]
@@ -335,9 +335,9 @@ public sealed class ResponseSanitizerTests
     [DataRow(
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6InVzZXIiLCJleHAiOjE3MTkzMDMwMjJ9.eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VybmFtZSI6InVzZXIiLCJleHAiOjE3MTkzMDMwMjJ9"
     )]
-    public void Sanitize_SampleOrBrokenToken_BecomesAFreshOneEverywhere(string token)
+    public void Process_SampleOrBrokenToken_BecomesAFreshOneEverywhere(string token)
     {
-        var response = Sanitize(
+        var response = Process(
             200,
             $"{{\"token\":\"{token}\",\"again\":\"{token}\"}}",
             ("Content-Type", "application/json"),
@@ -369,9 +369,9 @@ public sealed class ResponseSanitizerTests
     [DataRow("session=eyJfcGVybWFuZW50Ijp0cnVlfQ.ZK3aQw.dGhpc2lzYXNpZ25hdHVyZQ")]
     [DataRow("key 0f3ed96c1b7a49281e06f5a4d8c271b0, order 91827364550, monkey=banana")]
     [DataRow("port 1234, size 8123456, id 1234560, digits 0123456")]
-    public void Sanitize_SpecificValues_AreKept(string body)
+    public void Process_SpecificValues_AreKept(string body)
     {
-        Assert.AreEqual(body, Sanitize(200, body).Body);
+        Assert.AreEqual(body, Process(200, body).Body);
     }
 
     [TestMethod]
@@ -379,7 +379,7 @@ public sealed class ResponseSanitizerTests
     [DataRow("RSA PRIVATE KEY", false)]
     [DataRow("EC PRIVATE KEY", false)]
     [DataRow("PRIVATE KEY", true)]
-    public void Sanitize_PrivateKey_BecomesARealOne(string label, bool inJson)
+    public void Process_PrivateKey_BecomesARealOne(string label, bool inJson)
     {
         var block = string.Join(
             inJson ? "\\n" : "\n",
@@ -397,7 +397,7 @@ public sealed class ResponseSanitizerTests
                 """
             : block + "\n";
 
-        var response = Sanitize(200, body).Body;
+        var response = Process(200, body).Body;
 
         var pem = inJson ? JsonDocument.Parse(response).RootElement.GetProperty("private_key").GetString()! : response;
         Assert.DoesNotContain("0000000000000000", pem);
@@ -415,14 +415,14 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_ValueTheOwnerAskedFor_IsKept()
+    public void Process_ValueTheOwnerAskedFor_IsKept()
     {
         var entry = new Entry { Host = Asked.Host, Guidance = "An .env with API_KEY=abc123def456" };
 
         Assert.AreEqual(
             "API_KEY=abc123def456",
-            _sanitizer
-                .Sanitize(
+            ResponseServices
+                .Process(
                     new GeneratedResponse(200, [], "API_KEY=abc123def456"),
                     entry,
                     AnswerPolicy.For(SitePage, true, true)
@@ -432,9 +432,9 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_SecretsWithOnePlaceholder_DifferByTheirName()
+    public void Process_SecretsWithOnePlaceholder_DifferByTheirName()
     {
-        var lines = Sanitize(200, "API_KEY=your_key_here\nAPP_KEY=your_key_here\nAPI_KEY=your_key_here")
+        var lines = Process(200, "API_KEY=your_key_here\nAPP_KEY=your_key_here\nAPI_KEY=your_key_here")
             .Body.Split('\n');
 
         Assert.AreEqual(lines[0], lines[2]);
@@ -442,9 +442,9 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_Server_IsTheOneTheProfileNames()
+    public void Process_Server_IsTheOneTheProfileNames()
     {
-        var boa = _sanitizer.Sanitize(
+        var boa = ResponseServices.Process(
             new GeneratedResponse(200, [new ResponseHeader { Name = "Server", Value = "phpMyAdmin 4.9.12" }], "ok"),
             Asked,
             AnswerPolicy.For(
@@ -456,7 +456,7 @@ public sealed class ResponseSanitizerTests
                 true
             )
         );
-        var none = _sanitizer.Sanitize(
+        var none = ResponseServices.Process(
             new GeneratedResponse(
                 200,
                 [new ResponseHeader { Name = "Server", Value = "Spring Boot Actuator/2.7.12" }],
@@ -481,10 +481,10 @@ public sealed class ResponseSanitizerTests
     [DataRow(401)]
     [DataRow(403)]
     [DataRow(404)]
-    public void Sanitize_RefusalWhereItMayNotRefuse_IsRefused(int status)
+    public void Process_RefusalWhereItMayNotRefuse_IsRefused(int status)
     {
         Assert.ThrowsExactly<LlmException>(() =>
-            _sanitizer.Sanitize(
+            ResponseServices.Process(
                 new GeneratedResponse(status, [], "Forbidden"),
                 Asked,
                 AnswerPolicy.For(
@@ -500,9 +500,9 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_RefusalWhereItMayRefuse_IsKept()
+    public void Process_RefusalWhereItMayRefuse_IsKept()
     {
-        var response = _sanitizer.Sanitize(
+        var response = ResponseServices.Process(
             new GeneratedResponse(404, [], "Not Found"),
             Asked,
             AnswerPolicy.For(SitePage with { Refusable = true }, false, true)
@@ -515,7 +515,7 @@ public sealed class ResponseSanitizerTests
     [DataRow("/run?cmd=echo%201234567890", null, "1234567890")]
     [DataRow("/run", "id=a1b2c3d4e5f6", "a1b2c3d4e5f6")]
     [DataRow("/run", "text=lorem ipsum", "lorem ipsum")]
-    public void Sanitize_KnownValueTheClientSent_IsEchoedAsItWas(string target, string? body, string value)
+    public void Process_KnownValueTheClientSent_IsEchoedAsItWas(string target, string? body, string value)
     {
         var entry = new Entry
         {
@@ -524,7 +524,7 @@ public sealed class ResponseSanitizerTests
             RequestBody = body,
         };
 
-        var response = _sanitizer.Sanitize(
+        var response = ResponseServices.Process(
             new GeneratedResponse(200, [], value),
             entry,
             AnswerPolicy.For(SitePage, false, true)
@@ -536,7 +536,7 @@ public sealed class ResponseSanitizerTests
     [TestMethod]
     [DataRow("DB_PASSWORD=k7Rw2mXq")]
     [DataRow("token: 1a2b3c4d5e6fk7Rw2mXq")]
-    public void Sanitize_HoneytokenWritten_KeepsTheResponse(string body)
+    public void Process_HoneytokenWritten_KeepsTheResponse(string body)
     {
         var response = Bait(body);
 
@@ -556,7 +556,7 @@ public sealed class ResponseSanitizerTests
         "^<input name=\"csrf_token\" value=\"k7Rw2mXq[A-Za-z0-9]{4}\">$"
     )]
     [DataRow("postgres://app:Vb82kQpz41@db/app", "^postgres://app:k7Rw2mXq[A-Za-z0-9]{2}@db/app$")]
-    public void Sanitize_HoneytokenLeftOut_GoesIntoASecret(string body, string expected)
+    public void Process_HoneytokenLeftOut_GoesIntoASecret(string body, string expected)
     {
         var response = Bait(body);
 
@@ -565,7 +565,7 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_HoneytokenLeftOut_ReplacesTheSecretEverywhere()
+    public void Process_HoneytokenLeftOut_ReplacesTheSecretEverywhere()
     {
         var response = Bait("A_PASSWORD=Vb82kQpz41\nB_PASSWORD=Vb82kQpz41");
 
@@ -577,7 +577,7 @@ public sealed class ResponseSanitizerTests
     [TestMethod]
     [DataRow("<h1>Welcome</h1><label>Password: required</label>")]
     [DataRow("key: sent1234value")]
-    public void Sanitize_NoPlaceForTheHoneytoken_IsTurnedDownUnlessItIsTheLastAttempt(string body)
+    public void Process_NoPlaceForTheHoneytoken_IsTurnedDownUnlessItIsTheLastAttempt(string body)
     {
         var exception = Assert.ThrowsExactly<LlmException>(() => Bait(body));
         var last = Bait(body, false);
@@ -604,7 +604,7 @@ public sealed class ResponseSanitizerTests
         "<head><title>Shop</title></head><p>Hi</p>",
         "<head><title>Shop</title><meta name=\"csrf-token\" content=\"k7Rw2mXq\">\n</head><p>Hi</p>"
     )]
-    public void Sanitize_HoneytokenLeftOutOfAPage_IsHiddenThere(string body, string expected)
+    public void Process_HoneytokenLeftOutOfAPage_IsHiddenThere(string body, string expected)
     {
         var response = Bait(body, contentType: "text/html");
 
@@ -613,13 +613,13 @@ public sealed class ResponseSanitizerTests
     }
 
     [TestMethod]
-    public void Sanitize_HoneytokenLeftOutOfAFileWithMarkup_IsNotHiddenThere()
+    public void Process_HoneytokenLeftOutOfAFileWithMarkup_IsNotHiddenThere()
     {
         Assert.ThrowsExactly<LlmException>(() => Bait("<form method=\"post\"></form>"));
     }
 
     [TestMethod]
-    public void Sanitize_NoBodyAllowed_DoesNotAskForTheHoneytoken()
+    public void Process_NoBodyAllowed_DoesNotAskForTheHoneytoken()
     {
         Assert.IsNull(Bait("ignored", status: 204).Honeytoken);
     }
@@ -631,7 +631,7 @@ public sealed class ResponseSanitizerTests
         string contentType = "text/plain"
     )
     {
-        return _sanitizer.Sanitize(
+        return ResponseServices.Process(
             new GeneratedResponse(status, [new ResponseHeader { Name = "Content-Type", Value = contentType }], body),
             new Entry { Host = Asked.Host, RequestBody = "q=sent1234value" },
             AnswerPolicy.For(SitePage with { Refusable = true }, false, true),
@@ -639,9 +639,9 @@ public sealed class ResponseSanitizerTests
         );
     }
 
-    private GeneratedResponse Sanitize(int status, string body, params (string Name, string Value)[] headers)
+    private GeneratedResponse Process(int status, string body, params (string Name, string Value)[] headers)
     {
-        return _sanitizer.Sanitize(
+        return ResponseServices.Process(
             new GeneratedResponse(
                 status,
                 [.. headers.Select(x => new ResponseHeader { Name = x.Name, Value = x.Value })],

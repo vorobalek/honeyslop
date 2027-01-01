@@ -2,6 +2,7 @@ using Honeyslop.Data.Entities;
 using Honeyslop.Llm.Contracts;
 using Honeyslop.Worker.Llm;
 using Honeyslop.Worker.Llm.Internals;
+using Honeyslop.Worker.Profiling;
 
 namespace Honeyslop.Worker.Tests.Llm;
 
@@ -24,7 +25,7 @@ public sealed class PromptBuilderTests
         );
 
         Assert.AreEqual(
-            $"Answer as: the JSON API of the website vps.example.test, served by {RequestProfiler.WebServer("vps.example.test")}\n"
+            $"Answer as: the JSON API of the website vps.example.test, served by {WebServers.Of("vps.example.test")}\n"
                 + "POST /api/auth?next=%2F HTTP/1.1\n"
                 + "Host: vps.example.test\n"
                 + "User-Agent: curl/8.0\n"
@@ -68,7 +69,7 @@ public sealed class PromptBuilderTests
         );
 
         Assert.AreEqual(
-            $"Answer as: the login page of the website a.test, served by {RequestProfiler.WebServer("a.test")}\nGET /login HTTP/1.1\nHost: a.test\nUser-Agent: Mozilla/5.0\nAccept: text/html\n\n",
+            $"Answer as: the login page of the website a.test, served by {WebServers.Of("a.test")}\nGET /login HTTP/1.1\nHost: a.test\nUser-Agent: Mozilla/5.0\nAccept: text/html\n\n",
             prompt.User
         );
         StringAssert.Contains(prompt.System, "Write all human-readable text in English.");
@@ -480,6 +481,10 @@ public sealed class PromptBuilderTests
 
     private static LlmPrompt Build(Entry entry, bool allowRefusals, string? honeytoken = null)
     {
-        return new PromptBuilder().Build(entry, AnswerPolicy.For(entry, allowRefusals), honeytoken);
+        return new PromptBuilder().Build(
+            entry,
+            AnswerPolicy.For(entry, ResponseServices.Profile(entry), allowRefusals),
+            honeytoken
+        );
     }
 }

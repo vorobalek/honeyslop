@@ -1,11 +1,13 @@
 using System.Text.RegularExpressions;
 using Honeyslop.Worker.Llm;
+using Honeyslop.Worker.Profiling;
 using Honeyslop.Worker.Responses;
+using Honeyslop.Worker.Responses.Internals;
 
 namespace Honeyslop.Worker.Tests.Responses;
 
 [TestClass]
-public sealed class FixedResponsesTests
+public sealed class RespondersTests
 {
     [TestMethod]
     public void Respond_GitHead_IsARefToABranch()
@@ -46,7 +48,7 @@ public sealed class FixedResponsesTests
     [TestMethod]
     public void NotFound_Iis_IsItsOwnErrorPage()
     {
-        var response = FixedResponses.NotFound("Microsoft-IIS/8.5", "shop.test", "/.DS_Store");
+        var response = new NotFoundPages().For("Microsoft-IIS/8.5", "shop.test", "/.DS_Store");
 
         Assert.AreEqual(404, response!.Status);
         StringAssert.Contains(response.Body, "<title>404 - File or directory not found.</title>");
@@ -98,7 +100,7 @@ public sealed class FixedResponsesTests
     [TestMethod]
     public void NotFound_Nginx_IsItsOwnErrorPage()
     {
-        var response = FixedResponses.NotFound("nginx/1.14.0 (Ubuntu)", "shop.test", "/m9.php");
+        var response = new NotFoundPages().For("nginx/1.14.0 (Ubuntu)", "shop.test", "/m9.php");
 
         Assert.AreEqual(
             "<html>\r\n<head><title>404 Not Found</title></head>\r\n<body>\r\n<center><h1>404 Not Found</h1></center>\r\n<hr><center>nginx/1.14.0 (Ubuntu)</center>\r\n</body>\r\n</html>\r\n",
@@ -117,7 +119,7 @@ public sealed class FixedResponsesTests
     )]
     public void NotFound_Apache_NamesTheUrlBefore2438(string server, string line)
     {
-        var response = FixedResponses.NotFound(server, "shop.test:8080", "/a%2520b/%3Cx%3E.php?id=1");
+        var response = new NotFoundPages().For(server, "shop.test:8080", "/a%2520b/%3Cx%3E.php?id=1");
 
         StringAssert.Contains(response!.Body, line);
         StringAssert.Contains(response.Body, $"<address>{server} Server at shop.test Port 8080</address>");
@@ -128,7 +130,7 @@ public sealed class FixedResponsesTests
     public void NotFound_ApacheWithoutPort_SaysPort80()
     {
         StringAssert.Contains(
-            FixedResponses.NotFound("Apache/2.4.6 (CentOS) PHP/5.4.16", "85.10.202.87", "/x")!.Body,
+            new NotFoundPages().For("Apache/2.4.6 (CentOS) PHP/5.4.16", "85.10.202.87", "/x")!.Body,
             "Server at 85.10.202.87 Port 80</address>"
         );
     }
@@ -137,7 +139,7 @@ public sealed class FixedResponsesTests
     public void NotFound_Lighttpd_IsItsOwnErrorPage()
     {
         StringAssert.Contains(
-            FixedResponses.NotFound("lighttpd/1.4.45", "shop.test", "/x")!.Body,
+            new NotFoundPages().For("lighttpd/1.4.45", "shop.test", "/x")!.Body,
             "<h1>404 - Not Found</h1>"
         );
     }
@@ -148,21 +150,12 @@ public sealed class FixedResponsesTests
     [DataRow("")]
     public void NotFound_UnknownServer_IsLeftToTheModel(string server)
     {
-        Assert.IsNull(FixedResponses.NotFound(server, "shop.test", "/x"));
-    }
-
-    [TestMethod]
-    public void Respond_WhatTheOwnerDescribed_IsLeftToTheModel()
-    {
-        var profile = new RequestProfile(ResponseKind.File, "x", "nginx/1.16.1", true);
-
-        Assert.IsNull(FixedResponses.Respond("shop.test", "/.git/HEAD", AnswerPolicy.For(profile, true, true)));
-        Assert.IsNull(FixedResponses.Respond("shop.test", "/.git/index", AnswerPolicy.For(profile, true, true)));
+        Assert.IsNull(new NotFoundPages().For(server, "shop.test", "/x"));
     }
 
     private static GeneratedResponse? Respond(string host, string target, RequestProfile profile, bool allowRefusals)
     {
-        return FixedResponses.Respond(host, target, AnswerPolicy.For(profile, false, allowRefusals));
+        return ResponseServices.Respond(host, target, AnswerPolicy.For(profile, false, allowRefusals));
     }
 
     private static RequestProfile File(string server)

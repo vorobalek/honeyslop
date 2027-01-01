@@ -10,8 +10,6 @@ using Honeyslop.Llm.Contracts;
 using Honeyslop.Worker.Generation;
 using Honeyslop.Worker.Generation.Internals;
 using Honeyslop.Worker.Llm;
-using Honeyslop.Worker.Llm.Internals;
-using Honeyslop.Worker.Responses.Internals;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -263,12 +261,14 @@ public sealed partial class GenerationWorkerTests
                     .AddSingleton(entries.Object)
                     .AddSingleton(Repository.Object)
                     .AddSingleton(serverTime.Object)
+                    .AddSingleton(dispatcher.Object)
+                    .AddSingleton<IOptions<WorkerOptions>>(options)
+                    .AddSingleton(TimeProvider.System)
+                    .AddLogging()
+                    .AddResponseGeneration()
                     .BuildServiceProvider()
                     .GetRequiredService<IServiceScopeFactory>(),
-                dispatcher.Object,
                 Mock.Of<IJsonSerializer<GenerationOutputDto>>(),
-                new PromptBuilder(),
-                new ResponseSanitizer(TimeProvider.System),
                 options,
                 TimeProvider.System,
                 NullLogger<GenerationWorker>.Instance

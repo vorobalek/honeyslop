@@ -1,6 +1,7 @@
 using System.Text;
 using Honeyslop.Data.Entities;
 using Honeyslop.Llm.Contracts;
+using Honeyslop.Worker.Profiling;
 
 namespace Honeyslop.Worker.Llm.Internals;
 
