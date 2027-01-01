@@ -38,15 +38,16 @@ internal sealed partial class EntriesService(
             throw new AccessDeniedException("Sign in to see who wrote the responses.");
         var page = Math.Max(0, query.Page);
         var asOf = await serverTime.GetNowAsync(cancellationToken);
-        var (host, target, state, origin) = query.Filter;
+        var (host, target, state, origin, honeytokenId) = query.Filter;
         var (order, direction) = query.Sort.ToOrder();
         var totals = await entryRepository.GetTotalsAsync(cancellationToken);
-        var total = await entryRepository.CountAsync(host, target, state, origin, cancellationToken);
+        var total = await entryRepository.CountAsync(host, target, state, origin, honeytokenId, cancellationToken);
         var entries = await entryRepository.GetPageAsync(
             host,
             target,
             state,
             origin,
+            honeytokenId,
             order,
             direction,
             page,
@@ -115,6 +116,7 @@ internal sealed partial class EntriesService(
             filter.Target,
             filter.State,
             filter.Origin,
+            filter.HoneytokenId,
             await serverTime.GetNowAsync(cancellationToken),
             cancellationToken
         );

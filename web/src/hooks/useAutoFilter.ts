@@ -1,5 +1,5 @@
 import { FILTER_DELAY } from '../lib/constants';
-import { currentSorting, href } from '../lib/listQuery';
+import { currentQuery, currentSorting, href, listPath } from '../lib/listQuery';
 import { navigate } from '../lib/navigation';
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 
@@ -25,7 +25,7 @@ function valuesOf(form: HTMLFormElement): FilterValues {
     return values;
 }
 
-export function useAutoFilter(path: string, applied: FilterValues): AutoFilter {
+export function useAutoFilter(path: string, applied: FilterValues, prefix = ''): AutoFilter {
     const names = Object.keys(applied);
     const appliedKey = keyOf(names, applied);
     const expected = useRef(appliedKey);
@@ -43,7 +43,9 @@ export function useAutoFilter(path: string, applied: FilterValues): AutoFilter {
         window.clearTimeout(timer.current);
         const values = valuesOf(form);
         expected.current = keyOf(names, values);
-        navigate(href(path, { ...currentSorting(), ...values }), { replace: true });
+        // The other list may have been filtered since this one was rendered.
+        const target = listPath(path, currentQuery(), prefix);
+        navigate(href(target, { ...currentSorting(prefix), ...values }, prefix), { replace: true });
     };
 
     const schedule = (form: HTMLFormElement) => {

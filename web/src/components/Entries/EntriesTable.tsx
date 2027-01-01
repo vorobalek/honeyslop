@@ -13,6 +13,8 @@ import React from 'react';
 type EntriesTableProps = {
     watch: Watch<EntriesViewType>;
     selection: SelectionStore;
+    path: string;
+    prefix: string;
     links: QueryValues;
     sorting: SortingType<string> | null;
 };
@@ -29,7 +31,7 @@ const COLUMNS: ReadonlyArray<[string, string, string?]> = [
     ['LastHit', 'Last hit'],
 ];
 
-const EntriesTable: React.FC<EntriesTableProps> = ({ watch, selection, links, sorting }) => {
+const EntriesTable: React.FC<EntriesTableProps> = ({ watch, selection, path, prefix, links, sorting }) => {
     const { canOperate } = useSession();
     const items = useWatched(watch, (view) => view.entries.items);
     return (
@@ -47,7 +49,8 @@ const EntriesTable: React.FC<EntriesTableProps> = ({ watch, selection, links, so
                         {COLUMNS.map(([column, label, className]) => (
                             <SortHeader
                                 key={column}
-                                path='/'
+                                path={path}
+                                prefix={prefix}
                                 filter={links}
                                 column={column}
                                 current={directionOf(sorting, column)}

@@ -76,6 +76,7 @@ public interface IEntryRepository
         string? target,
         EntryState? state,
         EntryOrigin? origin,
+        long? honeytokenId,
         EntryOrder order,
         SortDirection direction,
         int pageNumber,
@@ -88,6 +89,7 @@ public interface IEntryRepository
         string? target,
         EntryState? state,
         EntryOrigin? origin,
+        long? honeytokenId,
         CancellationToken cancellationToken
     );
     Task<EntryTotals> GetTotalsAsync(CancellationToken cancellationToken);
@@ -99,6 +101,7 @@ public interface IEntryRepository
         string? target,
         EntryState? state,
         EntryOrigin? origin,
+        long? honeytokenId,
         DateTimeOffset now,
         CancellationToken cancellationToken
     );

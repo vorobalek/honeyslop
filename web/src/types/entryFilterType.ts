@@ -6,4 +6,5 @@ export interface EntryFilterType {
     target: string | null;
     state: EntryStateType | null;
     origin: EntryOriginType | null;
+    honeytokenId: number | null;
 }

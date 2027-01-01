@@ -59,6 +59,19 @@ public sealed class WatchHandlersTests
     }
 
     [TestMethod]
+    [DataRow("", new[] { LiveTopic.Entries })]
+    [DataRow("\"honeytokenId\":9", new[] { LiveTopic.Entries, LiveTopic.Honeytokens })]
+    public void Entries_OfAHoneytoken_FollowItsLinksToo(string filter, LiveTopic[] topics)
+    {
+        var json = $"{{\"view\":\"entries\",\"query\":{{\"filter\":{{{filter}}}}}}}";
+        var request = JsonSerializer.Deserialize<WatchRequest>(json, HubOptions)!;
+
+        var interest = _services.GetRequiredService<IWatchHandlers>().For(request).InterestIn(request);
+
+        CollectionAssert.AreEquivalent(topics, interest.Topics);
+    }
+
+    [TestMethod]
     public async Task Handler_BuildsTheViewFromTheTypedRequest()
     {
         var views = new Mock<IViewBuilder>();

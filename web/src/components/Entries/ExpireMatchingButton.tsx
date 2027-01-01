@@ -15,17 +15,19 @@ import React, { type FormEvent } from 'react';
 type ExpireMatchingButtonProps = {
     watch: Watch<EntriesViewType>;
     filter: EntryFilterType;
+    prefix: string;
 };
 
-const ExpireMatchingButton: React.FC<ExpireMatchingButtonProps> = ({ watch, filter }) => {
+const ExpireMatchingButton: React.FC<ExpireMatchingButtonProps> = ({ watch, filter, prefix }) => {
     const { canOperate } = useSession();
     const total = useWatched(watch, (view) => view.entries.total);
     if (total === 0 || filter.state === 'Expired') return null;
     const expire = async (event: FormEvent) => {
         event.preventDefault();
-        if (!(await confirmAction({ question: `Expire all ${total} entries matching the filter?` }))) return;
+        const which = filter.honeytokenId === null ? 'matching' : 'with this honeytoken that match';
+        if (!(await confirmAction({ question: `Expire all ${total} entries ${which} the filter?` }))) return;
         const count = await invokeHub<number>('expireMatching', filter);
-        navigate(firstPageHref(), { replace: true });
+        navigate(firstPageHref(prefix), { replace: true });
         postNotice(expiredNotice(count));
     };
     return (

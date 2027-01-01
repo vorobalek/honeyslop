@@ -34,16 +34,19 @@ const STILL_BUT_DIALOG = STILL.filter((component) => component !== 'ConfirmDialo
 const STILL_BUT_VERSION = STILL.filter((component) => component !== 'Version');
 const SHELL_BUT_DIALOG = SHELL.filter((component) => component !== 'ConfirmDialog');
 const TYPING: MeasureOptions = { quietMs: 50 };
-const ENTRY_LIST = ['EntriesPage', 'EntryFilters', 'EntriesActions', 'EntriesTable', 'EntriesTableRow'];
+const ENTRY_LIST = ['EntriesPage', 'EntriesPanel', 'EntryFilters', 'EntriesActions', 'EntriesTable', 'EntriesTableRow'];
 const ENTRY_PAGE = ['EntryDetails', 'EntryHeading', 'EntryMeta', 'EntryRequest', 'EntryResponse', 'EntryActions'];
 const CHANGE_FIELDS = ['ResponseChangeTabs', 'GuidanceFields', 'ResponseFields'];
 
 // Exactly what each step takes: the database is the same for every run, and so are the counts, here and in CI.
 const BUDGETS: Record<string, Budget> = {
-    'cold load of the entries': { renders: 210, max: { App: 1, Header: 1, EntriesPage: 1, EntriesTableRow: 50 } },
+    'cold load of the entries': {
+        renders: 211,
+        max: { App: 1, Header: 1, EntriesPage: 1, EntriesPanel: 1, EntriesTableRow: 50 },
+    },
     'type into the host filter': { idle: true },
-    'apply the host filter': { renders: 55, forbidden: SHELL, max: { EntriesPage: 1, EntryFilters: 1 } },
-    'reset the filter': { renders: 154, forbidden: SHELL, max: { EntriesPage: 1, EntryFilters: 2 } },
+    'apply the host filter': { renders: 55, forbidden: SHELL, max: { EntriesPanel: 1, EntryFilters: 1 } },
+    'reset the filter': { renders: 154, forbidden: SHELL, max: { EntriesPanel: 1, EntryFilters: 2 } },
     'select an entry': {
         renders: 4,
         forbidden: [...STILL, ...ENTRY_LIST, 'EntriesStats', 'ListPager'],
@@ -99,7 +102,15 @@ const BUDGETS: Record<string, Budget> = {
     },
     'an entry is hit': {
         renders: 5,
-        forbidden: [...STILL, 'EntriesPage', 'EntryFilters', 'EntriesActions', 'ListPager', 'RowCheckbox'],
+        forbidden: [
+            ...STILL,
+            'EntriesPage',
+            'EntriesPanel',
+            'EntryFilters',
+            'EntriesActions',
+            'ListPager',
+            'RowCheckbox',
+        ],
         maxInstances: { EntriesTableRow: 1 },
     },
     'sort the entries by hits': { renders: 35, forbidden: [...SHELL, 'EntryFilters'], max: { SortHeader: 2 } },

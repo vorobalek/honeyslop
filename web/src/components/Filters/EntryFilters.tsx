@@ -7,15 +7,21 @@ import Link from '../Common/Link';
 import React from 'react';
 
 type EntryFiltersProps = {
+    path: string;
+    prefix: string;
     host: string;
     target: string;
     state: EntryStateType | null;
     origin: EntryOriginType | null;
 };
 
-const EntryFilters: React.FC<EntryFiltersProps> = ({ host, target, state, origin }) => {
+const EntryFilters: React.FC<EntryFiltersProps> = ({ path, prefix, host, target, state, origin }) => {
     const { canOperate } = useSession();
-    const filter = useAutoFilter('/', { Host: host, Target: target, State: state ?? '', Origin: origin ?? '' });
+    const filter = useAutoFilter(
+        path,
+        { Host: host, Target: target, State: state ?? '', Origin: origin ?? '' },
+        prefix,
+    );
     return (
         <form
             key={filter.formKey}
@@ -81,7 +87,8 @@ const EntryFilters: React.FC<EntryFiltersProps> = ({ host, target, state, origin
             )}
             <Link
                 className='button-link'
-                to='/'
+                to={path}
+                keepScroll={prefix !== ''}
             >
                 Reset
             </Link>

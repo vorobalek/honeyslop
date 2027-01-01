@@ -25,13 +25,16 @@ export function listenToLocation(next: Listener): () => void {
     return () => window.removeEventListener('popstate', onPop);
 }
 
-export function navigate(to: string, options: { replace?: boolean; keepNotice?: boolean } = {}): void {
+export function navigate(
+    to: string,
+    options: { replace?: boolean; keepNotice?: boolean; keepScroll?: boolean } = {},
+): void {
     if (!options.keepNotice) clearNotice();
     if (options.replace) {
         window.history.replaceState(null, '', to);
     } else {
         window.history.pushState(null, '', to);
-        scrollOnCommit = true;
+        scrollOnCommit = !options.keepScroll;
     }
     startTransition(() => listener(currentLocation()));
 }

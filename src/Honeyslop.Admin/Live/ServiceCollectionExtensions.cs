@@ -15,7 +15,11 @@ public static class ServiceCollectionExtensions
             return services
                 .AddWatch<EntriesWatch, object>(
                     WatchAudience.Shared,
-                    _ => new LiveInterest([LiveTopic.Entries]),
+                    request => new LiveInterest(
+                        request.Query.Filter.HoneytokenId is null
+                            ? [LiveTopic.Entries]
+                            : [LiveTopic.Entries, LiveTopic.Honeytokens]
+                    ),
                     async (views, request, cancellationToken) =>
                         await views.GetEntriesAsync(request.Query, cancellationToken)
                 )
